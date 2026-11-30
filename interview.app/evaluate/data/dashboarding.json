@@ -2109,6 +2109,38 @@
       ],
       "answer": 1,
       "explanation": "Pre-computing regional metrics into a refreshed extract decouples dashboard query time from raw data volume, ensures sub-second dashboard load, and keeps warehouse compute costs predictable. Option 0 (live) will face scaling issues; option 2 adds infrastructure complexity for marginal gain; option 3 abandons the requirement unnecessarily."
+    },
+    {
+      "id": "dash-new-077",
+      "type": "single",
+      "topic": "Tableau order of operations and LOD expressions",
+      "difficulty": "hard",
+      "added_date": "2026-11-30",
+      "prompt": "In Tableau, you need to show the average order value per customer across all time, but the dashboard has a date filter that users adjust daily. You write `AVG({FIXED [Customer ID]: SUM([Order Value])})` and divide by `{FIXED [Customer ID]: COUNTD([Order ID])}`. When a user filters to last 30 days, what happens to this metric?",
+      "options": [
+        "It correctly ignores the date filter and shows lifetime AOV, because FIXED LOD expressions compute before all filters",
+        "It respects the date filter and shows only AOV for orders in the filtered date range, because context filters override FIXED",
+        "It throws an error because you cannot nest aggregates inside FIXED expressions",
+        "It shows the correct value only if the date filter is added to the FIXED clause as a dimension"
+      ],
+      "answer": 0,
+      "explanation": "FIXED LOD expressions compute at the data source level before any dimension filters are applied, so the date filter does not affect the result. The metric correctly returns lifetime customer AOV regardless of dashboard filtering, which is the intended behavior for this use case."
+    },
+    {
+      "id": "dash-new-078",
+      "type": "single",
+      "topic": "Real-time OLAP serving layers for dashboarding",
+      "difficulty": "hard",
+      "added_date": "2026-11-30",
+      "prompt": "A fintech company needs to serve real-time transaction dashboards querying 500M events/day with sub-second latency. They must support arbitrary drill-down (by merchant, card type, geography, timestamp) across 15+ dimensions. A single fact table in Snowflake takes 8\u201312 seconds for ad-hoc queries. Which architectural pattern best addresses this?",
+      "options": [
+        "Pre-aggregate all dimension combinations into a materialized view in Snowflake, then query the view directly from the dashboard",
+        "Deploy a columnar OLAP cube (e.g., Apache Druid or Pinot) that ingests events in real-time, maintains pre-aggregated rollups, and serves queries from memory",
+        "Use Snowflake's Iceberg tables with clustering keys to speed up filtering, combined with query result caching at the dashboard layer",
+        "Move raw events to a NoSQL document store like MongoDB and build aggregation pipelines on demand for each dashboard query"
+      ],
+      "answer": 1,
+      "explanation": "Real-time OLAP serving layers like Druid and Pinot are purpose-built for sub-second multi-dimensional drill-down queries on high-volume event streams. They maintain in-memory pre-aggregated rollups and are far superior to ad-hoc queries against a data warehouse for this latency requirement. Pre-materialized views and caching can help but do not eliminate the fundamental latency of arbitrary drill-down on 500M daily events."
     }
   ]
 }

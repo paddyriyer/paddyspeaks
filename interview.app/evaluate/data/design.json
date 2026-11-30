@@ -7384,6 +7384,54 @@
       ],
       "answer": 1,
       "explanation": "Option B identifies the critical gap: Flink's exactly-once guarantee is scoped to its compute engine; without idempotent downstream writes (deduplication key beyond order_id alone), replayed messages can create duplicate rows in Iceberg. Option A incorrectly assumes server-side UPSERT prevents duplicates (it doesn't if the same merge batch is applied twice). Option C conflates Kafka delivery semantics with end-to-end exactly-once. Option D overstates Flink's automatic guarantees\u2014the connector must be configured correctly."
+    },
+    {
+      "id": "ds-new-170",
+      "type": "single",
+      "topic": "Iceberg table format",
+      "difficulty": "hard",
+      "added_date": "2026-11-30",
+      "prompt": "You're designing an Iceberg table for a 1.2PB dimension table that serves 500+ downstream consumers via Snowflake. The table receives 10M upserts/day with frequent schema evolution (2-3 new columns/quarter). Current Delta Lake implementation suffers from slow snapshot isolation reads after compaction. Which Iceberg feature combination best addresses your requirements while minimizing metadata overhead?",
+      "options": [
+        "V2 write format with equality deletes, manifest caching, and partition pruning on `__change_type__` column",
+        "V1 write format with copy-on-write for deterministic reads, table snapshots every 1M rows, and manual compaction triggers",
+        "V2 write format with position deletes, hidden partitioning on data columns, and aggressive manifest list pruning to <100MB",
+        "Iceberg time-travel snapshots combined with Delta Lake Z-order for optimal read performance on historical queries"
+      ],
+      "answer": 2,
+      "explanation": "V2 format with position deletes is superior for high-upsert workloads, hidden partitioning enables transparent column-level evolution without breaking consumers, and aggressive manifest pruning keeps metadata queries sub-second. V1 is slower for upserts (copy-on-write), equality deletes are less efficient than position deletes, and mixing Iceberg with Delta negates Iceberg's benefits."
+    },
+    {
+      "id": "ds-new-171",
+      "type": "single",
+      "topic": "cost optimization",
+      "difficulty": "medium",
+      "added_date": "2026-11-30",
+      "prompt": "Your data mesh has 12 domain teams publishing curated data products to a centralized Iceberg lakehouse on S3. Query costs are $180K/month across Athena, Redshift, and Snowflake. Analysis shows 40% of costs come from redundant scans of the same 15 tables by multiple teams, and 35% from full table scans despite available partition metadata. Which cost optimization strategy provides the highest ROI without breaking data product governance?",
+      "options": [
+        "Implement a shared query result cache layer (e.g., Databricks SQL Warehouse or Superconductive) with 24-hour TTL and enforce query review boards",
+        "Mandate Parquet columnar encoding with Snappy compression, enable S3 Intelligent-Tiering, and require consumers to use partition filters via data contracts",
+        "Migrate all tables to Redshift Spectrum with materialized views for top-10 queries, force monthly snapshots, and implement cross-domain query federation",
+        "Deploy a semantic layer (dbt metrics + Cube.dev) for reusable query templates, enforce column-level access control, and replicate hot tables to DuckDB for edge queries"
+      ],
+      "answer": 1,
+      "explanation": "Parquet + compression reduces S3 scan volume (biggest cost driver), Intelligent-Tiering optimizes storage, and partition filters via data contracts (enforced at producer level) eliminate redundant full scans. Query caching is secondary; Redshift Spectrum adds latency; semantic layer helps but doesn't address the root scan cost. This addresses both identified cost issues (redundancy and full scans) with minimal governance friction."
+    },
+    {
+      "id": "ds-new-172",
+      "type": "single",
+      "topic": "data mesh",
+      "difficulty": "hard",
+      "added_date": "2026-11-30",
+      "prompt": "Your data mesh scales to 25 domain teams, each publishing 5-10 data products. Governance overhead is 60% of platform team effort due to: inconsistent schemas across domains, duplicate domains recreating similar pipelines, and 10+ different data contracts formats. SLA violations (freshness, accuracy) occur weekly with unclear ownership. You have budget for one platform investment. What's the best approach to reduce governance overhead and enforce mesh principles at scale?",
+      "options": [
+        "Build a centralized schema registry with semantic versioning and enforce Protobuf for all producers; create a shared Airflow orchestration layer with pre-built operators",
+        "Implement a federated catalog (OpenMetadata or Collibra) with automated lineage, discoverable data contracts as code (Soda SQL + Git), and domain-team SLA dashboards with auto-escalation",
+        "Create a data product template library in dbt with standardized models, build a custom governance API layer on top of Iceberg snapshots, and replicate all schemas to a centralized PostgreSQL registry",
+        "Establish a data mesh CoE steering committee with bi-weekly reviews, mandate all domains use the same ELT tool (Airbyte), and publish quarterly governance policies as Markdown docs"
+      ],
+      "answer": 1,
+      "explanation": "A federated catalog with data contracts as code (versioned in Git) provides decentralized governance without centralized bottlenecks, automated lineage reduces manual documentation, and SLA dashboards with escalation directly address ownership issues. Schema registry alone (option A) doesn't solve duplicate work; custom API layer (C) adds technical debt; committee reviews (D) are inefficient at scale. This approach enables autonomy while ensuring mesh principles through metadata and observability."
     }
   ]
 }

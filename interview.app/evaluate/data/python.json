@@ -10024,6 +10024,54 @@
       ],
       "answer": 0,
       "explanation": "Data descriptors (with __get__ only) can be shadowed by instance dictionary entries. After the first access, 'validator' calls __get__, which stores '_cached' in obj.__dict__. On the second access, Python finds '_cached' in the instance dict before consulting the descriptor, so it returns the cached value directly without calling __get__. This is a common optimization pattern in performance-critical data pipelines."
+    },
+    {
+      "id": "py-new-235",
+      "type": "single",
+      "topic": "asyncio",
+      "difficulty": "medium",
+      "added_date": "2026-11-30",
+      "prompt": "You're building a data ingestion service that needs to fetch records from 10 different APIs concurrently, with each API call taking ~2 seconds. You also need to enforce a global rate limit of 5 requests per second across all APIs. Which approach most efficiently handles this constraint?",
+      "options": [
+        "Use asyncio.Semaphore(5) to limit concurrent requests and asyncio.gather() to execute all API calls",
+        "Use multiprocessing.Pool with 5 workers and asyncio.run() for each process",
+        "Use threading.Thread with a Queue and time.sleep(0.2) between requests",
+        "Use asyncio.Lock() within an async for loop with manual time.sleep() calls"
+      ],
+      "answer": 0,
+      "explanation": "asyncio.Semaphore(5) is the idiomatic way to enforce concurrency limits in async code\u2014it allows up to 5 tasks to proceed simultaneously while queuing others. Combined with asyncio.gather(), this ensures efficient concurrent execution respecting the rate limit. Options B and C mix async/threading paradigms incorrectly, and option D uses blocking sleep which defeats asyncio's benefits."
+    },
+    {
+      "id": "py-new-236",
+      "type": "single",
+      "topic": "type hints",
+      "difficulty": "medium",
+      "added_date": "2026-11-30",
+      "prompt": "You're designing a data transformation library where a function must accept either a pandas DataFrame, a Polars DataFrame, or a list of dictionaries, and return the same type. Which type hint signature best captures this requirement and enables proper static type checking?",
+      "options": [
+        "def transform(data: DataFrame) -> DataFrame: ... (relying on duck typing)",
+        "def transform(data: Union[pd.DataFrame, pl.DataFrame, List[Dict]]) -> Union[pd.DataFrame, pl.DataFrame, List[Dict]]: ...",
+        "from typing import TypeVar; T = TypeVar('T'); def transform(data: T) -> T: ...",
+        "def transform(data: Any) -> Any: ..."
+      ],
+      "answer": 2,
+      "explanation": "Using TypeVar with bound or without bounds allows expressing that the return type must match the input type, preserving type information through the function. This is better than Union (option B) which doesn't express the input-output relationship, and far better than Any (option D) which loses all type safety. Option A relies on duck typing without formal type hints."
+    },
+    {
+      "id": "py-new-237",
+      "type": "single",
+      "topic": "multiprocessing",
+      "difficulty": "hard",
+      "added_date": "2026-11-30",
+      "prompt": "You're processing 1M records across 8 worker processes using multiprocessing.Pool. Each record transformation accesses a shared read-only lookup table (500MB). You notice high memory usage (8 \u00d7 500MB). What's the most memory-efficient approach?",
+      "options": [
+        "Use multiprocessing.Manager().dict() to store the lookup table once and share across all processes",
+        "Use os.fork() with copy-on-write semantics by loading the lookup table in the parent process before creating workers",
+        "Load the lookup table in each worker's initializer function and cache it in a module-level variable",
+        "Use pickle to serialize the lookup table once and pass it as a byte string to each worker"
+      ],
+      "answer": 1,
+      "explanation": "On Unix systems, os.fork() (which Pool uses internally) leverages copy-on-write semantics\u2014the lookup table loaded in the parent is not duplicated until modified. This achieves ~500MB memory overhead instead of 8\u00d7. Option A uses Manager which creates a separate server process and serialization overhead. Options C and D both replicate the table across processes, defeating memory efficiency."
     }
   ]
 }
