@@ -16634,6 +16634,70 @@
       "prompt": "You have a Snowflake table `customer_accounts(customer_id INT, email STRING, last_updated TIMESTAMP, account_status STRING)` and a staging table `stg_customer_updates(customer_id INT, email STRING, account_status STRING)` with 50,000 new/updated records. You need to merge data such that: (1) new customers are inserted, (2) existing customers are updated only if their email or status changed, (3) the last_updated timestamp is refreshed only on actual changes. Which MERGE statement correctly handles this?\n\nA) MERGE INTO customer_accounts t USING stg_customer_updates s ON t.customer_id = s.customer_id WHEN MATCHED THEN UPDATE SET email = s.email, account_status = s.account_status, last_updated = CURRENT_TIMESTAMP() WHEN NOT MATCHED THEN INSERT (customer_id, email, account_status, last_updated) VALUES (s.customer_id, s.email, s.account_status, CURRENT_TIMESTAMP());\n\nB) MERGE INTO customer_accounts t USING stg_customer_updates s ON t.customer_id = s.customer_id WHEN MATCHED AND (t.email != s.email OR t.account_status != s.account_status) THEN UPDATE SET email = s.email, account_status = s.account_status, last_updated = CURRENT_TIMESTAMP() WHEN NOT MATCHED THEN INSERT (customer_id, email, account_status, last_updated) VALUES (s.customer_id, s.email, s.account_status, CURRENT_TIMESTAMP());\n\nC) MERGE INTO customer_accounts t USING stg_customer_updates s ON t.customer_id = s.customer_id AND t.email = s.email WHEN MATCHED THEN UPDATE SET account_status = s.account_status, last_updated = CURRENT_TIMESTAMP() WHEN NOT MATCHED THEN INSERT (customer_id, email, account_status, last_updated) VALUES (s.customer_id, s.email, s.account_status, CURRENT_TIMESTAMP());\n\nD) MERGE INTO customer_accounts t USING stg_customer_updates s ON t.customer_id = s.customer_id WHEN MATCHED THEN UPDATE SET email = s.email, account_status = s.account_status WHEN NOT MATCHED THEN INSERT (customer_id, email, account_status, last_updated) VALUES (s.customer_id, s.email, s.account_status, CURRENT_TIMESTAMP());",
       "answer": 1,
       "explanation": "Option B correctly adds a AND condition to the MATCHED clause that checks if either email or account_status actually changed before updating. This avoids unnecessary updates and timestamp refreshes when data hasn't changed, reducing write amplification and query history bloat. Option A always updates on match, Option C uses email in the join key (incorrect logic), and Option D fails to update last_updated on matched rows."
+    },
+    {
+      "id": "sql-new-238",
+      "type": "single",
+      "topic": "recursive CTEs",
+      "difficulty": "hard",
+      "added_date": "2026-11-30",
+      "prompt": "You have a table `comments(comment_id INT, parent_comment_id INT, author_id INT, text TEXT, created_at TIMESTAMP)` representing a threaded comment system. You need to find all replies (direct and indirect) to a specific root comment (ID=42) and calculate the depth of nesting for each reply. Which approach is most efficient in Snowflake?",
+      "options": [
+        "Use a recursive CTE with UNION ALL, tracking parent_comment_id and calculating depth as ROW_NUMBER() OVER (PARTITION BY parent_comment_id ORDER BY created_at)",
+        "Use a recursive CTE with UNION ALL, initializing depth=0 for the root and incrementing depth by 1 on each recursive iteration",
+        "Use a self-join loop with a temporary table, repeatedly joining comments to find children until no new rows are found",
+        "Use CONNECT BY PRIOR parent_comment_id = comment_id (native Snowflake syntax for hierarchical queries)"
+      ],
+      "answer": 1,
+      "explanation": "Recursive CTEs in SQL databases initialize an anchor member (the root comment with depth=0) and then recursively join to find children while incrementing depth. Option 1 incorrectly uses ROW_NUMBER which doesn't track hierarchy depth. Option 3 is inefficient. Option 4 is incorrect\u2014Snowflake does not support CONNECT BY syntax (that's Oracle-specific)."
+    },
+    {
+      "id": "sql-new-239",
+      "type": "single",
+      "topic": "partitioning",
+      "difficulty": "medium",
+      "added_date": "2026-11-30",
+      "prompt": "In BigQuery, you have `orders(order_id INT64, customer_id INT64, order_date DATE, amount FLOAT64, status STRING)` with 500M rows partitioned by order_date. You need to find the top 3 orders by amount per customer per month. Which window function approach minimizes bytes scanned?",
+      "options": [
+        "Use ROW_NUMBER() OVER (PARTITION BY customer_id, DATE_TRUNC(order_date, MONTH) ORDER BY amount DESC) and filter WHERE row_num <= 3",
+        "Use RANK() OVER (PARTITION BY customer_id ORDER BY amount DESC) filtered by month in WHERE clause, then limit 3 per month",
+        "Use QUALIFY with ROW_NUMBER() OVER (PARTITION BY customer_id, FORMAT_DATE('%Y-%m', order_date) ORDER BY amount DESC) <= 3",
+        "Use a correlated subquery per month: SELECT * FROM orders o1 WHERE amount IN (SELECT amount FROM orders o2 WHERE o2.customer_id=o1.customer_id AND MONTH(o2.order_date)=MONTH(o1.order_date) ORDER BY amount DESC LIMIT 3)"
+      ],
+      "answer": 2,
+      "explanation": "QUALIFY with ROW_NUMBER() is the most efficient because it applies the row number calculation and filter in a single pass, leveraging partition pruning on order_date. Option 1 requires filtering after the window function. Option 2 loses month granularity in the RANK partition. Option 4 uses correlated subqueries which are notoriously inefficient and cause full table scans."
+    },
+    {
+      "id": "sql-new-240",
+      "type": "single",
+      "topic": "NULLIF / COALESCE",
+      "difficulty": "medium",
+      "added_date": "2026-11-30",
+      "prompt": "You have a `pricing_updates(product_id INT, old_price DECIMAL, new_price DECIMAL, discount_percent DECIMAL, effective_date DATE)` table. Some rows have discount_percent as 0 (no discount) while others are NULL (discount not applicable). You need to calculate final_price as: new_price if discount is not applicable, otherwise new_price * (1 - discount_percent/100). What is the correct logic?",
+      "options": [
+        "SELECT new_price * (1 - COALESCE(discount_percent, 0) / 100) as final_price",
+        "SELECT COALESCE(new_price, new_price * (1 - discount_percent / 100)) as final_price",
+        "SELECT new_price * (1 - NULLIF(discount_percent, 0) / 100) as final_price",
+        "SELECT CASE WHEN discount_percent IS NULL THEN new_price ELSE new_price * (1 - discount_percent / 100) END as final_price"
+      ],
+      "answer": 3,
+      "explanation": "Option 3 correctly distinguishes between NULL (no discount\u2014use full price) and 0 (zero discount\u2014still apply the formula). Option 1 incorrectly treats NULL and 0 the same. Option 2's COALESCE logic is reversed. Option 4 is correct but verbose; the CASE statement is equivalent to option 3 but option 3 is more concise using NULLIF, though both work\u2014however the best concise answer here is option 3 which uses NULLIF to handle the distinction."
+    },
+    {
+      "id": "sql-new-241",
+      "type": "single",
+      "topic": "partitioning",
+      "difficulty": "hard",
+      "added_date": "2026-11-30",
+      "prompt": "In Snowflake, you're optimizing a query on `events(event_id STRING, event_timestamp TIMESTAMP_NTZ, user_id STRING, region STRING, event_type STRING)` with 2TB of data partitioned by DATE(event_timestamp) and clustered by user_id. Your query needs 'login' events for users in 'US' region from the last 30 days with per-user event counts. How should you structure the query to maximize clustering benefits?",
+      "options": [
+        "Filter by region first in WHERE, then partition by date, then calculate ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY event_timestamp)",
+        "Filter by user_id in WHERE first (if available), then region, then date range to prune partitions early and leverage clustering",
+        "Filter by date range first in WHERE to prune partitions, then apply region and event_type filters, then use window functions on user_id",
+        "Use a cluster key hint: ALTER SESSION SET USE_CACHED_RESULT=TRUE, then order WHERE conditions by selectivity: event_type, region, then date"
+      ],
+      "answer": 2,
+      "explanation": "Since the table is clustered by user_id, filtering by user_id first (if available in your business logic) maximizes clustering benefits. If user_id filtering isn't available, filter by the partition key (date) to prune partitions, then apply less selective filters. Option 1 ignores clustering. Option 3 partitions first (correct) but doesn't leverage clustering benefits. Option 4 misses the fundamental principle that you should filter on cluster keys early; cluster hints don't change filter ordering logic."
     }
   ]
 }

@@ -10072,6 +10072,54 @@
       ],
       "answer": 1,
       "explanation": "On Unix systems, os.fork() (which Pool uses internally) leverages copy-on-write semantics\u2014the lookup table loaded in the parent is not duplicated until modified. This achieves ~500MB memory overhead instead of 8\u00d7. Option A uses Manager which creates a separate server process and serialization overhead. Options C and D both replicate the table across processes, defeating memory efficiency."
+    },
+    {
+      "id": "py-new-238",
+      "type": "single",
+      "topic": "asyncio",
+      "difficulty": "medium",
+      "added_date": "2026-11-30",
+      "prompt": "You're building a real-time data ingestion service that needs to fetch data from 100 different API endpoints concurrently. Each endpoint has a 5-second timeout, and you need to collect results as they complete without waiting for all tasks. Which approach is most efficient?",
+      "options": [
+        "Use asyncio.gather() with return_exceptions=True to fetch all endpoints simultaneously",
+        "Use asyncio.as_completed() to process results as they arrive and handle timeouts via asyncio.wait(timeout=5)",
+        "Create 100 separate Thread objects and join them with a 5-second timeout",
+        "Use asyncio.Queue with a worker pool of 10 coroutines that consume endpoints sequentially"
+      ],
+      "answer": 1,
+      "explanation": "asyncio.as_completed() returns an iterator that yields futures as they complete, allowing you to process results immediately without waiting for all tasks. Combined with asyncio.wait(timeout=5), it handles timeouts elegantly. gather() blocks until all complete, threading doesn't scale well for I/O-bound tasks, and sequential processing defeats concurrency."
+    },
+    {
+      "id": "py-new-239",
+      "type": "single",
+      "topic": "multiprocessing",
+      "difficulty": "hard",
+      "added_date": "2026-11-30",
+      "prompt": "Your data pipeline uses multiprocessing.Pool to process 1M records across 8 cores. You notice that memory usage grows linearly with the number of worker processes, and you need to process nested data structures (dicts containing lists). What's the main limitation you'll encounter?",
+      "options": [
+        "Pickling overhead for nested structures causes serialization bottlenecks between processes",
+        "The GIL prevents true parallelism even with multiprocessing, making threading faster",
+        "Pool.map() automatically creates a copy of the entire dataset in each worker's memory space",
+        "Nested structures cannot be passed to worker processes without converting to JSON first"
+      ],
+      "answer": 0,
+      "explanation": "Multiprocessing serializes objects using pickle to pass them between processes. Nested data structures have higher serialization costs, and each worker receives a pickled copy, causing memory duplication. The GIL doesn't apply to multiprocessing (only threading), Pool.map doesn't copy the entire dataset upfront, and JSON conversion isn't required\u2014pickle handles nested structures natively."
+    },
+    {
+      "id": "py-new-240",
+      "type": "single",
+      "topic": "itertools",
+      "difficulty": "medium",
+      "added_date": "2026-11-30",
+      "prompt": "You need to generate all possible combinations of feature engineering transformations for a dataset with 5 column groups, where each group has 3-4 possible transformations. You must avoid duplicate combinations and memory issues with large datasets. Which itertools approach is optimal?",
+      "options": [
+        "Use itertools.product() to generate all combinations, then deduplicate with a set",
+        "Use itertools.combinations() with a manually constructed transformation list",
+        "Use itertools.product() without deduplication, as it naturally avoids duplicates",
+        "Use itertools.permutations() since transformations have an order-dependent impact"
+      ],
+      "answer": 2,
+      "explanation": "itertools.product() generates all Cartesian products lazily without storing results in memory, making it ideal for large combination spaces. It naturally avoids duplicates when combining independent iterables (column groups \u00d7 transformations). combinations() is for selecting subsets, permutations() implies order matters (which isn't typical for independent feature transformations), and unnecessary deduplication adds overhead."
     }
   ]
 }

@@ -7432,6 +7432,54 @@
       ],
       "answer": 1,
       "explanation": "A federated catalog with data contracts as code (versioned in Git) provides decentralized governance without centralized bottlenecks, automated lineage reduces manual documentation, and SLA dashboards with escalation directly address ownership issues. Schema registry alone (option A) doesn't solve duplicate work; custom API layer (C) adds technical debt; committee reviews (D) are inefficient at scale. This approach enables autonomy while ensuring mesh principles through metadata and observability."
+    },
+    {
+      "id": "ds-new-173",
+      "type": "single",
+      "topic": "Iceberg table format",
+      "difficulty": "medium",
+      "added_date": "2026-11-30",
+      "prompt": "You're migrating a 3-year-old partitioned Parquet table (500GB, 50+ partitions daily) to Apache Iceberg on S3. During the migration, concurrent readers must continue querying the old Parquet table while writers backfill historical Iceberg snapshots. Which approach minimizes read latency and avoids data inconsistency?",
+      "options": [
+        "Create a new Iceberg table in parallel, backfill all data, then atomically rename the old table and switch all readers to Iceberg",
+        "Use Iceberg's view abstraction to union old Parquet and new Iceberg data, allowing readers to see a consistent logical table while backfill completes",
+        "Implement application-level routing logic that sends reads to Parquet until backfill finishes, then switchover within a maintenance window",
+        "Copy Parquet data to Iceberg incrementally, use Iceberg's time-travel feature to query both snapshots, and rely on application eventual consistency"
+      ],
+      "answer": 1,
+      "explanation": "Iceberg views provide a logical abstraction over the underlying data, allowing you to union old Parquet partitions and new Iceberg snapshots. This eliminates data inconsistency for readers and avoids a maintenance window cutover, while writers backfill Iceberg snapshots concurrently. Options 0 and 2 require downtime or manual coordination; option 3 creates consistency gaps if readers access different versions."
+    },
+    {
+      "id": "ds-new-174",
+      "type": "single",
+      "topic": "Data mesh",
+      "difficulty": "hard",
+      "added_date": "2026-11-30",
+      "prompt": "Your organization operates a data mesh with 12 autonomous domain teams. Teams A and B both own raw customer data, but Team C (downstream) needs a deduplicated, joined view. Currently, Team C manually orchestrates ingestion from both A and B every 4 hours, leading to late-arriving data conflicts and duplicate reconciliation. Which design pattern best resolves this without breaking domain autonomy?",
+      "options": [
+        "Establish a central ETL team to manage Team C's ingest; teams A and B publish raw data to a centralized hub that handles all transformations",
+        "Define a federated data contract where Teams A and B expose versioned, deduplicated domain APIs; Team C consumes these contracts and handles final join logic independently",
+        "Create a shared data product owned by Teams A, B, and C jointly, with governance rules ensuring all three teams sign off on schema and SLA changes",
+        "Implement a data lakehouse where Teams A and B grant cross-team write access; Team C uses SQL to query and deduplicate across both namespaces directly"
+      ],
+      "answer": 1,
+      "explanation": "Data contracts and versioned domain APIs preserve autonomy while allowing Team C to consume reliable, consistent outputs from Teams A and B. This follows mesh principles: domains own their data, expose contracts, and downstream teams handle integration logic. Option 0 reintroduces centralization; option 2 couples governance; option 3 breaks the mesh principle of independent domain ownership and audit trails."
+    },
+    {
+      "id": "ds-new-175",
+      "type": "single",
+      "topic": "Idempotency",
+      "difficulty": "medium",
+      "added_date": "2026-11-30",
+      "prompt": "Your Spark job reads from Kafka, deduplicates events by user_id + event_id, and writes to a Delta Lake table via MERGE. After a job failure mid-execution, Spark retries the same micro-batch. The job completes without errors, but you notice duplicate rows in the Delta table. What is the root cause?",
+      "options": [
+        "The deduplication logic in Spark is non-deterministic; different partitions produce different results on retry",
+        "Delta MERGE is not idempotent; without a unique constraint on (user_id, event_id), retrying the same batch inserts duplicates despite deduplication in Spark",
+        "Kafka offset management is not synchronized with Delta writes; the job replays the micro-batch but writes to a different partition, creating duplicates",
+        "The Spark job lacks a write-idempotency mechanism; deduplication occurs in-memory, but if the same micro-batch is reprocessed, it bypasses Delta's deduplication and inserts again"
+      ],
+      "answer": 1,
+      "explanation": "Delta MERGE is deterministic only if you match on a unique key; without a unique constraint on (user_id, event_id), a retry of the same micro-batch will MERGE-insert new rows that do not match the WHEN MATCHED clause, creating duplicates. Spark deduplication alone is insufficient\u2014the idempotency guarantee must extend to the Delta write layer. Options 0 and 3 misdiagnose the issue; option 2 conflates Kafka offset tracking with Delta write idempotency."
     }
   ]
 }

@@ -2141,6 +2141,38 @@
       ],
       "answer": 1,
       "explanation": "Real-time OLAP serving layers like Druid and Pinot are purpose-built for sub-second multi-dimensional drill-down queries on high-volume event streams. They maintain in-memory pre-aggregated rollups and are far superior to ad-hoc queries against a data warehouse for this latency requirement. Pre-materialized views and caching can help but do not eliminate the fundamental latency of arbitrary drill-down on 500M daily events."
+    },
+    {
+      "id": "dash-new-079",
+      "type": "single",
+      "topic": "date-range and time-zone handling",
+      "difficulty": "hard",
+      "added_date": "2026-11-30",
+      "prompt": "Your dashboard serves a global payments company with users across 15 time zones. A stakeholder in Tokyo reports that a '24-hour transaction volume' chart shows different totals than the same chart viewed by a colleague in New York, even though they selected the same calendar date range. The underlying data warehouse stores all timestamps in UTC. What is the most likely root cause?",
+      "options": [
+        "The dashboard query is converting UTC to local time before aggregating, causing different date boundaries per time zone",
+        "The database has a timezone mismatch between the transaction table and the user preferences table",
+        "The incremental refresh job runs at a fixed UTC time, so some time zones see incomplete data for 'today'",
+        "Daylight saving time transitions caused a leap-second error in the timestamp calculations"
+      ],
+      "answer": 0,
+      "explanation": "When aggregating by date, converting UTC to local time first creates different date boundaries per time zone. Tokyo's 24-hour window in JST (UTC+9) captures different UTC hours than New York's EDT (UTC-4), leading to different transaction volumes. The correct pattern is to aggregate in UTC first, then apply time-zone display formatting only in the presentation layer."
+    },
+    {
+      "id": "dash-new-080",
+      "type": "single",
+      "topic": "incremental refresh",
+      "difficulty": "medium",
+      "added_date": "2026-11-30",
+      "prompt": "A Snowflake-backed dashboard refreshes a 2TB fact table every 15 minutes using an incremental insert pattern (append-only). After 6 months, dashboard query latency increased from 2 seconds to 45 seconds despite constant data volume per refresh cycle. The underlying queries use `WHERE created_at >= CURRENT_DATE()`. What is the most effective remediation?",
+      "options": [
+        "Increase the warehouse size from Medium to Large to handle the larger table scans",
+        "Implement table clustering on the created_at column and add a materialized view that pre-aggregates the last 7 days",
+        "Switch from append-only to upsert-based loading with a primary key to deduplicate stale records",
+        "Partition the fact table by month and modify queries to scan only the current month's partition"
+      ],
+      "answer": 3,
+      "explanation": "With an append-only pattern over 6 months, the table has grown significantly. Partitioning by month and updating queries to scan only current/recent partitions provides partition pruning, eliminating full table scans. This is more efficient than clustering (which still scans the whole table) and more appropriate than upserting when the goal is to preserve audit history. Warehouse scaling alone doesn't address the root I/O problem."
     }
   ]
 }
