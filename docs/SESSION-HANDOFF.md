@@ -6,6 +6,18 @@ clones fresh each time). CLAUDE.md points here._
 
 ## TL;DR of current state
 
+- **NEWEST (2026-12-02): “You Mapped the World. Can You Map My Curiosity?”**
+  (`articles/you-mapped-the-world.html`, technology, 20 min). A platform-agnostic product
+  manifesto for intention-centric maps (GPS → Global Possibility System): capability table by
+  capability, not brand; Scenarios A–E as labelled illustrative dialogues; Curiosity Mode; Moment
+  of Interest; eight-layer architecture; Curiosity Quotient (a design framework, not a metric);
+  Serendipity as a Service; privacy and ads. Labels: Available · Experience · Illustrative ·
+  Proposal. Product facts dated early December 2026: **re-check on edit**. Images are the owner's
+  carousel (`images/Living_Maps_10_Carousel_Images.zip`) converted to WebP in
+  `images/articles/you-mapped-the-world/`; the mousse is an artistic reconstruction (keep the
+  label). Image 1's subtitle still reads “Reimagining Google Maps” although the article is
+  platform-agnostic; swap it if the owner supplies a new version. The owner's loose uploads
+  (`images/*Vegas*`, `images/Burrata…`, the zip, duplicates) were left in place.
 - **NEWEST (2026-11-26): Health Intelligence Lab 3.0** — local-first. `/health-lab/private/` reads
   synthetic Apple Health export.zip/xml, device CSVs and FHIR bundles in a Web Worker (`health-lab/engine.js`,
   streaming ZIP + XML tokenizer), strict CSP, no pixel; browser test proves zero requests after a file is
