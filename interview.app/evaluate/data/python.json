@@ -10120,6 +10120,22 @@
       ],
       "answer": 2,
       "explanation": "itertools.product() generates all Cartesian products lazily without storing results in memory, making it ideal for large combination spaces. It naturally avoids duplicates when combining independent iterables (column groups \u00d7 transformations). combinations() is for selecting subsets, permutations() implies order matters (which isn't typical for independent feature transformations), and unnecessary deduplication adds overhead."
+    },
+    {
+      "id": "py-new-241",
+      "type": "single",
+      "topic": "descriptors",
+      "difficulty": "hard",
+      "added_date": "2026-12-02",
+      "prompt": "You're building a data validation framework where numeric columns must enforce type checking and min/max bounds at assignment time. You implement a descriptor class `BoundedFloat` that validates values on `__set__`. However, when you use this descriptor in a dataclass with multiple instances of the same class, assignments to one instance are affecting all instances. What is the most likely cause and how do you fix it?\n\nConsider this code:\n```python\nclass BoundedFloat:\n    def __init__(self, min_val, max_val):\n        self.min_val = min_val\n        self.max_val = max_val\n        self.value = None  # Problem line\n    \n    def __set__(self, obj, value):\n        if not (self.min_val <= value <= self.max_val):\n            raise ValueError()\n        self.value = value\n    \n    def __get__(self, obj, type=None):\n        return self.value\n\n@dataclass\nclass Metric:\n    score: BoundedFloat = BoundedFloat(0, 100)\n```",
+      "options": [
+        "The descriptor is storing state in `self.value` instead of using `obj.__dict__`. Use `obj.__dict__[name]` to store per-instance state and pass the attribute name to `__set_name__`.",
+        "The dataclass decorator is not calling descriptors properly. You must inherit from `object` and implement `__slots__` to fix descriptor behavior.",
+        "The `BoundedFloat.__init__` should store bounds in class variables instead of instance variables to prevent cross-instance contamination.",
+        "You need to implement `__delete__` method and use weakref.WeakKeyDictionary to track instances separately."
+      ],
+      "answer": 0,
+      "explanation": "Descriptors must store per-instance state in the instance's `__dict__` or use a WeakKeyDictionary, not in `self`. The `__set_name__` hook (Python 3.6+) provides the attribute name. Storing `self.value` creates shared state across all instances. The correct approach is: store in `obj.__dict__[self.name]` where `self.name` is set via `__set_name__`."
     }
   ]
 }

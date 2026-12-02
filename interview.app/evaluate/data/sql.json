@@ -16698,6 +16698,22 @@
       ],
       "answer": 2,
       "explanation": "Since the table is clustered by user_id, filtering by user_id first (if available in your business logic) maximizes clustering benefits. If user_id filtering isn't available, filter by the partition key (date) to prune partitions, then apply less selective filters. Option 1 ignores clustering. Option 3 partitions first (correct) but doesn't leverage clustering benefits. Option 4 misses the fundamental principle that you should filter on cluster keys early; cluster hints don't change filter ordering logic."
+    },
+    {
+      "id": "sql-new-242",
+      "type": "single",
+      "topic": "DISTINCT ON with window functions",
+      "difficulty": "hard",
+      "added_date": "2026-12-02",
+      "prompt": "You have a PostgreSQL table `customer_interactions(customer_id INT, interaction_date DATE, channel STRING, revenue DECIMAL)` with multiple interactions per customer across different channels and dates. You need to find the most recent interaction date for each customer, along with the total revenue from all interactions on that date, ranked by revenue within each customer. Which query correctly uses DISTINCT ON to get one row per customer with the most recent date's total revenue and a ranking of that date's interactions?",
+      "options": [
+        "SELECT DISTINCT ON (customer_id) customer_id, interaction_date, SUM(revenue) OVER (PARTITION BY customer_id, interaction_date) as day_revenue, ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY revenue DESC) as interaction_rank FROM customer_interactions ORDER BY customer_id, interaction_date DESC;",
+        "SELECT DISTINCT ON (customer_id) customer_id, MAX(interaction_date) as interaction_date, SUM(revenue) as total_revenue, ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY interaction_date DESC) as date_rank FROM customer_interactions GROUP BY customer_id ORDER BY customer_id;",
+        "SELECT DISTINCT ON (customer_id) customer_id, interaction_date, day_revenue, interaction_rank FROM (SELECT customer_id, interaction_date, SUM(revenue) OVER (PARTITION BY customer_id, interaction_date) as day_revenue, ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY interaction_date DESC) as interaction_rank FROM customer_interactions) sub ORDER BY customer_id, interaction_date DESC;",
+        "SELECT customer_id, interaction_date, SUM(revenue) OVER (PARTITION BY customer_id, interaction_date) as day_revenue FROM customer_interactions WHERE interaction_date = (SELECT MAX(interaction_date) FROM customer_interactions ci WHERE ci.customer_id = customer_interactions.customer_id) GROUP BY customer_id, interaction_date;"
+      ],
+      "answer": 2,
+      "explanation": "DISTINCT ON in PostgreSQL requires ordering by the DISTINCT ON column(s) first, then by other columns to determine which row to keep. Option 2 correctly uses a subquery to compute window functions before applying DISTINCT ON, ensuring the most recent interaction_date per customer is selected while preserving the aggregated revenue and ranking. Option 0 applies window functions after DISTINCT ON which won't work correctly, Option 1 uses GROUP BY which contradicts DISTINCT ON semantics, and Option 3 uses a correlated subquery but loses the ranking information needed."
     }
   ]
 }
