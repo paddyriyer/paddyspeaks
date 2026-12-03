@@ -196,6 +196,11 @@
   }
   // ---------------------------------------------------------------- conversation
   function stars(n) { return '★★★★★'.slice(0, Math.round(n)) + '☆☆☆☆☆'.slice(0, 5 - Math.round(n)); }
+  // Search on Google: a plain link the visitor follows; the app fetches nothing from Google.
+  function gLink(id, small) {
+    const u = X.searchUrl(id); if (!u) return '';
+    return `<a class="btn${small ? ' sm' : ''} ext" href="${esc(u)}" target="_blank" rel="noopener noreferrer" aria-label="Search Google for ${esc(P[id].name)} (opens google.com in a new tab)">${small ? 'Google' : 'Search on Google'} <span aria-hidden="true">↗</span></a>`;
+  }
   function recCard(r, i) {
     const p = P[r.place], e = X.experiencesAt(r.place).find(x => x.img);
     const q = r.quality && r.quality.n ? `${r.quality.avg}★ dish reviews` : 'no reviews held';
@@ -204,7 +209,7 @@
       ${e ? `<figure><img class="thumb" src="${esc(e.img)}" alt="${esc(e.name)} (AI reconstruction)" loading="lazy" width="84" height="63"><figcaption class="recon">AI reconstruction</figcaption></figure>` : ''}
       <p class="why">${esc(r.reasons[0] || '')}</p>
       <div class="meta"><span>Score ${Math.round(r.score * 100)}</span><span>${esc(q)}</span><span>${esc(r.via.label)} ${r.via.min} min</span></div>
-      <div class="acts"><button type="button" class="btn sm gold" data-propose="${r.place}">Propose adding</button><button type="button" class="btn sm" data-place="${r.place}">Details</button></div></div>`;
+      <div class="acts"><button type="button" class="btn sm gold" data-propose="${r.place}">Propose adding</button><button type="button" class="btn sm" data-place="${r.place}">Details</button>${gLink(r.place, true)}</div></div>`;
   }
   function summaryCard() {
     const m = X.summary(S);
@@ -304,7 +309,8 @@
       <div class="row">${id !== S.loc && !S.plan.some(x => x.place === id) && regionOf(id) === 'strip' ? `<button type="button" class="btn gold" data-propose="${id}">Propose adding</button>` : ''}
       ${id !== S.loc && regionOf(id) === 'strip' ? `<button type="button" class="btn" data-move-to="${id}">Ways to get there</button>` : ''}
       <button type="button" class="btn" data-locate="${id}" title="Sets your simulated location. This prototype never reads your real location.">I’m here</button>
-      <button type="button" class="btn" data-report-at="${id}">Add a report</button></div>
+      <button type="button" class="btn" data-report-at="${id}">Add a report</button>${gLink(id)}</div>
+      <p class="note">Search on Google opens google.com in a new tab, for live hours, menus, prices and reviews. Those are Google's, not this prototype's; nothing comes back into the app.</p>
       ${tr ? `<p class="note">${esc(tr.label)} from ${esc(P[S.loc].name)}: ${tr.min} min, ${tr.walkM} m on foot, ${tr.cost.total == null ? 'cost unknown' : X.money(tr.cost.total)} for the party. Estimate.</p>` : ''}
       ${fx.notes.length ? `<p class="sec">Live Pulse effect on planning</p><ul class="note">${fx.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
       ${xs.length ? `<p class="sec">Experiences${q.n ? ` · ${q.avg}★ over ${q.n} weighted reviews` : ''}</p>` : ''}

@@ -1237,11 +1237,24 @@
     };
   }
 
+  // A "Search on Google" link for a real place: the visitor's own browser opens google.com in a new
+  // tab, where live hours, menus, prices and reviews are Google's, not this prototype's. Nothing is
+  // fetched, and no Google data enters the app. Only real places get a link (all of PLACES is real).
+  function searchQuery(id) {
+    const p = P[id]; if (!p) return null;
+    let q = p.name.replace(/\(inside ([^)]*)\)/, '$1').replace(/[()]/g, ' ').replace(/[↔/]/g, ' ');
+    if (p.kind === 'bus') q = 'RTC bus stop ' + q;
+    if (!p.region && !/Las Vegas/.test(q)) q += ' Las Vegas';
+    return q.replace(/\s+/g, ' ').trim();
+  }
+  const searchUrl = id => { const q = searchQuery(id); return q ? 'https://www.google.com/search?q=' + encodeURIComponent(q) : null; };
+
   root.LMX = {
     data: { PLACES, P, T, EXPS, JOURNEY, KINDS, FARE, EVENTS, MODES, WALK_MAX, DEFAULT_PREFS, DEFAULT_WEIGHTS },
     init, act, say, answer, parse, recommend, transportOptions, travel, schedule, impact, summary,
     reportStatus, reportActive, belief, pulseEffects, quality, walkRoute, metres, roadPlan, currentBeat, fill,
     fmtTime, fmtDay, fmtDur, money, experiencesAt, contextLine, proposalText, nextFixed, activeCommitments, rideCost,
+    searchQuery, searchUrl,
   };
   if (isNode) module.exports = root.LMX;
 })(typeof window !== 'undefined' ? window : globalThis);

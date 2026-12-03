@@ -293,6 +293,19 @@ t('private session: nothing is shared', () => {
   assert.ok(!s.reports.some(r => r.src === 'you'));
 });
 
+t('search on Google: every place gets a keyless google.com link, built only from its own name', () => {
+  for (const p of PLACES) {
+    const u = L.searchUrl(p.id);
+    assert.ok(u.startsWith('https://www.google.com/search?q='), p.id);
+    const q = decodeURIComponent(u.split('q=')[1]);
+    assert.doesNotMatch(q, /[()]|\binside\b|\bkey=|\bapi\b/i, p.id + ': ' + q);
+    if (!p.region) assert.match(q, /Las Vegas/, p.id + ' is placed in Las Vegas');
+  }
+  assert.equal(L.searchQuery('caffe-lavazza'), 'Caffè Lavazza Eataly Las Vegas');
+  assert.equal(L.searchQuery('amalfi'), 'Amalfi Caesars Palace Las Vegas');
+  assert.match(L.searchQuery('bus-sb-ti'), /^RTC bus stop /);
+  assert.equal(L.searchUrl('nowhere'), null);
+});
 t('settings change behaviour: time available, detour, diet, allergies, avoid rideshare', () => {
   // time available (no commitment ahead): a far place stops fitting
   let s = at(L.init(), 'excalibur', 1440 + 600);

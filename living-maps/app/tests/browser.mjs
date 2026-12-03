@@ -302,6 +302,28 @@ await t('17 no unverified live claims are presented as facts', async () => {
   assert.match(await p.innerText('header.bar'), /prototype/i);
 });
 
+// ---------------------------------------------------------------------------------------- Google links
+await t('search on Google: a plain new-tab link on places and cards; the app itself never calls Google', async () => {
+  const p = await page({ hash: '#chapter-E' });
+  const google = [];
+  p.on('request', r => { if (/google\.com/.test(r.url())) google.push(r.url()); });
+  await free(p);
+  await say(p, 'Something sweet');
+  const card = await p.$$eval('#v-talk .rec a.ext', a => a.map(x => ({ href: x.href, target: x.target, rel: x.rel, label: x.getAttribute('aria-label') })));
+  assert.ok(card.length >= 1, 'recommendation cards carry the link');
+  for (const c of card) {
+    assert.match(c.href, /^https:\/\/www\.google\.com\/search\?q=/);
+    assert.equal(c.target, '_blank'); assert.match(c.rel, /noopener/); assert.match(c.rel, /noreferrer/);
+    assert.match(c.label, /opens google\.com in a new tab/);
+  }
+  await p.click('#v-talk .rec button[data-place]');
+  const pv = await p.innerText('#v-place');
+  assert.match(pv, /Search on Google/);
+  assert.match(pv, /Google's, not this prototype's/);
+  assert.deepEqual(google, [], 'no request to Google from the page');
+  await shot(p, 'google-link-place');
+});
+
 // ---------------------------------------------------------------------------------------- 18
 await t('18 existing PaddySpeaks applications continue working', async () => {
   // the earlier prototype, moved to /living-maps/lumen-bay/, still boots and answers
