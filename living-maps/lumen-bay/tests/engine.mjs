@@ -1,4 +1,4 @@
-// Living Maps engine tests (no network, no DOM). Run: node living-maps/tests/engine.mjs
+// Living Maps engine tests (no network, no DOM). Run: node living-maps/lumen-bay/tests/engine.mjs
 import fs from 'node:fs'; import vm from 'node:vm'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const dir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const ctx = vm.createContext({ console }); ctx.globalThis = ctx;

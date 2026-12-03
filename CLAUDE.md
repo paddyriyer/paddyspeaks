@@ -493,20 +493,33 @@ Read **`docs/HEALTH-INTELLIGENCE-LAB.md`** before touching `health-lab/`, `healt
 
 Read **`docs/LIVING-MAPS.md`** before touching `living-maps/`, `scripts/living_maps/` or
 `interview.app/design/design-beyond-the-obvious.html` (now the Living Map Interview).
+`/living-maps/` is the landing page, `/living-maps/app/` the Global Possibility System (a map
+that becomes intelligent through conversation, on the real Las Vegas Strip), and
+`/living-maps/lumen-bay/` the earlier fictional-district prototype the interview is built on.
 
-- **Fictional district, invented data.** Never put a real venue, dish or review in
-  `living-maps/data.js`: real places must not carry invented reviews or crowd reports.
-- **All judgement is in `living-maps/engine.js`** (parser, planner, review scoring, crowd-report
-  expiry and confirmation, taste memory); `app.js` only draws. Guardrail:
-  `node living-maps/tests/engine.mjs` (in Validate Content).
-- Reviews attach to dishes; a thin record is ranked by a Bayesian average. Crowd reports expire
-  on their type's clock and need a second person before plans rely on them. Sponsored places are
-  labelled and never ranked for paying.
-- Screenshots are made by `node scripts/living_maps/shots.mjs`; re-run and look at every image
-  after a visible change, and re-check the interview page's claims against the engine.
-- The app's own files and the interview's screenshots are linked with `?v=<hash>` by
-  `build.py assets` (`LOCAL` in `assets.py`): run `build.py all` after changing any of them.
-  Never probe a new URL before its Pages deploy is green; the edge caches 404s for hours.
+- **Real places, no invented claims about them.** Places are OpenStreetMap features (or marked
+  `inside` a venue OSM does not subdivide); the journey is the author's trip, labelled
+  reconstructed; reviews and Live Pulse reports are labelled simulated samples, never negative
+  about a real business and never presented as Yelp, Waze or any other service's. Closures and
+  outages enter only as labelled simulated events. No venue hours or prices; no invented indoor
+  routes or boarding points; no adoption, revenue or performance claims.
+- **Fares are published facts with a source and a date; times are estimates.** Keep them apart.
+- **All judgement is in `living-maps/app/engine.js`**; `app.js` and `map.js` only draw. Nothing
+  changes the plan without the visitor's approval. Guardrails (Validate Content):
+  `node living-maps/app/tests/engine.mjs`, `node living-maps/lumen-bay/tests/engine.mjs`,
+  `node scripts/living_maps/hero.mjs --check`. The browser suite
+  `node living-maps/app/tests/browser.mjs` proves the 18 acceptance criteria in Chromium — run
+  it after any app change.
+- No real location or personal data without an explicit action; storage keys
+  (`ps-lm-session`, `ps-lm-memory`, `ps-lm-theme`) are registered in `state-keys.json`. A
+  Gen AI adapter, if ever added, is provider-agnostic and server-side: never a key in the page.
+- `living-maps/hero.svg` is GENERATED (`scripts/living_maps/hero.mjs`); the landing page gets
+  the shared header and footer from `build.py chrome`. Lumen Bay keeps its own rules (fictional
+  data only; dish reviews; crowd reports that expire and need a second person) and its
+  screenshots come from `node scripts/living_maps/shots.mjs` — re-check the interview's claims.
+- The pages link their own files with `?v=<hash>` (`LOCAL` in `assets.py`): run `build.py all`
+  after changing any of them. Never probe a new URL before its Pages deploy is green; the edge
+  caches 404s for hours.
 
 ## Apple Watch health guide (`articles/your-apple-watch-knows-more-about-your-health.html`)
 

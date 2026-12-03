@@ -22,6 +22,7 @@ from .common import ROOT, write_if_changed
 FILES = {
     "resume.html": None,
     "visual-resume.html": None,
+    "living-maps/index.html": "build",
 }
 
 BLOCK_RE = {

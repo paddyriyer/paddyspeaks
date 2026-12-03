@@ -108,6 +108,7 @@
         if (this.map && !this.svg) {
           const wrap = document.createElement('div'); wrap.className = 'mkw'; wrap.appendChild(b);   // MapLibre owns the wrapper's classes
           mk.gl = new root.maplibregl.Marker({ element: wrap, anchor: 'bottom' }).setLngLat([p.ll[1], p.ll[0]]).addTo(this.map);
+          for (const a of ['tabindex', 'role', 'aria-label']) wrap.removeAttribute(a);   // the button inside is the control
         }
         this.markers.set(p.id, mk);
       }
