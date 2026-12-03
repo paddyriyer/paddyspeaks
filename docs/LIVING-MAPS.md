@@ -91,6 +91,12 @@ The tier note says which is showing. Deep links: `#guided`, `#free`, `#intellige
   map, bottom sheet, persistent *Next*); keyboard; reduced motion; voice input where the
   browser offers it, only when pressed.
 
+- **Search on Google**: every real place (place view, and each recommendation card) carries a
+  plain link to `google.com/search?q=…`, opened in a new tab with `noopener noreferrer`. The query
+  is built by `LMX.searchQuery` from the place's own name (plus “Las Vegas” on the Strip, “RTC bus
+  stop” for stops). Nothing is fetched from Google and no Google data enters the app; the place
+  view says so. Live hours, menus, prices and reviews are Google's, not ours.
+
 ## What is simulated or reconstructed
 
 - **Reconstructed**: the journey's order, times, party, bookings, sessions and conversations
@@ -155,6 +161,7 @@ the app says “indoor paths are not modelled”); automatic label collision han
 | 15 | Desktop and phone readable and usable | — | ✓ 1366 · 1024 · 390: no page scroll, controls named and in view, no text under 11 px, no page errors |
 | 16 | Offline / failed map requests degrade | — | ✓ tiles blocked → tier 2; `?svg=1` → tier 3; the product still works |
 | 17 | No unverified live claims as facts | ✓ (sources, fares, labels) | ✓ |
+| — | Search on Google links (new tab, no request from the page) | ✓ (queries) | ✓ |
 | 18 | Existing applications keep working | Lumen Bay engine test (CI) | ✓ Lumen Bay boots; old links forward; every `/living-maps/` link resolves |
 
 Accessibility: axe-core (WCAG 2 A/AA + best practice) on the app — every view, light and dark,
