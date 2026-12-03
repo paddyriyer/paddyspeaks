@@ -504,6 +504,9 @@ Read **`docs/LIVING-MAPS.md`** before touching `living-maps/`, `scripts/living_m
   labelled and never ranked for paying.
 - Screenshots are made by `node scripts/living_maps/shots.mjs`; re-run and look at every image
   after a visible change, and re-check the interview page's claims against the engine.
+- The app's own files and the interview's screenshots are linked with `?v=<hash>` by
+  `build.py assets` (`LOCAL` in `assets.py`): run `build.py all` after changing any of them.
+  Never probe a new URL before its Pages deploy is green; the edge caches 404s for hours.
 
 ## Apple Watch health guide (`articles/your-apple-watch-knows-more-about-your-health.html`)
 

@@ -60,6 +60,16 @@ the primary tables. Example: `analytics/queries/estimate-gap-sessions.sql`.
 
 ## 4. Log
 
+### 2026-12-03 — Living Maps loaded blank at one Cloudflare edge: a cached 404 for engine.js
+- Impact:        `/living-maps/` (new that day) rendered no map and no plans for visitors routed through at least the Chicago Cloudflare edge: `engine.js` came back 404 from the edge cache, so `LM` was undefined and `app.js` threw ("Cannot read properties of undefined (reading 'byId')"). The same edge also served a 404 for `images/living-maps/02-dish-reviews-1600.webp`, the second figure on the Living Map Interview (`interview.app/design/design-beyond-the-obvious.html`); browsers that picked the 800px copy were unaffected. No data was lost; other edges served the files.
+- Window:        from the merge of #1003 (Pages deploy ≈05:44 UTC) until this fix deploys, or until the cached 404 expires (`max-age=14400`, four hours).
+- Detected by:   the same Claude session's post-merge production check (Playwright on the live URL), minutes after the deploy.
+- Cause:         Claude session `session_015t5xnhEb48fEFR6U69BCUp`. Right after merging #1003, before the Pages deploy finished, the session curled the new URLs (`living-maps/engine.js`, the image) to see whether they were live. GitHub Pages answered 404, and Cloudflare cached that 404 at the edge for four hours. The URLs were unversioned, so the deployed files could not replace the cached answer.
+- Why it wasn't caught: the pre-merge checks run on `file://` and in CI, where there is no edge cache; the hazard of probing a URL before it exists was not written down anywhere.
+- Fix:           this PR. `build.py assets` now also fingerprints a self-contained app's own files (`LOCAL` in `scripts/platform_build/assets.py`): `living-maps/index.html` links `app.css`, `data.js`, `engine.js`, `app.js` with `?v=<content hash>`, and the interview page's `/images/living-maps/` figures likewise. The versioned URLs are new cache keys, so the poisoned ones are no longer requested.
+- Guardrails added: this PR. `build.py check` (CI) fails when any of those versions is stale (proven by editing `app.js`: the check names `living-maps/index.html`). `CHANGE-SAFETY.md` §2 records the edge 404 cache: never probe a new URL until the Pages deploy is green, and use `?nc=` when checking.
+- Follow-ups:    none. A Cloudflare cache purge (owner, dashboard) would clear the old keys sooner but is no longer needed.
+
 ### 2026-11-03 — Upaniṣad studies VIII and above showed "undefined" instead of their numeral
 - Impact:        Display only, no data affected. On the Taittirīya and Kaṭha study pages, every study numbered VIII or higher showed its number as "undefined": "undefined. Food …" on the studies index and the edition's landing page, and "Study undefined · …" in each such study's header. That was 2 Taittirīya studies (VIII, IX) and 8 Kaṭha studies (VIII–XV).
 - Window:        Taittirīya from the merge of #968 (2026-11-02, its studies VIII–IX); Kaṭha from #971 (2026-11-03, its study VIII), growing with #972 and #974; until this fix.

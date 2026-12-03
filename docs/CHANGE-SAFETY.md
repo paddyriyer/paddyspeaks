@@ -26,6 +26,14 @@ These break production without an error anyone sees:
   `Access-Control-Allow-Credentials: true`, or no page view is recorded.
 - **The pixel (`/api/px.gif`) is blocked by common ad blockers**
   (`ERR_BLOCKED_BY_CLIENT`), so it undercounts and is not a full backstop.
+- **The Cloudflare edge caches a 404 for hours** (`cache-control: max-age=14400`
+  on a GitHub Pages 404). Requesting a new file's URL before its Pages deploy has
+  finished (a "is it live yet?" probe) poisons that edge: visitors routed through it
+  get the 404 until it expires, even though the file now exists. Never probe a new
+  URL until the **pages build and deployment** run is green; check with
+  `?nc=<anything>`; and link a self-contained app's own files with content-hashed
+  `?v=` URLs (`LOCAL` in `scripts/platform_build/assets.py`), so every change is a
+  fresh cache key (2026-12-03, `living-maps/engine.js`).
 - **A green test can encode the bug.** The 2026-09-24 test said "CORS never
   allows credentials" — correct for security in general, wrong for this client.
   A test that asserts a platform rule must name the platform behaviour it relies on.
