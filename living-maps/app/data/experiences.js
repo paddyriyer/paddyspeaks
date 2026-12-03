@@ -28,7 +28,7 @@ var LM_EXPERIENCES = [
     ] },
   { id: 'bread-ricotta', place: 'amalfi', name: 'Fresh rosemary bread with whipped ricotta', kind: 'dish', tags: ['food'],
     src: 'author', diet: { veg: true, contains: ['dairy', 'gluten'], unknown: 'Nuts and other allergens: ask your server.' },
-    img: 'img/bread-ricotta.webp', imgNote: 'AI reconstruction, not the author\'s photo',
+    img: 'img/lib/amalfi-bread-ricotta.webp', imgNote: 'Illustrative image (AI-generated): a reconstruction of the author\'s dish, not a photograph',
     story: 'The author\'s other find: fresh bread with whipped ricotta at Amalfi, inside Caesars Palace.',
     reviews: [
       { stars: 5, text: 'Warm bread, the ricotta whipped light. Order it first.', ago: 2 * 24 * 60, verified: true },

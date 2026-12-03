@@ -373,6 +373,28 @@
     }
     return { items, commit, total, end: t, endAt: at };
   }
+  // Arrival at a later commitment, through the plan and any fixed commitments on the way. A meal
+  // between them is not a fixed length: it gets the time left once the walk onward is reserved,
+  // down to MEAL_MIN (a planning assumption), and the answer says how long that leaves at the table.
+  const MEAL_MIN = 45;
+  function reachBy(s, plan, between, c, margin = 0) {
+    let t = s.clock, at = s.loc;
+    for (const x of plan) { const tr = travel(s, at, x.place, t); t += tr.min + (x.dwell ?? P[x.place].dwell ?? 20) + pulseEffects(s, x.place).wait; at = x.place; }
+    const stops = [];
+    for (const x of between) {
+      const tr = travel(s, at, x.place, t), arrive = t + tr.min;
+      stops.push({ c: x, arrive, late: Math.max(0, arrive - (x.at - x.buffer)), start: Math.max(arrive, x.at) });
+      t = Math.max(arrive, x.at) + (P[x.place].dwell ?? 60); at = x.place;
+    }
+    const via = travel(s, at, c.place, t), target = c.at - c.buffer;
+    if (stops.length) {
+      const last = stops[stops.length - 1], usual = P[last.c.place].dwell ?? 60;
+      last.table = Math.min(usual, Math.max(MEAL_MIN, target - via.min - margin - last.start));
+      t = last.start + last.table; last.leaveBy = t;
+    }
+    const arrive = t + via.min;
+    return { arrive, target, slack: target - arrive, via, from: at, leave: t, stops };
+  }
   // Inserting a stop: where it goes, and what it does to time, cost, walking and commitments.
   function impact(s, placeId) {
     const before = schedule(s);
@@ -582,6 +604,7 @@
     [/which entrance|what entrance/, () => ({ kind: 'entrance' })],
     [/how far|how long (will it|does it) take|distance/, () => ({ kind: 'distance' })],
     [/less crowded|busy|crowded|queue|line long/, () => ({ kind: 'crowd' })],
+    [/\b(will|can|do|would) (i|we) (still )?(make|catch|get to) (it|my|the|our)\b|still make (it|my|the)|in time for (my|the|our)|miss (my|the|our) (show|flight|session|dinner)/, t => ({ kind: 'make-it', what: /show|myst/.test(t) ? 'show' : /flight|plane/.test(t) ? 'flight' : /session|keynote/.test(t) ? 'session' : /dinner|reservation/.test(t) ? 'reservation' : null })],
     [/when should (we|i) (leave|go|finish)|wrap up|end dinner/, () => ({ kind: 'when-leave' })],
     [/recalculate|re.?plan/, () => ({ kind: 'recalc' })],
     [/compare parking|parking/, () => ({ kind: 'parking' })],
@@ -598,7 +621,7 @@
     [/^(rideshare|uber|lyft|taxi|take a (taxi|rideshare))$/, () => ({ kind: 'choose-mode', mode: 'rideshare' })],
     [/^(keep the bus)/, () => ({ kind: 'choose-mode', mode: 'deuce' })],
     [/what now|what should (i|we) do/, () => ({ kind: 'what-now' })],
-    [/^(no starbucks|not starbucks|no chains?|not a chain|something distinctive)|no starbucks/, () => ({ kind: 'reject-chain', chain: 'Starbucks' })],
+    [/^(no starbucks|not starbucks|no chains?|not a chain|something distinctive)|no starbucks|\bnot (another|a) chain\b|\bno chains\b/, () => ({ kind: 'reject-chain', chain: 'Starbucks' })],
     [/starbucks is fine/, () => ({ kind: 'accept-chain' })],
     [/(already|been to|visited|did|saw|done) (the )?(.+)/, t => ({ kind: 'visited', place: findPlace(t) })],
     [/^(add|include) (the )?(.+?)( stop)?$/, t => ({ kind: 'add', place: findPlace(t) })],
@@ -646,6 +669,25 @@
     s.proposal = { place: placeId, plan: im.plan, delta: im.delta, feasible: im.feasible, commit: im.after.commit, why: why || '', at: s.clock };
     s.focus = placeId; s.ctx.lastPlace = placeId;
     return s.proposal;
+  }
+  // A report that slows a planned stop may make a similar place the better choice. Proposed, never applied.
+  function swapFor(s, from) {
+    if (!s.plan.some(x => x.place === from) || pulseEffects(s, from).wait < 15) return null;
+    const tags = (P[from].tags || []).filter(t => t !== 'hotel');
+    const before = schedule(s), rec = recommend(s, { tags });
+    const near = id => metres(P[id].ll, P[from].ll);
+    for (const r of rec.ranked.slice().sort((a, b) => near(a.place) - near(b.place))) {
+      if (r.place === from || s.plan.some(x => x.place === r.place) || pulseEffects(s, r.place).wait) continue;
+      const plan = s.plan.map(x => x.place === from ? { place: r.place } : x), after = schedule(s, plan);
+      if (after.commit && before.commit && after.commit.slack <= before.commit.slack) continue;
+      if (after.commit && after.commit.slack < 0) continue;
+      s.proposal = { kind: 'swap', place: r.place, from, plan, after, commit: after.commit, feasible: true, why: 'no queue reported there', at: s.clock,
+        delta: { min: after.total.min - before.total.min, walkM: after.total.walkM - before.total.walkM, cost: round(after.total.cost - before.total.cost, 2), unknownCost: after.total.unknownCost } };
+      s.focus = r.place;
+      reply(s, `Instead of ${P[from].name}: ${P[r.place].name}, with no queue reported.${after.commit ? ` ${after.commit.c.title}: ${after.commit.slack} min to spare instead of ${before.commit ? before.commit.slack : '?'}.` : ''} Swap them? Your plan stays as it is until you say yes.`, { proposal: true, opts: ['Yes, swap', 'Keep my plan', 'Will I still make my 9 PM show?'] });
+      return s.proposal;
+    }
+    return null;
   }
   function proposalText(s) {
     const pr = s.proposal; if (!pr) return 'Nothing is waiting for your approval.';
@@ -884,6 +926,32 @@
       reply(s, lines.join('\n') + '\nAll crowd reports here are simulated samples.', { pulse: true });
       if (ids.includes('fountains') && belief(s, 'conservatory', ['crowd']) && belief(s, 'conservatory', ['crowd']).report.level === 'busy') reply(s, 'The fountains are outdoors and need no queue; with the Conservatory busy, I would watch a fountain show first.');
     },
+    // "Will I still make my 9 PM show?" — answered from the schedule, the transport options, the
+    // walking it costs, the tickets held and how uncertain each estimate is. Never a promise.
+    'make-it'(s, it) {
+      const fixed = activeCommitments(s).filter(x => x.fixed && x.at > s.clock);
+      const c = (it.what && fixed.find(x => x.kind === it.what)) || fixed[0];
+      if (!c) return reply(s, 'There is no fixed commitment ahead, so nothing to miss.');
+      const id = s.proposal && s.proposal.place && s.proposal.kind !== 'mode' ? s.proposal.place : null;
+      const plan = id ? s.proposal.plan : s.plan, between = fixed.filter(x => x.at < c.at && x !== c);
+      const band = travelBand(reachBy(s, plan, between, c).via);
+      const run = p2 => reachBy(s, p2, between, c, band.plus);
+      const k = run(plan), k0 = id ? run(s.plan) : null, worst = k.arrive + band.plus;
+      const meal = k.stops.length ? k.stops[k.stops.length - 1] : null;
+      const alts = transportOptions(s, k.from, c.place, k.leave).filter(o => o.min != null).slice(0, 3);
+      const ticket = c.kind === 'show' ? ' Your ticket is held; I cannot see the box office, only the time you gave me.' : '';
+      const verdict = meal && k.slack >= 0 ? `Yes, if you leave ${P[k.from].name.split(' (')[0]} by ${fmtTime(meal.leaveBy)}: ${k.via.label.toLowerCase()} takes about ${k.via.min} min, so you reach ${P[c.place].name.split(' (')[0]} around ${fmtTime(k.arrive)}, still before ${fmtTime(k.target)} if ${band.why}.`
+        : k.slack < 0 ? `No: you would reach ${P[c.place].name} at ${fmtTime(k.arrive)}, ${-k.slack} min after your ${fmtTime(k.target)} target.`
+        : worst > k.target ? `Probably, but it is tight: ${fmtTime(k.arrive)} on the estimate, up to ${fmtTime(worst)} if ${band.why}.`
+        : `Yes, with margin: about ${fmtTime(k.arrive)} at ${P[c.place].name}, ${k.slack} min before your ${fmtTime(k.target)} target, and still in time if ${band.why}.`;
+      const via = k.stops.map(x => ` ${x.c.title.replace(/ \(.*\)$/, '')} at ${fmtTime(x.c.at)}: ${x.late ? `you would arrive ${x.late} min late` : 'on time'}${x.table != null ? `, ${x.table} min at the table` : ''}.`).join('');
+      const moved = k0 && k0.arrive !== k.arrive ? `; it moves your arrival from ${fmtTime(k0.arrive)} to ${fmtTime(k.arrive)}` : k0 && k0.stops.some((x, i) => x.table !== k.stops[i].table) ? `; dinner shortens from ${k0.stops[k0.stops.length - 1].table} to ${k.stops[k.stops.length - 1].table} min` : '';
+      const walk = id ? ` ${s.proposal.delta.min < 0 ? 'It saves' : 'The detour costs'} ${fmtDur(Math.abs(s.proposal.delta.min))}${s.proposal.delta.walkM > 50 ? ` and ${s.proposal.delta.walkM} m more on foot` : ''}${moved}.` : '';
+      const how = alts.length ? ` From ${P[k.from].name.split(' (')[0]}: ${alts.map(o => `${o.label} ${o.min} min${o.cost.total != null ? ', ' + money(o.cost.total) : ''}`).join('; ')}.` : '';
+      reply(s, `${c.title.replace(/ \(.*\)$/, '')} at ${fmtTime(c.at)}${id ? ', with ' + P[id].name.split(' (')[0] : ''}: ${verdict}${via}${walk}${how}${ticket} Estimates, not a promise.`,
+        { schedule: true, makeIt: { arrive: k.arrive, worst, target: k.target, slack: k.slack, place: id, commit: c.id }, opts: id ? ['Accept', 'Not now'] : undefined });
+      trace(s, it.text || 'will I make it', it, contextLine(s), null, id ? `Add ${P[id].name}` : null, s.proposal ? 'Waiting for you' : null, 'No change: question answered');
+    },
     'when-leave'(s) {
       const sc = schedule(s);
       if (!sc.commit) return reply(s, 'There is no fixed commitment ahead, so leave when you like.');
@@ -956,7 +1024,7 @@
       const l = learn(s, 'reject-chain', it.chain, 'you prefer distinctive cafés to chains like ' + it.chain);
       s.stats.declined++;
       const rec = recommend(s, { tags: ['coffee'], quality: true });
-      showRecs(s, rec, { text: it.text, kind: 'find', tags: ['coffee'] }, `No ${it.chain}. Distinctive coffee near you:`);
+      showRecs(s, rec, { text: it.text, kind: 'find', tags: ['coffee'] }, `${/starbucks/.test(it.text || '') ? 'No ' + it.chain : 'No chains'}. Distinctive coffee near you:`);
       if (l) s.convo[s.convo.length - 1].effects = ['Preference learned (not saved until you approve)', `${it.chain} removed from suggestions`];
     },
     'accept-chain'(s) { const r = recommend(s, { tags: ['coffee'], limit: 3 }); showRecs(s, r, { text: 'coffee', kind: 'find', tags: ['coffee'] }, 'Starbucks is fine, and close:'); },
@@ -1002,8 +1070,9 @@
       s.plan = pr.plan; s.proposal = null; s.stats.accepted++;
       const sc = schedule(s);
       const named = P[pr.place].name + (pr.second ? ' and ' + P[pr.second].name : '');
-      s.decisions.push({ at: s.clock, text: `Added ${named}`, cost: pr.delta.cost, min: pr.delta.min });
-      reply(s, `Added ${named}. ${sc.items.map(i => `${P[i.place].name} at ${fmtTime(i.arrive)}`).join(' → ')}${sc.commit ? `; ${sc.commit.c.title}: arrive ${fmtTime(sc.commit.arrive)} (target ${fmtTime(sc.commit.target)})` : ''}.`, { effects: ['Route changed', 'Timeline recalculated'], schedule: true });
+      const verb = pr.kind === 'swap' ? `Swapped ${P[pr.from].name} for` : 'Added';
+      s.decisions.push({ at: s.clock, text: `${verb} ${named}`, cost: pr.delta.cost, min: pr.delta.min });
+      reply(s, `${verb} ${named}. ${sc.items.map(i => `${P[i.place].name} at ${fmtTime(i.arrive)}`).join(' → ')}${sc.commit ? `; ${sc.commit.c.title}: arrive ${fmtTime(sc.commit.arrive)} (target ${fmtTime(sc.commit.target)})` : ''}.`, { effects: ['Route changed', 'Timeline recalculated'], schedule: true });
       trace(s, 'yes', { kind: 'accept' }, contextLine(s), null, `Add ${P[pr.place].name}`, 'Approved by you', `Plan: ${s.plan.map(x => P[x.place].name).join(' → ')}`);
     },
     decline(s) {
@@ -1136,7 +1205,7 @@
     s.log.push({ at: s.clock, text: `Simulated event: ${EVENTS[ev].label}`, sim: true });
     switch (ev) {
       case 'photo': mk(next, 'photo', 'New photo from the path (simulated).'); notify(s, { text: `New photo at ${P[next].name} (simulated).` }); break;
-      case 'queue': { mk(next, 'queue', 'Queue about 25 minutes (simulated).', { wait: 25 }); const k = schedule(s).commit; notify(s, { essential: k && k.status !== 'ok', text: `Queue at ${P[next].name}: about 25 min (simulated).${k && k.status !== 'ok' ? ` ${k.c.title} is now ${k.status === 'risk' ? 'at risk' : 'tight'}: ${-k.slack > 0 ? -k.slack + ' min late' : k.slack + ' min to spare'}. Drop the stop?` : ''}` }); if (k && k.status === 'risk') s.proposal = { kind: 'drop', place: next, delta: {}, feasible: true }; break; }
+      case 'queue': { mk(next, 'queue', 'Queue about 25 minutes (simulated).', { wait: 25 }); const k = schedule(s).commit; notify(s, { essential: k && k.status !== 'ok', text: `Queue at ${P[next].name}: about 25 min (simulated).${k && k.status !== 'ok' ? ` ${k.c.title} is now ${k.status === 'risk' ? 'at risk' : 'tight'}: ${-k.slack > 0 ? -k.slack + ' min late' : k.slack + ' min to spare'}. Drop the stop?` : ''}` }); if (k && k.status === 'risk') s.proposal = { kind: 'drop', place: next, delta: {}, feasible: true }; else swapFor(s, next); break; }
       case 'bus-delay': s.sim.delays.deuce = 15; notify(s, { essential: true, text: 'The Deuce is running 15 min late (simulated). Comparing other ways…' }); H['what-now'](s); break;
       case 'elevator': mk('caesar-statue', 'elevator', 'Pedestrian-bridge lift out of service near Caesars (simulated).'); notify(s, { text: 'Lift out near Caesars (simulated). Step-free plans avoid it.' }); break;
       case 'closure': { s.sim.closed.push(next); mk(next, 'closure', 'Closed for a private event (simulated).'); s.plan = s.plan.filter(x => x.place !== next); notify(s, { essential: true, text: `${P[next].name} closed (simulated). Removed from your plan.` }); const tags = (P[next].tags || []).filter(t => t !== 'photo'); const rec = recommend(s, { tags }); if (rec.ranked[0]) { setProposal(s, rec.ranked[0].place, 'replacement'); reply(s, 'Instead: ' + proposalText(s), { proposal: true }); } break; }
@@ -1237,6 +1306,97 @@
     };
   }
 
+  // ================================================================ uncertainty, nudges, anchors, the journey model
+  // How late an estimate could plausibly run: walking pace varies a little; a bus may have just
+  // left; a ride has to find you. Assumptions from data/transport.js, labelled as such.
+  function travelBand(tr) {
+    if (!tr || !tr.legs) return { plus: 0, why: 'nothing changes' };
+    const modes = new Set(tr.legs.map(l => l.mode));
+    let plus = Math.max(2, Math.round((tr.min || 0) * 0.12)), why = 'you walk a little slower';
+    if (modes.has('bus')) { plus += T.services.deuce.wait; why = 'the bus has just left'; }
+    else if (modes.has('monorail')) { plus += T.services.monorail.wait; why = 'a train has just left'; }
+    else if (modes.has('car')) { plus += T.services.rideshare.wait; why = 'the pickup takes longer'; }
+    return { plus, why };
+  }
+  // The map starts the conversation: one suggestion that fits the interests, the time left and the
+  // mode, as a proposal that changes nothing until approved. Held in Navigate / Do not disturb.
+  const NUDGE_LEAD = { architecture: 'An architectural experience', gardens: 'A garden', music: 'Live music', art: 'A work of art', dessert: 'Something sweet', coffee: 'Exceptional coffee', food: 'A meal' };
+  function nudge(s0, o = {}) {
+    const s = clone(s0);
+    const tag = o.tag || Object.entries(s.prefs.interests).filter(([k]) => NUDGE_LEAD[k]).sort((a, b) => b[1] - a[1])[0][0];
+    const rec = recommend(s, { tags: [tag] });
+    const pick = rec.ranked.find(r => r.place !== s.loc && !s.plan.some(x => x.place === r.place) && impact(s, r.place).feasible && !s.pending.some(p => p.place === r.place));
+    if (!pick) { s.log.push({ at: s.clock, text: 'Nothing worth interrupting for' }); return s; }
+    const im = impact(s, pick.place);
+    const text = `${NUDGE_LEAD[tag]} nearby may fit your interests: ${P[pick.place].name}, about ${fmtDur(im.delta.min)} with the walk. Would you like to explore it?`;
+    if (!notify(s, { text })) return s;
+    setProposal(s, pick.place, 'the map noticed it');
+    const last = s.convo[s.convo.length - 1];
+    Object.assign(last, { initiated: true, place: pick.place, opts: ['Will I still make my 9 PM show?', 'Show me', 'Not now'] });
+    trace(s, '(the map started this)', { kind: 'nudge', tags: [tag] }, contextLine(s), rec, proposalText(s), 'Waiting for you', 'No change until you approve');
+    return s;
+  }
+  function bearing(a, b) {
+    const r = Math.PI / 180, y = Math.sin((b[1] - a[1]) * r) * Math.cos(b[0] * r);
+    const x = Math.cos(a[0] * r) * Math.sin(b[0] * r) - Math.sin(a[0] * r) * Math.cos(b[0] * r) * Math.cos((b[1] - a[1]) * r);
+    return (Math.atan2(y, x) / r + 360) % 360;
+  }
+  // What the Spatial view anchors around a position: each item has a real bearing and distance from
+  // the mapped point, and a layer so navigation, discovery and safety never look alike.
+  //   nav       the next stop, the commitment, the boarding point for the planned ride
+  //   discover  places with something to experience (a dish, a moment), ranked by interest
+  //   safety    live step-free problems, closures and crowds (simulated events are labelled)
+  //   pulse     other live community reports
+  function anchors(s, o = {}) {
+    const here = o.ll || P[s.loc].ll, radius = o.radius || 650, out = [];
+    const near = id => metres(here, P[id].ll);
+    const next = s.plan[0] && s.plan[0].place, c = nextFixed(s), prop = s.proposal && s.proposal.place;
+    const add = (id, layer, extra = {}) => {
+      if (!P[id] || out.some(a => a.place === id && a.layer === layer)) return;
+      const d = near(id); if (d > (extra.far ? 6000 : radius) || d < 25) return;
+      out.push(Object.assign({ place: id, layer, name: P[id].name.replace(/ \\((inside|the) [^)]*\\)$/, ''), dist: Math.round(d), bearing: Math.round(bearing(here, P[id].ll)), inside: P[id].prec === 'inside' }, extra));
+    };
+    if (prop) add(prop, 'nav', { role: 'Proposed · needs approval', far: true, proposed: true });
+    if (next) add(next, 'nav', { role: 'Next stop', far: true });
+    if (c) add(c.place, 'nav', { role: `${c.title} · ${fmtTime(c.at)}`, far: true });
+    const ride = s.dest ? transportOptions(s, s.loc, s.dest).find(x => x.legs.some(l => l.mode === 'bus')) : null;
+    if (ride) { const st = ride.legs.find(l => l.mode === 'bus'); if (st && st.board) add(st.board, 'nav', { role: 'Board here' }); }
+    for (const r of s.reports.filter(r => reportStatus(s, r) === 'live')) {
+      const k = r.kind, layer = ['elevator', 'closure', 'crowd', 'access'].includes(k) ? 'safety' : 'pulse';
+      add(r.place, layer, { report: r.id, role: (KINDS[k] || {}).label || k, text: r.text, src: r.src });
+    }
+    const rec = recommend(s, { tags: o.tags || [] });
+    for (const r of rec.ranked.slice(0, o.limit || 6)) {
+      const e = experiencesAt(r.place).find(x => x.kind === 'dish' && x.img) || experiencesAt(r.place)[0];
+      add(r.place, 'discover', { role: e ? e.name : (r.reasons[0] || ''), exp: e ? e.id : null, score: round(r.score * 100) });
+    }
+    for (const id of s.rejected.places) { const a = out.find(x => x.place === id); if (a) a.dimmed = 'You declined this'; }
+    return out.sort((a, b) => a.dist - b.dist);
+  }
+  // The journey model: everything a recommendation may weigh, gathered in one place, each item with
+  // where it came from. What the prototype cannot know is said, not guessed.
+  function model(s) {
+    const c = nextFixed(s), sc = schedule(s);
+    const passes = s.passes.filter(p => p.from + FARE[p.fare].validMin > s.clock).map(p => `${p.count} × ${FARE[p.fare].product} (until ${fmtDay(p.from + FARE[p.fare].validMin)})`);
+    return [
+      { key: 'location', label: 'Where you are', value: P[s.loc].name, src: 'You told me, or the scenario' },
+      { key: 'history', label: 'Journey so far', value: s.visited.filter(id => P[id] && !['bus', 'tram', 'monorail'].includes(P[id].kind)).map(id => P[id].name.split(' (')[0]).join(' · ') || 'Nothing yet', src: 'Visits in this session' },
+      { key: 'experiences', label: 'Experiences had', value: s.experienced.map(id => EXPS.find(e => e.id === id).name).slice(-4).join(' · ') || 'None yet', src: 'What you did or rated' },
+      { key: 'prefs', label: 'Preferences', value: Object.entries(s.prefs.interests).filter(([, v]) => v >= 0.7).map(([k]) => k).join(', ') || 'Not stated', src: 'Learned with your approval' },
+      { key: 'intent', label: 'Right now', value: s.proposal ? `Considering ${P[s.proposal.place] ? P[s.proposal.place].name : 'a change'}` : s.ctx.lastTags && s.ctx.lastTags.length ? `Looking for ${s.ctx.lastTags.join(', ')}` : 'Open', src: 'This conversation' },
+      { key: 'budget', label: 'Budget', value: `${money(s.prefs.budget)} for extras · spent ${money(s.spend.reduce((t, x) => t + x.amount, 0))}`, src: 'Settings' },
+      { key: 'tickets', label: 'Tickets and reservations', value: activeCommitments(s).map(x => `${x.title} ${fmtDay(x.at)}`).join(' · ') || 'None', src: 'You told me; I cannot see bookings' },
+      { key: 'time', label: 'Time available', value: c && sc.commit ? `${fmtDur(Math.max(0, sc.commit.latestLeave - s.clock))} before leaving for ${c.title}` : 'Open', src: 'Worked back from the next commitment' },
+      { key: 'transport', label: 'Transport you hold', value: passes.join(' · ') || 'No passes', src: 'You told me' },
+      { key: 'diet', label: 'Dietary needs', value: [s.prefs.veg ? 'vegetarian' : null].concat(s.prefs.allergies.map(a => a + ' allergy')).filter(Boolean).join(', ') || 'None stated', src: 'Private: never shared with reports', private: true },
+      { key: 'walk', label: 'Walking', value: `${s.prefs.walk} (up to ${round(WALK_MAX[s.prefs.walk] / 1000, 1)} km a leg)`, src: 'Settings' },
+      { key: 'access', label: 'Accessibility', value: s.prefs.stepFree ? 'Step-free routes' : 'No needs stated', src: 'Settings' },
+      { key: 'weather', label: 'Weather', value: 'Not connected', src: 'No weather service in this prototype: nothing is shown rather than invented', unknown: true },
+      { key: 'commitments', label: 'Fixed commitments', value: activeCommitments(s).filter(x => x.fixed).map(x => `${x.title} ${fmtTime(x.at)}`).join(' · ') || 'None', src: 'You told me' },
+      { key: 'open', label: 'Unresolved', value: s.pending.map(p => p.text).concat(s.proposal ? ['A proposal waits for you'] : []).join(' · ') || 'Nothing', src: 'This conversation' },
+    ];
+  }
+
   // A "Search on Google" link for a real place: the visitor's own browser opens google.com in a new
   // tab, where live hours, menus, prices and reviews are Google's, not this prototype's. Nothing is
   // fetched, and no Google data enters the app. Only real places get a link (all of PLACES is real).
@@ -1254,7 +1414,7 @@
     init, act, say, answer, parse, recommend, transportOptions, travel, schedule, impact, summary,
     reportStatus, reportActive, belief, pulseEffects, quality, walkRoute, metres, roadPlan, currentBeat, fill,
     fmtTime, fmtDay, fmtDur, money, experiencesAt, contextLine, proposalText, nextFixed, activeCommitments, rideCost,
-    searchQuery, searchUrl,
+    searchQuery, searchUrl, travelBand, nudge, anchors, model, bearing,
   };
   if (isNode) module.exports = root.LMX;
 })(typeof window !== 'undefined' ? window : globalThis);
