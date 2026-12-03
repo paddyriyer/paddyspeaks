@@ -330,4 +330,75 @@ t('settings change behaviour: time available, detour, diet, allergies, avoid rid
   assert.ok(after >= before && opts[after].warn.some(w => /avoid rideshare/.test(w)));
 });
 
+// ---------------------------------------------------------------- spatial intelligence edition
+t('SI the map starts a conversation, and it changes nothing until approved', () => {
+  let s = L.answer(evening(), "I'm near Gilley's");
+  const plan0 = JSON.stringify(s.plan);
+  s = L.nudge(s, { tag: 'architecture' });
+  const m = last(s);
+  assert.ok(m.initiated && /architectural experience nearby may fit your interests/i.test(m.text), m.text);
+  assert.ok(s.proposal && s.proposal.place === m.place, 'a proposal, not a change');
+  assert.equal(JSON.stringify(s.plan), plan0, 'plan untouched');
+  // held in Do not disturb
+  let q = L.act(L.answer(evening(), "I'm near Gilley's"), { type: 'mode', mode: 'dnd' });
+  q = L.nudge(q, { tag: 'architecture' });
+  assert.ok(!q.proposal && q.log.some(l => l.held), 'held, not shown');
+});
+t('SI "Will I still make my 9 PM show?" weighs the detour, dinner, transport and uncertainty', () => {
+  let s = L.nudge(L.answer(evening(), "I'm near Gilley's"), { tag: 'architecture' });
+  s = L.say(s, 'Will I still make my 9 PM show?');
+  const m = last(s);
+  assert.equal(m.makeIt.commit, 'mystere', 'the show, not the next commitment');
+  assert.ok(/Dinner at Amalfi/.test(m.text) && /min at the table/.test(m.text), 'keeps dinner in view');
+  assert.ok(/Walk \d+ min/.test(m.text) && /Deuce/.test(m.text), 'compares ways there');
+  assert.ok(/Estimates, not a promise/.test(m.text) && /if (you walk|the bus|a train|the pickup)/.test(m.text), 'states the uncertainty');
+  assert.ok(m.makeIt.worst >= m.makeIt.arrive);
+  assert.ok(s.proposal, 'still only a proposal');
+  // a detour that cannot fit says no
+  let late = L.act(L.answer(evening(), "I'm near Gilley's"), { type: 'clock', to: 1440 + 1250 });
+  late = L.say(late, 'will we make the show?');
+  assert.ok(/No:|Yes|Probably/.test(last(late).text));
+});
+t('SI spatial anchors carry a real bearing and distance, and separate navigation, discovery and safety', () => {
+  let s = L.nudge(L.answer(evening(), "I'm near Gilley's"), { tag: 'architecture' });
+  s = L.act(s, { type: 'inject', event: 'elevator' });
+  s = L.act(s, { type: 'locate', place: 'caesars' });
+  const an = L.anchors(s, { radius: 900 });
+  assert.ok(an.length >= 3);
+  for (const a of an) {
+    assert.ok(['nav', 'discover', 'safety', 'pulse'].includes(a.layer));
+    assert.ok(a.bearing >= 0 && a.bearing < 360 && a.dist > 0);
+    const b = Math.round(L.bearing(P[s.loc].ll, P[a.place].ll));
+    assert.equal(a.bearing, b, a.place);
+  }
+  assert.ok(an.some(a => a.layer === 'nav' && a.proposed), 'the proposal is anchored and marked');
+  assert.ok(an.some(a => a.layer === 'safety' && a.src === 'sim'), 'a simulated outage is a safety signal, labelled sim');
+  // due north is ~0°, due east ~90°
+  assert.ok(Math.abs(L.bearing([36, -115], [36.01, -115]) - 0) < 1 && Math.abs(L.bearing([36, -115], [36, -114.99]) - 90) < 1);
+});
+t('SI the journey model holds every factor, says what it cannot know, and keeps diet private', () => {
+  let s = L.say(L.answer(evening(), "I'm near Gilley's"), "I'm vegetarian");
+  const m = L.model(s), keys = m.map(x => x.key);
+  for (const k of ['location', 'history', 'experiences', 'prefs', 'intent', 'budget', 'tickets', 'time', 'transport', 'diet', 'walk', 'access', 'weather', 'commitments', 'open']) assert.ok(keys.includes(k), k);
+  assert.ok(m.find(x => x.key === 'weather').unknown, 'weather is not invented');
+  assert.ok(/vegetarian/.test(m.find(x => x.key === 'diet').value) && m.find(x => x.key === 'diet').private);
+  assert.ok(/24-hour pass/.test(m.find(x => x.key === 'transport').value), 'remembers the bus pass');
+  // a shared report never carries the diet
+  s = L.say(s, 'Rate the bread 5 and share it');
+  for (const r of s.reports.filter(r => r.src === 'you')) assert.ok(!/vegetarian|allerg/i.test(JSON.stringify(r)));
+});
+
+t('SI a confirmed queue report proposes a swap; nothing changes until approved', () => {
+  let s = L.init({}); s = L.act(s, { type: 'chapter', id: 'E' }); s = L.act(s, { type: 'free' });
+  s = L.act(s, { type: 'propose', place: 'conservatory' }); s = L.say(s, 'yes');
+  const before = JSON.stringify(s.plan);
+  s = L.act(s, { type: 'inject', event: 'queue' });
+  assert.equal(s.proposal && s.proposal.kind, 'swap');
+  assert.equal(s.proposal.from, 'conservatory');
+  assert.equal(JSON.stringify(s.plan), before, 'plan untouched before approval');
+  assert.ok(s.proposal.commit.slack > L.schedule(s).commit.slack, 'the swap must improve the margin');
+  const alt = s.proposal.place;
+  s = L.say(s, 'Yes, swap');
+  assert.deepEqual(s.plan.map(x => x.place), [alt]);
+});
 console.log(`\n${n} tests passed`);

@@ -30,7 +30,7 @@ var LM_PULSE = [
   { id: 'r-mousse', place: 'caffe-lavazza', kind: 'dish', src: 'author', at: 1440 + 600, ttl: 0,
     text: 'Chocolate mousse in a jar at Caffè Lavazza: the find of the trip.', img: 'img/mousse.webp', imgRecon: true, exp: 'mousse' },
   { id: 'r-bread', place: 'amalfi', kind: 'dish', src: 'author', at: 1440 + 1140, ttl: 0,
-    text: 'Fresh rosemary bread with whipped ricotta at Amalfi. Order it first.', img: 'img/bread-ricotta.webp', imgRecon: true, exp: 'bread-ricotta' },
+    text: 'Fresh rosemary bread with whipped ricotta at Amalfi. Order it first.', img: 'img/lib/amalfi-bread-ricotta.webp', imgRecon: true, exp: 'bread-ricotta' },
   { id: 'r-board-ti', place: 'bus-sb-ti', kind: 'boarding', src: 'osm', at: 0, ttl: 0,
     text: 'Southbound Deuce: OpenStreetMap places the stop "Southbound Las Vegas at Treasure Island" on the Strip sidewalk in front of TI. Check the pole sign for the route.' },
   { id: 'r-board-harrahs', place: 'bus-nb-harrahs', kind: 'boarding', src: 'osm', at: 0, ttl: 0,

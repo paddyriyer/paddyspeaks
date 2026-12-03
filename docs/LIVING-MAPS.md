@@ -1,4 +1,4 @@
-# Living Maps (`/living-maps/`) — the Global Possibility System
+# Living Maps (`/living-maps/`) — Spatial Intelligence
 
 > You mapped the world. Can you map my curiosity?
 > One map. One conversation. A million possibilities.
@@ -9,11 +9,41 @@ conversation**, not a chatbot with a map behind it. It runs on the real Las Vega
 visitor explore freely. It is labelled everywhere as an *interactive product prototype with
 simulated data*.
 
+**Spatial Intelligence edition (2026-12-03).** The app was redesigned around the world, not
+panels: a full-bleed dusk 3D world (OpenStreetMap building heights through OpenFreeMap tiles,
+extruded by MapLibre — *not* photorealistic, and it says so), translucent glass chrome, cyan for
+what is approved, amber for what is proposed, coral for safety. Four views share one journey:
+
+| View | What it is | Honest limits (shown on screen) |
+|---|---|---|
+| **World** | The 3D map: aerial framing, street-level flights, routes compared (plan cyan, proposal amber dashed, options slate) | Buildings from OSM heights; flat offline; SVG without WebGL |
+| **Spatial** | `spatial.js`: anchors for navigation, discovery, safety and community at their real bearing and distance from the set location (`LMX.anchors`). *Street* = the 3D map at eye height (simulated); *Camera* = `getUserMedia` only after “Use camera”, anchors by bearing + compass; *Compass* = no 3D map | “Simulated street view” / “approximate anchors, no spatial tracking”; nothing recorded |
+| **Experience** | A place as a sheet: hero image (labelled illustrative), the dish, diet tags, prices only when verified, sample reviews (labelled), visit length (assumed), fit before the next commitment, Live Pulse here | “No image held” rather than an invented one; hours and prices not held |
+| **Companion** | Voice first: one sentence, a large mic (browser speech recognition, noted), three large replies, “Speak replies aloud”, *I'm driving* = audio only + Navigate mode | “Look up to cross”; no cards while driving |
+
+Chrome is minimal: identity, status (clock + place), the next commitment (leave-by, slack, est.),
+the Curiosity Mode, the view switcher, a ⋯ menu, and the **conversation ribbon** (the last thing
+said, contextual replies, voice and text; tap it for the transcript). Everything else opens in
+**one contextual sheet**: a bottom sheet on a phone, a planning panel on a wide screen. The map
+also **starts** conversations (`LMX.nudge`: “An architectural experience nearby may fit your
+interests…”, held in Navigate / Do not disturb), answers **“Will I still make my 9 PM show?”**
+(backward from the arrival target, with an uncertainty band from `travelBand`), and turns a
+confirmed queue report into a proposed **swap** (`swapFor`). The **journey model** (`LMX.model`)
+gathers fifteen factors with their sources; weather is “Not connected”, and diet is private.
+
+The **keynote** (`app/#keynote`, `keynote.js`) is twelve scenes on the real engine and its own
+state (the visitor's journey is restored on exit): street level at the Excalibur → “exceptional
+coffee, not another chain” → the espresso → passes already paid for → a community report
+proposes the Fountains → the map asks about architecture → “Will I still make my 9 PM show?” →
+Amalfi's bread → back to TI → the airport → SFO to Sunnyvale → the brand statement. Each scene
+is the previous scenes' requests replayed through `LMX`, so any scene can be jumped to; nothing
+on screen is typed as a result.
+
 Three things live under `/living-maps/`:
 
 | URL | What | Source |
 |---|---|---|
-| `/living-maps/` | Landing page: hero, the panorama, Launch Experience, Watch Product Film, three ways in, what is real and what is not | `living-maps/index.html` (hand-written; shared header/footer by `build.py chrome`), `landing.css`, `hero.svg` (GENERATED) |
+| `/living-maps/` | Landing page: hero, the panorama, Launch Experience, Watch the Keynote, four ways in, the four views, what is real and what is not, the brand statement | `living-maps/index.html` (hand-written; shared header/footer by `build.py chrome`), `landing.css`, `hero.svg` (GENERATED) |
 | `/living-maps/app/` | The application | `living-maps/app/` |
 | `/living-maps/lumen-bay/` | The earlier prototype (fictional district Lumen Bay: dish reviews, expiring crowd reports, taste memory). Kept working; the Living Map Interview is built on it | `living-maps/lumen-bay/` (moved, unchanged apart from paths) |
 
@@ -34,10 +64,13 @@ Classic scripts, no build, no framework, no modules (so `file://` works):
 | `app/data/pulse.js` | Live Pulse report kinds (lifetime, effect) and seeded reports — all simulated samples, never negative about a real business. |
 | `app/data/journey.js` | The guided journey: 8 chapters × 7 beats, the commitments (Amalfi 7:15, Mystère 9:00, conference days, flight), scenario events. |
 | `app/engine.js` | `LMX`: ALL judgement. Intent rules, the recommender, Dijkstra on the OSM walking graph, transport options and fares, commitments and schedules, Live Pulse belief (expiry, confirmation, contradiction), the simulation clock and events, the trip summary. Pure: state in, state out; loads in node. |
-| `app/map.js` | `LMMap`: draws, decides nothing. Three tiers (below). Places are HTML buttons in every tier. |
-| `app/app.js` | DOM: one state object `S`; every change goes through `LMX.say` / `answer` / `act`, then `render()`. Views: Conversation, Place, Live Pulse, Getting around, Behind the Intelligence, Trip & business, Settings & memory. |
+| `app/map.js` | `LMMap`: draws, decides nothing. Three tiers (below); the dusk / day dressing, 3D extrusions, sky and light; `fit` (aerial), `street` (eye height), `project`, `rotate`. Places are HTML buttons in every tier; quiet places are dots until hovered. |
+| `app/spatial.js` | `LMSpatial`: lays the engine's anchors over the street view, the camera or a compass horizon; owns the camera (only on press) and the compass listener. |
+| `app/app.js` | DOM: one state object `S`; every change goes through `LMX.say` / `answer` / `act` / `nudge`, then `render()`. The four views, the ribbon, the proposal card and one sheet (Conversation, Experience, Live Pulse, Getting around, Your journey, Behind the Intelligence, Trip & business, Settings & memory, Guided journey, Simulate). `window.__lm` is the keynote's and the tests' handle, not a public API. |
+| `app/keynote.js` | `LMKeynote`: the twelve-scene demonstration (above). |
+| `app/data/imagery.js` | `LM_IMAGERY`: place images (src, size, alt, the “Illustrative image (AI-generated)” note, where it came from). |
 | `app/vendor/` | MapLibre GL JS 5.24.1 (BSD-3, licence alongside). |
-| `app/img/` | Three AI-reconstructed dish thumbnails, labelled “AI reconstruction” wherever shown. |
+| `app/img/` | AI-reconstructed dish images (`espresso`, `mousse`) and `img/lib/` — the illustrative place library (below). All labelled wherever shown. |
 
 ### How a request becomes a plan
 
@@ -50,7 +83,7 @@ approval → updated journey`. Every request leaves a trace (`S.trace`), shown s
   chains, detour willingness, time available. Excluded candidates are listed with the reason.
 - **Then a weighted score**: relevance, quality, novelty, cost, effort, timeliness and data
   confidence; the weights are sliders in Settings.
-- **Nothing changes the plan without approval.** A proposal is drawn gold-dashed above the plan;
+- **Nothing changes the plan without approval.** A proposal is drawn amber-dashed above the plan, with its own card;
   Approve / Not this / Later / Why?. A transit delay proposes a switch, never imposes it.
 - **Commitments** carry an arrival target (Mystère 9:00 → be at TI by 8:30); the *Next* pill and
   the timeline show leave-by and slack, always as estimates.
@@ -65,12 +98,12 @@ approval → updated journey`. Every request leaves a trace (`S.trace`), shown s
 
 ### The map: three tiers, never blank
 
-1. MapLibre + OpenFreeMap vector tiles (positron / dark).
+1. MapLibre + OpenFreeMap vector tiles, re-dressed (dusk by default; day from Settings), with 3D buildings from OSM `render_height`.
 2. MapLibre + the bundled `LM_GEO` layer — tiles blocked or offline (`?offline=1` forces it).
 3. SVG drawing of the same layer — no WebGL (`?svg=1` forces it).
 
-The tier note says which is showing. Deep links: `#guided`, `#free`, `#intelligence`,
-`#chapter-A` … `#chapter-H`. The landing page forwards the old Lumen Bay links (`?q=`,
+The truth line at the bottom says which is showing. Deep links: `#guided`, `#free`, `#intelligence`,
+`#chapter-A` … `#chapter-H`, `#keynote`, `#spatial`, `#companion`. The landing page forwards the old Lumen Bay links (`?q=`,
 `?place=`, `?t=`, `#live`, `#taste`, `#ask`, `#about`, `#why`) to `/living-maps/lumen-bay/`.
 
 ## What genuinely works
@@ -140,7 +173,7 @@ the app says “indoor paths are not modelled”); automatic label collision han
 - Do not write “no tracking/analytics” on these pages: the site pixel is present
   (`checks.py` bans the phrase).
 
-## Acceptance (the brief's 18 criteria)
+## Acceptance (the brief's 18 criteria, then Spatial Intelligence)
 
 | # | Criterion | Engine (`app/tests/engine.mjs`, CI) | Browser (`app/tests/browser.mjs`) |
 |---|---|---|---|
@@ -163,17 +196,42 @@ the app says “indoor paths are not modelled”); automatic label collision han
 | 17 | No unverified live claims as facts | ✓ (sources, fares, labels) | ✓ |
 | — | Search on Google links (new tab, no request from the page) | ✓ (queries) | ✓ |
 | 18 | Existing applications keep working | Lumen Bay engine test (CI) | ✓ Lumen Bay boots; old links forward; every `/living-maps/` link resolves |
+| SI-1 | World, Spatial and Companion share one journey; simulated AR says so; the camera is never requested without a press; driving is audio only | “SI spatial anchors …” | ✓ HUD text, anchor distances, `getUserMedia` count 0, driving hides replies |
+| SI-2 | The map starts a conversation; “Will I still make my 9 PM show?” weighs detour, dinner, transport and uncertainty; nothing changes until approved | “SI the map starts …”, “SI 'Will I still make …'” | ✓ via Simulate → The map notices something |
+| SI-3 | A community report changes the route — as a proposal | “SI a confirmed queue report proposes a swap …” | ✓ amber proposal, then Swapped |
+| SI-4 | Experience view and journey model; weather unknown; diet private | “SI the journey model …” | ✓ |
+| SI-5 | The keynote runs on the engine, labels itself and restores the visitor's journey | — | ✓ all twelve scenes, no page errors |
 
-Accessibility: axe-core (WCAG 2 A/AA + best practice) on the app — every view, light and dark,
-1366 and 390 — reports no violations (2026-12-03). The landing and Explore pages report only
+Accessibility: axe-core (WCAG 2 A/AA + best practice) on the Spatial Intelligence app — World,
+Spatial, Companion, the keynote and every sheet, dusk and day, 1366 and 390 — reports no
+violations (2026-12-03; the map canvas excluded). The landing and Explore pages report only
 the shared site header's `region` notice, which every page with that header has.
 
 ## Images
 
 - `hero.svg` is GENERATED by `node scripts/living_maps/hero.mjs` from `geo.js` and the engine's
   own routes (`--check` in CI). Change the data or the engine, re-run it.
-- Dish thumbnails in `app/img/` are small AI reconstructions (no full-resolution source);
+- Dish images in `app/img/` are small AI reconstructions (no full-resolution source);
   their `src` is built in JS, so they are not `?v=`-hashed: give a changed image a new file name.
+- **The place library** (`app/img/lib/`, registered in `app/data/imagery.js`) is cut from the
+  AI-generated concept boards the owner uploaded (2026-12-03): `amalfi-bread-ricotta`,
+  `caesars-forecourt`, `deuce-stop-gilleys`, `sfo-terminal`. They are small (≤ 578 px) and every
+  one is captioned “Illustrative image (AI-generated)”. A place with no image shows “No image
+  held”, never a stand-in.
+- **Not done: the full premium library.** Generating it needs an image service; the Vercel AI
+  Gateway call was refused (401: the MCP connection has no AI Gateway access) and Canva would
+  only return previews. To finish it, grant that access or supply images, then for each slot
+  below write a WebP (≥ 1600 px wide, ≤ 250 KB) into `app/img/lib/`, register it in
+  `imagery.js` (or `experiences.js` for a dish) with its note, and look at every one before
+  committing. Briefs — photographic, dusk or golden hour, restrained cyan/sapphire/amber,
+  no logos, no recognisable people, never a real business's actual interior presented as such:
+  macro dishes (rosemary bread with whipped ricotta; Eataly's chocolate mousse in a jar; an
+  espresso with crema and a cornetto), the Excalibur at street level, the Strip at dusk from a
+  pedestrian bridge, the Deuce double-decker at a Strip stop, the monorail, Caesars' forecourt,
+  the Bellagio Conservatory's florals, the fountains at night, a show theatre's entrance, a
+  conference hall foyer, LAS and SFO terminals.
+- **Photorealistic 3D** (Google or Cesium photorealistic tiles) needs a licensed provider and a
+  key behind a server; not connected. The map adapter (`map.js`) is where it would plug in.
 
 ## Caching
 
@@ -197,7 +255,7 @@ never attributed to a company.
 node living-maps/app/tests/engine.mjs          # engine, 18 criteria + data rules (CI)
 node living-maps/lumen-bay/tests/engine.mjs    # the earlier prototype (CI)
 node scripts/living_maps/hero.mjs --check      # the panorama is current (CI)
-node living-maps/app/tests/browser.mjs         # the page in Chromium (needs Playwright; not in CI)
+node living-maps/app/tests/browser.mjs         # the page in Chromium, 18 + SI-1…5 (needs Playwright; not in CI)
 node living-maps/app/tests/browser.mjs --shots DIR   # and save screenshots
 python3 scripts/living_maps/geo.py --cache /tmp/lm-osm   # re-fetch the OSM layer (network)
 ```

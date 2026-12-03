@@ -496,6 +496,9 @@ Read **`docs/LIVING-MAPS.md`** before touching `living-maps/`, `scripts/living_m
 `/living-maps/` is the landing page, `/living-maps/app/` the Global Possibility System (a map
 that becomes intelligent through conversation, on the real Las Vegas Strip), and
 `/living-maps/lumen-bay/` the earlier fictional-district prototype the interview is built on.
+Since the Spatial Intelligence edition (2026-12-03) the app is four views on one journey —
+World (3D OSM), Spatial (`spatial.js`), Experience (a sheet) and Companion (voice) — plus the
+keynote (`keynote.js`, `#keynote`), which runs on the engine and its own state.
 
 - **Real places, no invented claims about them.** Places are OpenStreetMap features (or marked
   `inside` a venue OSM does not subdivide); the journey is the author's trip, labelled
@@ -508,8 +511,13 @@ that becomes intelligent through conversation, on the real Las Vegas Strip), and
   changes the plan without the visitor's approval. Guardrails (Validate Content):
   `node living-maps/app/tests/engine.mjs`, `node living-maps/lumen-bay/tests/engine.mjs`,
   `node scripts/living_maps/hero.mjs --check`. The browser suite
-  `node living-maps/app/tests/browser.mjs` proves the 18 acceptance criteria in Chromium — run
-  it after any app change.
+  `node living-maps/app/tests/browser.mjs` proves the 18 acceptance criteria and SI-1…5 in
+  Chromium — run it after any app change.
+- **Simulated stays labelled.** The 3D world is never called photorealistic; the street view is
+  “simulated”; camera anchors are “approximate” (bearing only, no tracking); the camera opens
+  only on the visitor's press and nothing is recorded; every image is captioned illustrative
+  (AI-generated) and a place without one says “No image held”. Never let a page imply a live
+  feed; the map may start a conversation, but it only ever proposes.
 - No real location or personal data without an explicit action; storage keys
   (`ps-lm-session`, `ps-lm-memory`, `ps-lm-theme`) are registered in `state-keys.json`. A
   Gen AI adapter, if ever added, is provider-agnostic and server-side: never a key in the page.
