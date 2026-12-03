@@ -489,6 +489,22 @@ Read **`docs/HEALTH-INTELLIGENCE-LAB.md`** before touching `health-lab/`, `healt
   or safety certification (refused and tested); every explained number grounded in a fact; Provider
   Connect is simulated and "not monitored"; economics never assumes savings; never "HIPAA-compliant".
 
+## Living Maps (`/living-maps/`) and the Living Map Interview
+
+Read **`docs/LIVING-MAPS.md`** before touching `living-maps/`, `scripts/living_maps/` or
+`interview.app/design/design-beyond-the-obvious.html` (now the Living Map Interview).
+
+- **Fictional district, invented data.** Never put a real venue, dish or review in
+  `living-maps/data.js`: real places must not carry invented reviews or crowd reports.
+- **All judgement is in `living-maps/engine.js`** (parser, planner, review scoring, crowd-report
+  expiry and confirmation, taste memory); `app.js` only draws. Guardrail:
+  `node living-maps/tests/engine.mjs` (in Validate Content).
+- Reviews attach to dishes; a thin record is ranked by a Bayesian average. Crowd reports expire
+  on their type's clock and need a second person before plans rely on them. Sponsored places are
+  labelled and never ranked for paying.
+- Screenshots are made by `node scripts/living_maps/shots.mjs`; re-run and look at every image
+  after a visible change, and re-check the interview page's claims against the engine.
+
 ## Apple Watch health guide (`articles/your-apple-watch-knows-more-about-your-health.html`)
 
 Read **`docs/APPLE-WATCH-HEALTH-GUIDE.md`** before touching the guide or
