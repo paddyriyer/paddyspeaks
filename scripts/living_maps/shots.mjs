@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const app = 'file://' + path.join(root, 'living-maps', 'index.html');
+const app = 'file://' + path.join(root, 'living-maps', 'lumen-bay', 'index.html');
 const out = path.join(root, 'images', 'living-maps');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lm-'));
 fs.mkdirSync(out, { recursive: true });

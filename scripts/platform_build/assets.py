@@ -54,6 +54,8 @@ def fingerprint(text: str) -> str:
 # serving a blank app; a content-hashed URL is a fresh cache key on every change.
 LOCAL = {
     "living-maps/index.html": ["living-maps/"],
+    "living-maps/app/index.html": ["living-maps/app/"],
+    "living-maps/lumen-bay/index.html": ["living-maps/lumen-bay/"],
     "interview.app/design/design-beyond-the-obvious.html": ["images/living-maps/"],
 }
 _ATTR_RE = re.compile(r'\b(?P<attr>href|src|srcset)="(?P<val>[^"]*)"')
