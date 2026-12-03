@@ -293,4 +293,28 @@ t('private session: nothing is shared', () => {
   assert.ok(!s.reports.some(r => r.src === 'you'));
 });
 
+t('settings change behaviour: time available, detour, diet, allergies, avoid rideshare', () => {
+  // time available (no commitment ahead): a far place stops fitting
+  let s = at(L.init(), 'excalibur', 1440 + 600);
+  const far = L.recommend(s, { tags: ['architecture'] }).ranked.map(r => r.place);
+  s = L.act(s, { type: 'pref', key: 'timeMin', value: 30 });
+  const near = L.recommend(s, { tags: ['architecture'] }).ranked.map(r => r.place);
+  assert.ok(near.length < far.length, 'less time, fewer candidates');
+  // detour: with Mystère ahead, "none" excludes what "lots" allows
+  let e = evening();
+  const lots = L.recommend(L.act(e, { type: 'pref', key: 'detour', value: 'lots' }), { tags: ['architecture', 'gardens'] }).ranked.length;
+  const none = L.recommend(L.act(e, { type: 'pref', key: 'detour', value: 'none' }), { tags: ['architecture', 'gardens'] });
+  assert.ok(none.ranked.length < lots && none.excluded.some(x => /detour setting/.test(x.why)));
+  // allergies: a place whose every known dish contains the allergen is excluded, with the reason
+  let a = L.act(at(L.init(), 'caesars', 1440 + 1100), { type: 'pref', key: 'allergies', value: ['dairy'] });
+  const ex = L.recommend(a, { tags: ['food'] }).excluded.find(x => x.place === 'amalfi');
+  assert.ok(ex && /dairy/.test(ex.why));
+  // avoid rideshare: it drops in the ranking and says why
+  let r = at(L.init(), 'excalibur', 1440 + 600);
+  const before = L.transportOptions(r, 'excalibur', 'venetian').findIndex(o => o.id === 'rideshare');
+  r = L.act(r, { type: 'pref', key: 'avoidRideshare', value: true });
+  const opts = L.transportOptions(r, 'excalibur', 'venetian'), after = opts.findIndex(o => o.id === 'rideshare');
+  assert.ok(after >= before && opts[after].warn.some(w => /avoid rideshare/.test(w)));
+});
+
 console.log(`\n${n} tests passed`);

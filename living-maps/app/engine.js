@@ -107,7 +107,10 @@
     g.cache.set(key, res);
     return res;
   }
-  const llOf = id => { const p = P[id]; return p.door || p.ll; };
+  // Walking starts and ends at a mapped entrance: the place's own, else its building's (Amalfi is
+  // reached through Caesars Palace's main entrance). Indoor paths are not modelled; mkOption adds
+  // an indoor allowance and says so.
+  const llOf = id => { let p = P[id]; for (let i = 0; i < 3 && p; i++, p = P[p.parent]) if (p.door) return p.door; return P[id].ll; };
   // A walking route between two points: snap each end to the graph, then walk the graph.
   function walkRoute(fromLL, toLL, opts = {}) {
     const a = nearestNode(fromLL), b = nearestNode(toLL);
@@ -298,7 +301,9 @@
     for (const o of opts) {
       const c = o.cost.total == null ? 18 : o.cost.total;             // unknown price: rank it as if it were not cheap
       const tired = s.prefs.walk === 'low' ? 2 : 1;
-      o.score = round((o.min - minT) * 1 * (w.effort) + c * 2.2 * (w.cost) * (optimize ? 1.5 : 1) + (o.walkM / 100) * 0.9 * tired * w.effort + o.transfers * 3 + (o.warn.length ? 2 : 0) + (o.feasible ? 0 : 40), 1);
+      const avoid = s.prefs.avoidRideshare && o.id === 'rideshare' ? 25 : 0;      // a stated preference, not a ban
+      o.score = round((o.min - minT) * 1 * (w.effort) + c * 2.2 * (w.cost) * (optimize ? 1.5 : 1) + (o.walkM / 100) * 0.9 * tired * w.effort + o.transfers * 3 + (o.warn.length ? 2 : 0) + (o.feasible ? 0 : 40) + avoid, 1);
+      if (avoid) o.warn.push('You asked to avoid rideshare');
     }
     opts.sort((a, b) => a.score - b.score);
     const cheapest = opts.slice().sort((a, b) => (a.cost.total ?? 99) - (b.cost.total ?? 99))[0];
@@ -456,13 +461,24 @@
     if (s.prefs.preferFree && s.prefs.budget <= 0 && p.paid) return 'Ticketed, and your budget is $0';
     const spent = s.spend.reduce((t, x) => t + x.amount, 0);
     if (tr.cost.total != null && tr.cost.total > s.prefs.budget - spent) return `Getting there (${money(tr.cost.total)}) is over your remaining budget`;
+    // Diet and allergies: only what the experiences state. Unknown is not "safe".
+    const dishes = experiencesAt(p.id).filter(e => e.kind === 'dish' && e.diet);
+    if (dishes.length && (p.tags.includes('food') || p.tags.includes('dessert'))) {
+      if (s.prefs.veg && !dishes.some(e => e.diet.veg)) return 'No vegetarian dish we hold data for';
+      const al = s.prefs.allergies || [];
+      if (al.length && dishes.every(e => al.some(a => (e.diet.contains || []).includes(a === 'peanut' ? 'nut' : a)))) return `Every dish we hold contains ${al.join(' or ')}`;
+    }
+    const DETOUR_MIN = { none: 10, some: 45, lots: Infinity };
     if (c) {
       const im = impact(s, p.id);
       q._impact = q._impact || {}; q._impact[p.id] = im;
       if (!im.feasible) return `Would put ${c.title} at risk: you would reach ${P[c.place].name} at ${fmtTime(im.after.commit.arrive)}, after your ${fmtTime(im.after.commit.target)} target`;
-    } else if (q.within) {
+      const extra = im.delta.min - (p.dwell || 0);
+      if (!q.forced && extra > DETOUR_MIN[s.prefs.detour || 'some']) return `A ${Math.round(extra)}-minute detour is more than your detour setting allows`;
+    } else {
+      const within = q.within || s.prefs.timeMin;
       const back = tr.min * 2 + (p.dwell || 20);
-      if (back > q.within) return `Does not fit in ${q.within} minutes there and back`;
+      if (within && back > within) return `Does not fit in ${fmtDur(within)} there and back (${fmtDur(back)})`;
     }
     return null;
   }
@@ -529,6 +545,7 @@
   // Ordered rules: the first match wins. Each returns { kind, ...slots }.
   const RULES = [
     [/^(help|what can you do|\?)$/, () => ({ kind: 'help' })],
+    [/^(the train is fine|nothing|never mind|nevermind)$/, () => ({ kind: 'noop' })],
     [/\b(book|reserve a table|buy (the )?tickets?|pay for|order (food )?for me|call (them|the restaurant))\b/, () => ({ kind: 'unsupported', what: 'act' })],
     [/\b(weather|temperature|rain)\b/, () => ({ kind: 'unsupported', what: 'weather' })],
     [/\b(summary|wrap.?up the trip|trip summary|show my trip)\b/, () => ({ kind: 'summary' })],
@@ -665,7 +682,7 @@
   function showRecs(s, rec, it, lead) {
     s.ctx.lastRec = rec.ranked.slice(0, 5).map(r => r.place); s.ctx.lastTags = it.tags || [];
     if (!rec.ranked.length) {
-      reply(s, `${lead ? lead + ' ' : ''}Nothing fits right now. ${rec.excluded.slice(0, 3).map(e => `${P[e.place].name}: ${e.why.toLowerCase()}`).join('; ')}.`, { recs: [], excluded: rec.excluded.slice(0, 6) });
+      reply(s, `${lead ? lead + ' ' : ''}Nothing fits right now${rec.excluded.length ? ': ' + rec.excluded.slice(0, 3).map(e => `${P[e.place].name}: ${e.why.charAt(0).toLowerCase() + e.why.slice(1)}`).join('; ') : ''}.`, { recs: [], excluded: rec.excluded.slice(0, 6) });
       trace(s, it.text, it, contextLine(s), rec, null, null, 'No change');
       return;
     }
@@ -984,8 +1001,9 @@
       }
       s.plan = pr.plan; s.proposal = null; s.stats.accepted++;
       const sc = schedule(s);
-      s.decisions.push({ at: s.clock, text: `Added ${P[pr.place].name}`, cost: pr.delta.cost, min: pr.delta.min });
-      reply(s, `Added ${P[pr.place].name}. ${sc.items.map(i => `${P[i.place].name} at ${fmtTime(i.arrive)}`).join(' → ')}${sc.commit ? `; ${sc.commit.c.title}: arrive ${fmtTime(sc.commit.arrive)} (target ${fmtTime(sc.commit.target)})` : ''}.`, { effects: ['Route changed', 'Timeline recalculated'], schedule: true });
+      const named = P[pr.place].name + (pr.second ? ' and ' + P[pr.second].name : '');
+      s.decisions.push({ at: s.clock, text: `Added ${named}`, cost: pr.delta.cost, min: pr.delta.min });
+      reply(s, `Added ${named}. ${sc.items.map(i => `${P[i.place].name} at ${fmtTime(i.arrive)}`).join(' → ')}${sc.commit ? `; ${sc.commit.c.title}: arrive ${fmtTime(sc.commit.arrive)} (target ${fmtTime(sc.commit.target)})` : ''}.`, { effects: ['Route changed', 'Timeline recalculated'], schedule: true });
       trace(s, 'yes', { kind: 'accept' }, contextLine(s), null, `Add ${P[pr.place].name}`, 'Approved by you', `Plan: ${s.plan.map(x => P[x.place].name).join(' → ')}`);
     },
     decline(s) {
@@ -1117,7 +1135,7 @@
     const mk = (place, kind, text, extra = {}) => { const r = { id: 'sim' + (s.reports.length + 1), place, kind, src: 'sim', at: s.clock, ttl: KINDS[kind].ttl, text, confirms: 2, denies: 0, ...extra }; s.reports.push(r); return r; };
     s.log.push({ at: s.clock, text: `Simulated event: ${EVENTS[ev].label}`, sim: true });
     switch (ev) {
-      case 'photo': mk(next, 'photo', 'New photo from the path (simulated).', { img: 'img/conservatory.webp', imgRecon: true }); notify(s, { text: `New photo at ${P[next].name} (simulated).` }); break;
+      case 'photo': mk(next, 'photo', 'New photo from the path (simulated).'); notify(s, { text: `New photo at ${P[next].name} (simulated).` }); break;
       case 'queue': { mk(next, 'queue', 'Queue about 25 minutes (simulated).', { wait: 25 }); const k = schedule(s).commit; notify(s, { essential: k && k.status !== 'ok', text: `Queue at ${P[next].name}: about 25 min (simulated).${k && k.status !== 'ok' ? ` ${k.c.title} is now ${k.status === 'risk' ? 'at risk' : 'tight'}: ${-k.slack > 0 ? -k.slack + ' min late' : k.slack + ' min to spare'}. Drop the stop?` : ''}` }); if (k && k.status === 'risk') s.proposal = { kind: 'drop', place: next, delta: {}, feasible: true }; break; }
       case 'bus-delay': s.sim.delays.deuce = 15; notify(s, { essential: true, text: 'The Deuce is running 15 min late (simulated). Comparing other ways…' }); H['what-now'](s); break;
       case 'elevator': mk('caesar-statue', 'elevator', 'Pedestrian-bridge lift out of service near Caesars (simulated).'); notify(s, { text: 'Lift out near Caesars (simulated). Step-free plans avoid it.' }); break;
@@ -1164,12 +1182,16 @@
   }
   function beatEnter(s) {
     const b = currentBeat(s); if (!b) return s;
-    if (b.beat.at != null) s.clock = b.beat.at;
+    if (b.beat.at != null) { if (b.beat.at > s.clock) tick(s, b.beat.at - s.clock); else s.clock = b.beat.at; }
     if (b.beat.loc) { s.loc = b.beat.loc; }
     if (b.beat.dest) s.dest = b.beat.dest;
     if (b.beat.propose && !s.proposal && !s.visited.includes(b.beat.propose) && !s.plan.some(x => x.place === b.beat.propose)) setProposal(s, b.beat.propose, 'scenario');
     if (b.beat.focus) s.focus = b.beat.focus;
-    reply(s, fill(s, b.beat.map), { beat: b.n, opts: b.beat.opts });
+    // When the beat would repeat what the map just said (a proposal it already made), the beat
+    // adopts that message instead of saying it twice.
+    const txt = fill(s, b.beat.map), prev = s.convo[s.convo.length - 1];
+    if (prev && prev.who === 'map' && !prev.beat && (prev.text === txt || (b.beat.map === '{proposalPrompt}' && prev.proposal && s.proposal))) Object.assign(prev, { beat: b.n, opts: b.beat.opts });
+    else reply(s, txt, { beat: b.n, opts: b.beat.opts });
     if (b.beat.inject) inject(s, b.beat.inject);
     return s;
   }

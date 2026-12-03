@@ -38,7 +38,7 @@ var LM_PULSE = [
   { id: 'r-fountains-free', place: 'fountains', kind: 'free', src: 'osm', at: 0, ttl: 0,
     text: 'Free to watch from the public sidewalk. Show times are on the Bellagio\'s own site.' },
   { id: 'r-cons-photo', place: 'conservatory', kind: 'photo', src: 'sample', at: 1440 + 990, ttl: 360,
-    text: 'Photo from the walkway this afternoon: the display is in full colour.', img: 'img/conservatory.webp', imgRecon: true, confirms: 3, denies: 0 },
+    text: 'Photo from the walkway this afternoon: the display is in full colour.', confirms: 3, denies: 0 },
   { id: 'r-cons-calm', place: 'conservatory', kind: 'crowd', src: 'sample', at: 1440 + 1035, ttl: 45,
     text: 'Calm right now, plenty of room on the path.', confirms: 0, denies: 0 },
   { id: 'r-cons-busy', place: 'conservatory', kind: 'crowd', src: 'sample', at: 1440 + 1055, ttl: 45, level: 'busy',

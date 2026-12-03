@@ -57,6 +57,7 @@ var LM_PLACES = [
     tags: ['architecture', 'photo'], dwell: 10, free: true, outdoor: true, note: 'Seen from the street for free; the viewing deck is ticketed.' },
   // ---- Caesars ----------------------------------------------------------------------------
   { id: 'caesars', name: 'Caesars Palace', kind: 'hotel', ll: [36.116625, -115.176653], osm: 'way/115672893', prec: 'osm',
+    door: [36.1157336, -115.1743269], doorNote: 'OSM main entrance node 10863615015 on the Caesars Palace building, Las Vegas Blvd side. Indoor paths to restaurants are not modelled.',
     tags: ['architecture'], dwell: 20, free: true },
   { id: 'caesar-statue', name: 'Julius Caesar statue (Caesars Palace forecourt)', kind: 'sight', ll: [36.11737, -115.173222], osm: 'node/12398251904', prec: 'osm', parent: 'caesars',
     tags: ['architecture', 'photo'], dwell: 10, free: true, outdoor: true },
