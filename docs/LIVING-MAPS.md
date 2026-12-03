@@ -40,6 +40,14 @@ One static page, three classic scripts (no modules, no build, no storage, no net
 - No AI model, no location, no browser storage. The page text says “Nothing you type is sent
   anywhere” (do not write “no tracking/analytics”: the pixel is on the page; `checks.py` bans it).
 
+## Caching
+
+`living-maps/index.html` links its files with `?v=<content hash>`, and the interview page its
+`/images/living-maps/` figures, written by `python3 scripts/platform_build/build.py assets`
+(`LOCAL` in `assets.py`); `build.py check` fails when one is stale. After editing any app file
+or re-rendering a screenshot, run `build.py all`. Never request a new URL before its Pages
+deploy finishes: the edge caches the 404 for hours (`docs/INCIDENTS.md`, 2026-12-03).
+
 ## Deep links
 
 `?q=<request>` asks; `?t=<minutes since midnight>` sets the clock; `?place=<id>` opens a place;

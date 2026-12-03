@@ -47,12 +47,53 @@ def fingerprint(text: str) -> str:
     return REF_RE.sub(repl, text)
 
 
+# Self-contained apps fingerprint their OWN files too: every href/src/srcset URL on
+# the page that resolves to a file under one of the listed folders gets ?v=<hash>.
+# Why: the Cloudflare edge caches a 404 for hours. A request for a new file made
+# before its deploy finished (2026-12-03, living-maps/engine.js) left that edge
+# serving a blank app; a content-hashed URL is a fresh cache key on every change.
+LOCAL = {
+    "living-maps/index.html": ["living-maps/"],
+    "interview.app/design/design-beyond-the-obvious.html": ["images/living-maps/"],
+}
+_ATTR_RE = re.compile(r'\b(?P<attr>href|src|srcset)="(?P<val>[^"]*)"')
+_URL_RE = re.compile(r'(?P<url>[^\s,?"]+)(?:\?v=[0-9a-f]+)?')
+
+
+def fingerprint_local(page: str, text: str, prefixes: list[str]) -> str:
+    base = (ROOT / page).parent
+
+    def one(m):
+        url = m.group("url")
+        if "://" in url or url.startswith(("#", "data:", "mailto:")):
+            return m.group(0)
+        target = (ROOT / url.lstrip("/")) if url.startswith("/") else (base / url)
+        try:
+            rel = target.resolve().relative_to(ROOT.resolve()).as_posix()
+        except ValueError:
+            return m.group(0)
+        if not any(rel.startswith(pre) for pre in prefixes) or not target.is_file():
+            return m.group(0)
+        return f"{url}?v={version(rel)}"
+
+    def attr(m):
+        val = m.group("val")
+        if m.group("attr") == "srcset":
+            val = _URL_RE.sub(lambda u: one(u) if u.start() == 0 or val[u.start() - 1] in " ," else u.group(0), val)
+        else:
+            val = _URL_RE.sub(one, val, count=1)
+        return f'{m.group("attr")}="{val}"'
+    return _ATTR_RE.sub(attr, text)
+
+
 def run(write: bool) -> list[str]:
     problems = []
-    for f in FILES:
+    for f in FILES + list(LOCAL):
         p = ROOT / f
         text = p.read_text(encoding="utf-8")
         new = fingerprint(text)
+        if f in LOCAL:
+            new = fingerprint_local(f, new, LOCAL[f])
         if new == text:
             continue
         if write:
