@@ -16746,6 +16746,22 @@
       ],
       "answer": 0,
       "explanation": "COALESCE(refund_amount, 0) is the correct function to replace NULL values with 0 for net amount calculation. Option B uses NULLIF incorrectly (it converts non-NULL values to NULL). Option C filters out orders with refunds, losing data. Option D works but is less idiomatic than EXTRACT for BigQuery date filtering, though both are valid; however, A is the most standard approach."
+    },
+    {
+      "id": "sql-new-245",
+      "type": "single",
+      "topic": "Snowflake-specific: Dynamic Table Materialization",
+      "difficulty": "hard",
+      "added_date": "2026-12-04",
+      "prompt": "You are designing a data pipeline in Snowflake where you have a base table `events(event_id INT, user_id INT, event_type STRING, event_timestamp TIMESTAMP)` with 50GB of daily data. You need to create a materialized view that shows the latest event per user (by timestamp) with minimal refresh overhead. You want to avoid full table scans on each refresh. Which approach most efficiently balances freshness and compute cost in Snowflake?",
+      "options": [
+        "CREATE MATERIALIZED VIEW latest_events AS SELECT DISTINCT ON (user_id) user_id, event_type, event_timestamp FROM events ORDER BY user_id, event_timestamp DESC; then refresh every 15 minutes",
+        "CREATE MATERIALIZED VIEW latest_events AS SELECT user_id, event_type, event_timestamp FROM events WHERE event_timestamp >= CURRENT_TIMESTAMP - INTERVAL '1 day' QUALIFY ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY event_timestamp DESC) = 1; configure cluster key on user_id; use incremental refresh via change tracking",
+        "Use a standard VIEW (not materialized) with a subquery and add a secondary index on user_id to optimize query performance at read time",
+        "Create a DYNAMIC TABLE with cluster_by=user_id and lag=15 minutes; configure it to refresh using change tracking on the events table"
+      ],
+      "answer": 1,
+      "explanation": "Snowflake's QUALIFY clause combined with ROW_NUMBER() is more efficient than DISTINCT ON for identifying latest rows per partition. Clustering on user_id enables pruning on refresh, and change tracking incremental refreshes minimize compute cost compared to full materialization. Option 3 (standard VIEW) would re-execute the expensive window function on every query. Option 0 uses PostgreSQL DISTINCT ON syntax which Snowflake doesn't support. Option 3 (DYNAMIC TABLE) is valid but less control over filtering strategy compared to the materialized view with explicit change tracking."
     }
   ]
 }
