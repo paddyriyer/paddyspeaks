@@ -64,8 +64,28 @@ def last_commit_date(path: Path) -> str | None:
     return date or None
 
 
+def is_shallow() -> bool:
+    """True when the clone lacks full history (e.g. the web container's depth-limited clone).
+
+    In a shallow clone, every file last changed before the history horizon reports the
+    horizon commit's date, so a --write would stamp hundreds of pages with a false date.
+    """
+    try:
+        out = subprocess.run(
+            ["git", "rev-parse", "--is-shallow-repository"],
+            cwd=ROOT, capture_output=True, text=True, timeout=30,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return out.stdout.strip() == "true"
+
+
 def main() -> int:
     write = "--write" in sys.argv
+    if is_shallow():
+        print("error: this is a shallow clone, so git dates are wrong for older files.\n"
+              "Run `git fetch --unshallow origin` first, then re-run this script.")
+        return 2
     text = SITEMAP.read_text(encoding="utf-8")
 
     changed: list[tuple[str, str, str]] = []

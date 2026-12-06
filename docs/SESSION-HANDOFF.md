@@ -6,6 +6,17 @@ clones fresh each time). CLAUDE.md points here._
 
 ## TL;DR of current state
 
+- **NEWEST (2026-12-06): Search Console hygiene.** Sitemap `<lastmod>` refreshed from FULL git
+  history (420 dates: 187 had gone stale, ~230 claimed later dates than the files' last commits);
+  `refresh_sitemap_lastmod.py` now refuses on a shallow clone. New
+  `.github/scripts/check_sitemap.py` (in Validate Content) fails on sitemap URLs that 404, say
+  noindex, redirect, are robots-blocked, duplicated or canonicalised elsewhere; it warns on
+  orphans. The two résumé print copies (`Paddy_Iyer_Resume*.html`) now canonicalise to
+  `/resume.html`. **Open, owner's call:** 25 unlinked legacy pages (`interview/ads engineering/`,
+  `interview/html/`, `interview/streamco/arc_source.html`) are indexable but not in the sitemap
+  — noindex them, or add them. ~160 Article JSON-LD blocks lack `datePublished`/`image`
+  (Search Console warnings, not errors); dates must come from real data, never be invented.
+
 - **NEWEST (2026-12-03, latest): Living Maps — Spatial Intelligence edition.** `/living-maps/app/`
   redesigned around a full-bleed dusk 3D world (OSM building heights, glass chrome, cyan =
   approved, amber = proposed): four views on one journey — World, Spatial (anchors by real

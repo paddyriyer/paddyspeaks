@@ -682,7 +682,12 @@ python .github/scripts/refresh_sitemap_lastmod.py --write  # set them from git
 ```
 
 It rewrites `<lastmod>` values only — URLs, order, `<priority>`, `<changefreq>`
-and whitespace are untouched — so the diff is dates and nothing else. Worth
+and whitespace are untouched — so the diff is dates and nothing else. It needs
+full git history: the web container clones shallow, which once made it want to
+re-date 700 pages, so it now refuses on a shallow clone (`git fetch --unshallow
+origin` first). `python3 .github/scripts/check_sitemap.py` (in Validate Content)
+fails when a sitemap URL is missing, noindex, a redirect, robots-blocked, listed
+twice or not its own canonical, and warns about orphan pages and stale dates. Worth
 running before any push that changes published pages: Google uses `lastmod` as a
 recrawl hint and learns to ignore a feed whose dates are reliably wrong.
 
