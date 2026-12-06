@@ -30,6 +30,12 @@
   };
   Spatial.prototype.exit = function () { this.active = false; this.el.hidden = true; this.hud.hidden = true; this.stopCamera(); };
   Spatial.prototype.setItems = function (items, here) { this.items = items; if (here) this.here = here; if (this.active) this.draw(); };
+  // Playback: the simulated traveller's position stands in for "here", so distances count down as
+  // it walks. null returns to the set location. Never a real position.
+  Spatial.prototype.follow = function (ll) {
+    if (ll) { this.moving = ll; } else { this.moving = null; }
+    if (this.active) this.draw();
+  };
   Spatial.prototype.turn = function (deg) {
     const map = this.o.map();
     if (this.source === 'street' && map) { map.rotate(deg); return; }
@@ -78,7 +84,9 @@
     if (!this.active) return;
     const W = this.el.clientWidth || innerWidth, H = this.el.clientHeight || innerHeight;
     const placed = [];
-    for (const a of this.items) {
+    const from = this.moving;
+    for (const a0 of this.items) {
+      const a = from && a0.ll ? Object.assign({}, a0, { dist: Math.round(metres(from, a0.ll)), bearing: bearingOf(from, a0.ll) }) : a0;
       const pos = this._place(a, W, H);
       if (!pos || pos.x < -80 || pos.x > W + 80 || pos.y < 60 || pos.y > H - 40) continue;
       placed.push(Object.assign({ a }, pos));
@@ -119,6 +127,8 @@
     const card = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(h / 45) % 8];
     f.textContent = `Facing ${card} ${Math.round(h)}°${this.source === 'camera' && !this.compass ? ' (no compass: turn with the arrows)' : ''}`;
   };
+  function metres(a, b) { const k = Math.cos(a[0] * Math.PI / 180); return Math.hypot((b[1] - a[1]) * 111320 * k, (b[0] - a[0]) * 110540); }
+  function bearingOf(a, b) { const k = Math.cos(a[0] * Math.PI / 180); return (Math.atan2((b[1] - a[1]) * k, b[0] - a[0]) * 180 / Math.PI + 360) % 360; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
   root.LMSpatial = Spatial;
 })(window);

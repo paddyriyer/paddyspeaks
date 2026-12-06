@@ -31,11 +31,31 @@ interests…”, held in Navigate / Do not disturb), answers **“Will I still m
 confirmed queue report into a proposed **swap** (`swapFor`). The **journey model** (`LMX.model`)
 gathers fifteen factors with their sources; weather is “Not connected”, and diet is private.
 
+**Motion** (`motion.js`, 2026-12-06), always labelled simulated and never called real-time:
+
+- **Playback.** *▶ Play your plan* (above the ribbon, in *Your journey*, and on every option in
+  *Getting around*) sends a traveller along the route: a walking figure with moving legs, the
+  Deuce, a car, a train, a schematic drive for the road trip. A bright trail follows it, with a
+  playback clock (≈, from the plan's own estimates; “time not modelled” where the plan holds
+  none, e.g. the schematic BART/Caltrain legs). Waits and stops are skipped through and say so.
+  Controls: pause, 1× / 2× / 4×, follow (a drag stops following), close. In **Spatial** the
+  camera walks the route at eye height and the anchor distances count down from the
+  traveller's position. **Playback changes nothing**: not the clock, the plan or the set
+  location (SI-6 checks it). It plays the route being compared, else the approved plan to the
+  next commitment, else the proposed plan (labelled “not approved”), else the road trip.
+- **City motion.** Illustrative headlights and tail lights on the roads around the Strip
+  (right-hand traffic), people on the footways and the monorail, moving along the bundled OSM
+  geometry. The counts and speeds are invented for the picture: it is not traffic or crowd data,
+  and the truth line says “City motion: illustrative, not traffic data”. Off in Settings, off
+  under reduced motion, off without WebGL.
+- **The proposal marches**: its amber dashes move, so a proposed route never reads as approved.
+- Under `prefers-reduced-motion` nothing animates: playback becomes **Next leg**, a step at a time.
+
 The **keynote** (`app/#keynote`, `keynote.js`) is twelve scenes on the real engine and its own
 state (the visitor's journey is restored on exit): street level at the Excalibur → “exceptional
-coffee, not another chain” → the espresso → passes already paid for → a community report
+coffee, not another chain” → the espresso → passes already paid for (then the Deuce ride, played back) → a community report
 proposes the Fountains → the map asks about architecture → “Will I still make my 9 PM show?” →
-Amalfi's bread → back to TI → the airport → SFO to Sunnyvale → the brand statement. Each scene
+Amalfi's bread → back to TI (played back at eye level) → the airport → SFO to Sunnyvale → the brand statement. Each scene
 is the previous scenes' requests replayed through `LMX`, so any scene can be jumped to; nothing
 on screen is typed as a result.
 
@@ -67,6 +87,7 @@ Classic scripts, no build, no framework, no modules (so `file://` works):
 | `app/map.js` | `LMMap`: draws, decides nothing. Three tiers (below); the dusk / day dressing, 3D extrusions, sky and light; `fit` (aerial), `street` (eye height), `project`, `rotate`. Places are HTML buttons in every tier; quiet places are dots until hovered. |
 | `app/spatial.js` | `LMSpatial`: lays the engine's anchors over the street view, the camera or a compass horizon; owns the camera (only on press) and the compass listener. |
 | `app/app.js` | DOM: one state object `S`; every change goes through `LMX.say` / `answer` / `act` / `nudge`, then `render()`. The four views, the ribbon, the proposal card and one sheet (Conversation, Experience, Live Pulse, Getting around, Your journey, Behind the Intelligence, Trip & business, Settings & memory, Guided journey, Simulate). `window.__lm` is the keynote's and the tests' handle, not a public API. |
+| `app/motion.js` | `LMMotion`: playback (the traveller, its trail, its own clock, the follow camera) and city motion; the proposal's marching dashes. Draws only: it reads routes the app hands it and never changes state. |
 | `app/keynote.js` | `LMKeynote`: the twelve-scene demonstration (above). |
 | `app/data/imagery.js` | `LM_IMAGERY`: place images (src, size, alt, the “Illustrative image (AI-generated)” note, where it came from). |
 | `app/vendor/` | MapLibre GL JS 5.24.1 (BSD-3, licence alongside). |
@@ -138,6 +159,8 @@ The truth line at the bottom says which is showing. Deep links: `#guided`, `#fre
   or any user); delays, closures and outages; bus/tram/monorail times (assumed speeds and
   waits, labelled “estimate”); the scenario clock; the visitor's location (set by tapping
   “I'm here” or saying “I'm at …” — the real location is never read).
+- **Motion**: the playback (a sped-up replay of estimated legs, not a position) and city motion
+  (illustrative lights, people and trains; not traffic or crowd data).
 - **Business metrics** in *Trip & business* are computed from the session only; no adoption,
   revenue or performance figure is claimed.
 
@@ -166,7 +189,9 @@ the app says “indoor paths are not modelled”); automatic label collision han
   re-check fares (`transport.js` `checked`) when editing.
 - **No precise indoor routes or boarding locations.** Use a mapped `door` node or say “inside”.
 - **Never invent adoption statistics, revenue or real-world improvements.**
-- **All judgement in `engine.js`**; `app.js` and `map.js` only draw.
+- **All judgement in `engine.js`**; `app.js`, `map.js` and `motion.js` only draw.
+- **Motion is simulated and says so.** Never call it real-time or live; playback never moves
+  the journey's clock, plan or location; city motion never implies traffic or crowd data.
 - **No real location or personal data without an explicit action.** Storage keys are registered
   in `data/platform/state-keys.json`: `ps-lm-session` (sessionStorage, the journey),
   `ps-lm-memory` (approved learnings; settings only if chosen), `ps-lm-theme`.
@@ -201,10 +226,12 @@ the app says “indoor paths are not modelled”); automatic label collision han
 | SI-3 | A community report changes the route — as a proposal | “SI a confirmed queue report proposes a swap …” | ✓ amber proposal, then Swapped |
 | SI-4 | Experience view and journey model; weather unknown; diet private | “SI the journey model …” | ✓ |
 | SI-5 | The keynote runs on the engine, labels itself and restores the visitor's journey | — | ✓ all twelve scenes, no page errors |
+| SI-6 | Playback and city motion are simulated, labelled and change nothing; reduced motion steps instead | — | ✓ playback HUD and truth line, the traveller moves, Spatial follows, state unchanged after, city motion off in Settings, reduced motion = no city motion + Next leg |
 
 Accessibility: axe-core (WCAG 2 A/AA + best practice) on the Spatial Intelligence app — World,
 Spatial, Companion, the keynote and every sheet, dusk and day, 1366 and 390 — reports no
-violations (2026-12-03; the map canvas excluded). The landing and Explore pages report only
+violations (2026-12-03; the map canvas excluded; the playback panel and Getting around with
+its Play buttons re-checked 2026-12-06, dusk and day, 1366 and 390). The landing and Explore pages report only
 the shared site header's `region` notice, which every page with that header has.
 
 ## Images

@@ -511,8 +511,11 @@ keynote (`keynote.js`, `#keynote`), which runs on the engine and its own state.
   changes the plan without the visitor's approval. Guardrails (Validate Content):
   `node living-maps/app/tests/engine.mjs`, `node living-maps/lumen-bay/tests/engine.mjs`,
   `node scripts/living_maps/hero.mjs --check`. The browser suite
-  `node living-maps/app/tests/browser.mjs` proves the 18 acceptance criteria and SI-1…5 in
+  `node living-maps/app/tests/browser.mjs` proves the 18 acceptance criteria and SI-1…6 in
   Chromium — run it after any app change.
+- **Motion is simulated** (`motion.js`): route playback is a sped-up replay of the plan's estimates
+  that never changes the clock, plan or location; city motion is illustrative (never traffic or
+  crowd data). Never call either real-time or live; SI-6 proves it.
 - **Simulated stays labelled.** The 3D world is never called photorealistic; the street view is
   “simulated”; camera anchors are “approximate” (bearing only, no tracking); the camera opens
   only on the visitor's press and nothing is recorded; every image is captioned illustrative
