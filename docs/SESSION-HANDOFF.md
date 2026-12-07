@@ -6,7 +6,18 @@ clones fresh each time). CLAUDE.md points here._
 
 ## TL;DR of current state
 
-- **NEWEST (2026-12-06): Living Maps — motion.** The owner asked for “more real time
+- **NEWEST (2026-12-06): Search Console hygiene.** Sitemap `<lastmod>` refreshed from FULL git
+  history (420 dates: 187 had gone stale, ~230 claimed later dates than the files' last commits);
+  `refresh_sitemap_lastmod.py` now refuses on a shallow clone. New
+  `.github/scripts/check_sitemap.py` (in Validate Content) fails on sitemap URLs that 404, say
+  noindex, redirect, are robots-blocked, duplicated or canonicalised elsewhere; it warns on
+  orphans. The two résumé print copies (`Paddy_Iyer_Resume*.html`) now canonicalise to
+  `/resume.html`. **Open, owner's call:** 25 unlinked legacy pages (`interview/ads engineering/`,
+  `interview/html/`, `interview/streamco/arc_source.html`) are indexable but not in the sitemap
+  — noindex them, or add them. ~160 Article JSON-LD blocks lack `datePublished`/`image`
+  (Search Console warnings, not errors); dates must come from real data, never be invented.
+
+- **(2026-12-06): Living Maps — motion.** The owner asked for “more real time
   visualization, a car or man walking”. `living-maps/app/motion.js`: ▶ Play your plan / Play
   this route sends a traveller (walking figure, Deuce, car, train) along the route with a trail,
   a playback clock and a follow camera — at eye level in Spatial, with anchor distances counting
