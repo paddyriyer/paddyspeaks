@@ -2205,6 +2205,38 @@
       ],
       "answer": 2,
       "explanation": "Cache warming should target high-impact dashboards (20 most-viewed) during the maintenance window, ensuring users hit warm BI-layer caches at peak time. A 24-hour TTL balances freshness and cache hit rate; pre-computing tables (option B) is expensive and doesn't scale to 200 dashboards. Increasing warehouse size (option A) is costly and doesn't address the fundamental cache-miss spike. Staggering users (option D) reduces adoption and is operationally fragile."
+    },
+    {
+      "id": "dash-new-083",
+      "type": "single",
+      "topic": "Date-range and time-zone handling",
+      "difficulty": "hard",
+      "added_date": "2026-12-07",
+      "prompt": "You're building a global SaaS dashboard where users across UTC-8, UTC+0, and UTC+5:30 need to see 'daily active users.' The raw events table stores timestamps in UTC. A user in Singapore (UTC+8) filters for 'today' via the dashboard UI, expecting to see data for Singapore local midnight-to-midnight. Meanwhile, a London user (UTC+0) selects the same date filter. How should you handle the timezone conversion in your dbt model or dashboard layer to ensure both users see correct local-day aggregations without creating separate fact tables?",
+      "options": [
+        "Convert all timestamps to the user's timezone in the database transformation layer, then aggregate by DATE(converted_timestamp). Store the user's timezone in a session context that the SQL can access.",
+        "Keep all timestamps in UTC in the fact table, perform timezone conversion at the dashboard application layer only, and let Looker/Tableau handle local aggregation based on viewer timezone settings.",
+        "Create separate fact tables for each major timezone (US, EMEA, APAC) during the nightly ETL, indexed by local date, so dashboards simply query the pre-aggregated table matching the user's region.",
+        "Use database native timezone functions like AT TIME ZONE in Postgres or CONVERT_TIMEZONE in Snowflake at query-time within a dbt macro, accepting the user's timezone as a Jinja variable, then aggregate by the localized date."
+      ],
+      "answer": 3,
+      "explanation": "Option 3 is best practice for scalable global dashboards. Using database-native timezone functions (like Snowflake's CONVERT_TIMEZONE or Postgres's AT TIME ZONE) in dbt macros allows dynamic, query-time conversion based on a passed-in timezone parameter. This avoids data duplication (option 2's issue), maintains a single source of truth (UTC in the warehouse), and scales better than application-layer conversion (option 1). Option 2 creates consistency issues if dashboard timezone settings don't align with business logic."
+    },
+    {
+      "id": "dash-new-084",
+      "type": "single",
+      "topic": "Real-time OLAP serving layers",
+      "difficulty": "hard",
+      "added_date": "2026-12-07",
+      "prompt": "Your company runs a high-frequency trading platform and needs a real-time dashboard showing trade volume, fill rates, and latency percentiles updated every 2 seconds for 150 concurrent traders. Your current architecture uses Kafka for events, Snowflake for batch analytics (hourly updates), and Tableau for dashboards. Traders are frustrated by 60+ minute staleness. You're evaluating Druid, Pinot, and ClickHouse as an OLAP serving layer. Which consideration should NOT heavily influence your choice between these three?",
+      "options": [
+        "Whether the system supports approximate algorithms (HyperLogLog for cardinality, t-digest for percentiles) since exact counts at sub-second granularity across billions of events would be prohibitively expensive.",
+        "The cost and complexity of running a separate cluster alongside Snowflake, including operational overhead for schema management, data replication latency from Kafka, and failover handling.",
+        "Whether the OLAP system natively supports multi-dimensional drill-down queries and can push down filtering to avoid full table scans during interactive exploration.",
+        "The specific choice between Parquet versus ORC file formats for the underlying columnar storage, as this has minimal performance impact on query latency at sub-second scale."
+      ],
+      "answer": 3,
+      "explanation": "Option 3 is correct\u2014the choice between Parquet and ORC has negligible impact on real-time query performance for this use case. What matters far more are (1) approximate algorithms for high-cardinality metrics (option 1), (2) operational complexity and total cost of ownership (option 2), and (3) query pushdown and indexing strategies (option 3). File format becomes relevant only for batch load times and long-term storage efficiency, not sub-second dashboard latency."
     }
   ]
 }

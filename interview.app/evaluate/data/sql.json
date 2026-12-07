@@ -16826,6 +16826,70 @@
       ],
       "answer": 0,
       "explanation": "Option 0 is correct: it starts with root comments (parent_comment_id IS NULL) at depth 0, then recursively joins child comments on c.parent_comment_id = t.comment_id, incrementing depth. Option 1 uses UNION instead of UNION ALL (inefficient) and has an incorrect join logic; option 2 uses UNION instead of UNION ALL (single execution only); option 3 lacks a proper anchor condition and uses a LIMIT that breaks recursion logic."
+    },
+    {
+      "id": "sql-new-250",
+      "type": "single",
+      "topic": "Snowflake-specific",
+      "difficulty": "medium",
+      "added_date": "2026-12-07",
+      "prompt": "You have a Snowflake table `transactions(transaction_id INT, user_id INT, amount DECIMAL, tx_date DATE)`. You need to find users whose total transaction amount in the last 90 days exceeds $5000, but Snowflake's query optimizer is scanning too much historical data. Which approach is most efficient?",
+      "options": [
+        "Use WHERE tx_date >= CURRENT_DATE - 90 in the main query and add a CLUSTER BY tx_date to the table",
+        "Create a materialized view filtered to last 365 days and query that instead",
+        "Use CONVERT_TIMEZONE and filter on CAST(tx_date AS TIMESTAMP) for precision",
+        "Partition the table by tx_date and use a pruning predicate: WHERE tx_date >= DATEADD(day, -90, CURRENT_DATE)"
+      ],
+      "answer": 3,
+      "explanation": "Snowflake's partition pruning is most effective with DATE or TIMESTAMP columns in WHERE clauses using standard comparison operators. DATEADD is Snowflake's native function for date arithmetic and ensures the predicate is evaluated before scanning partitions. Option 1 uses CLUSTER BY which provides ordering hints but not strict pruning; option 2 adds unnecessary materialization overhead; option 3 adds unnecessary timezone conversion complexity."
+    },
+    {
+      "id": "sql-new-251",
+      "type": "single",
+      "topic": "Date arithmetic",
+      "difficulty": "medium",
+      "added_date": "2026-12-07",
+      "prompt": "You need to calculate the number of complete weeks (Monday-Sunday) between two timestamps in a date range query. A user's start_date is '2026-01-15 14:30:00' (Thursday) and end_date is '2026-02-28 10:15:00' (Saturday). Which expression correctly counts complete weeks?",
+      "options": [
+        "FLOOR(DATEDIFF(day, start_date, end_date) / 7)",
+        "FLOOR(DATEDIFF(week, DATE_TRUNC('week', start_date), end_date) / 1)",
+        "TRUNC((JULIANDAY(end_date) - JULIANDAY(start_date)) / 7)",
+        "FLOOR((CAST(end_date AS DATE) - CAST(start_date AS DATE)) / 7) where both dates are aligned to Monday using DATE_TRUNC('week', date)"
+      ],
+      "answer": 0,
+      "explanation": "DATEDIFF(day, ...) / 7 with FLOOR correctly counts the number of complete 7-day periods between two timestamps, regardless of which day of the week they fall on. This is the most straightforward and database-agnostic approach. Option 1 is correct because we need total days divided by 7, not week-based functions that depend on week definitions. Options 2 and 3 introduce unnecessary complexity; option 4 requires preprocessing that the simpler approach handles implicitly."
+    },
+    {
+      "id": "sql-new-252",
+      "type": "single",
+      "topic": "FILTER clause",
+      "difficulty": "hard",
+      "added_date": "2026-12-07",
+      "prompt": "In Snowflake, you have a `sales` table with columns: `order_id INT, customer_id INT, order_date DATE, revenue DECIMAL, status VARCHAR`. You need to output: total revenue, count of paid orders, count of cancelled orders, and average revenue of pending orders\u2014all in a single row. Which query is most performant and correct?",
+      "options": [
+        "SELECT SUM(revenue), COUNT(*) FILTER (WHERE status='paid'), COUNT(*) FILTER (WHERE status='cancelled'), AVG(revenue) FILTER (WHERE status='pending') FROM sales",
+        "SELECT SUM(revenue), SUM(CASE WHEN status='paid' THEN 1 ELSE 0 END), SUM(CASE WHEN status='cancelled' THEN 1 ELSE 0 END), AVG(CASE WHEN status='pending' THEN revenue END) FROM sales",
+        "SELECT SUM(revenue), COUNT(CASE WHEN status='paid' THEN order_id END), COUNT(CASE WHEN status='cancelled' THEN order_id END), AVG(CASE WHEN status='pending' THEN revenue ELSE NULL END) FROM sales",
+        "SELECT SUM(revenue), (SELECT COUNT(*) FROM sales WHERE status='paid'), (SELECT COUNT(*) FROM sales WHERE status='cancelled'), (SELECT AVG(revenue) FROM sales WHERE status='pending') FROM sales LIMIT 1"
+      ],
+      "answer": 0,
+      "explanation": "The FILTER clause is designed specifically for conditional aggregation and is more readable and performant than CASE expressions in modern SQL systems like Snowflake. It allows the aggregation engine to apply filters directly without evaluating CASE logic for every row. Option 1 uses native FILTER syntax (supported in Snowflake as of recent versions) and scans the table once. Option 2 works but is less efficient; option 3 has the same issue plus unnecessary ELSE NULL; option 4 uses subqueries causing multiple full table scans."
+    },
+    {
+      "id": "sql-new-253",
+      "type": "single",
+      "topic": "Snowflake-specific",
+      "difficulty": "hard",
+      "added_date": "2026-12-07",
+      "prompt": "You're querying a Snowflake table `events(user_id STRING, event_timestamp TIMESTAMP_NTZ, event_type STRING)` with 500M rows. The table is clustered on (user_id, event_timestamp). You need to find the first event for each user in the last 7 days. Your query uses ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY event_timestamp ASC) but it's slow. What's the most likely issue and best optimization?",
+      "options": [
+        "Remove the WHERE clause filtering for 7 days; Snowflake's clustering will handle the temporal range automatically",
+        "Add a WHERE event_timestamp >= CURRENT_TIMESTAMP - INTERVAL '7 days' BEFORE the window function to enable partition pruning, reducing the rows processed by ROW_NUMBER()",
+        "Replace ROW_NUMBER() with RANK() since it's faster for first-row selection",
+        "Use a QUALIFY clause instead: QUALIFY ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY event_timestamp ASC) = 1"
+      ],
+      "answer": 1,
+      "explanation": "Adding the WHERE clause with the 7-day predicate BEFORE the window function enables Snowflake's partition pruning on the clustered (user_id, event_timestamp) columns, drastically reducing input rows before the expensive window function executes. This is a critical optimization pattern. Option 0 is incorrect because clustering doesn't eliminate the need for explicit predicates. Option 2 confuses ROW_NUMBER vs RANK; both have the same cost. Option 3 (QUALIFY) is equivalent in result but doesn't address the core performance issue of processing unnecessary rows."
     }
   ]
 }

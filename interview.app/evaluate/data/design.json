@@ -7528,6 +7528,54 @@
       ],
       "answer": 1,
       "explanation": "Kafka provides durable, decoupled message flow with per-tool deduplication preventing duplicate syncs. Separate worker pools + circuit breakers isolate tool outages (one slow tool doesn't block others). Persistent delivery state in Delta enables recovery and idempotency verification. Option 0 couples Snowflake directly to downstream APIs. Option 2 (polling) has high latency and eventual consistency gaps. Option 3 (serialization) becomes a bottleneck at scale."
+    },
+    {
+      "id": "ds-new-179",
+      "type": "single",
+      "topic": "Delta Lake",
+      "difficulty": "hard",
+      "added_date": "2026-12-07",
+      "prompt": "You're designing a Delta Lake table for clickstream events (500M events/day) partitioned by `date` and `country`. After 6 months, your table has 1000+ partitions. MERGE operations targeting specific countries now take 45+ minutes, and query performance has degraded. The table uses default Delta settings. Which combination of optimizations would most effectively address both the MERGE latency and query performance without over-engineering?",
+      "options": [
+        "Re-partition by `country` only, remove date partitioning, and enable Z-order clustering on event_timestamp to improve MERGE performance",
+        "Keep the current partitioning, implement OPTIMIZE with Z-order on `country` and `event_id`, and use liquid clustering on a high-cardinality column to reduce file fragmentation",
+        "Change partitioning to `country/year/month/day` for finer granularity, then run VACUUM with a 0-hour retention to aggressively compact files",
+        "Implement compaction via OPTIMIZE with Z-order on `country`, adjust Delta's `autoOptimize.optimizeWrite=true` and `autoOptimize.autoCompact=true`, and consider a materialized view for the most-queried country slices"
+      ],
+      "answer": 3,
+      "explanation": "Option 3 is correct because it addresses both MERGE latency and query degradation through multi-faceted optimization: enabling autoOptimize reduces file fragmentation during writes, Z-ordering on the merge key (`country`) accelerates selective MERGE operations, and materialized views offload common query patterns. Option 1 is too aggressive (removing date partitioning limits selectivity). Option 2 over-complicates with overly deep partitioning. Option 4's aggressive VACUUM is dangerous for concurrent access."
+    },
+    {
+      "id": "ds-new-180",
+      "type": "single",
+      "topic": "Airflow patterns",
+      "difficulty": "medium",
+      "added_date": "2026-12-07",
+      "prompt": "Your Airflow DAG orchestrates a data pipeline with this structure: an initial `extract` task branches into 3 parallel `transform_a`, `transform_b`, `transform_c` tasks, all feeding into a final `load` task. The `transform_*` tasks occasionally fail transiently (network blips), causing the entire pipeline to retry. You want to retry individual failed transforms without rerunning successful ones, while keeping the DAG simple. Which approach best achieves this?",
+      "options": [
+        "Set `max_tries=3` on each transform task and `trigger_rule='all_done'` on the load task to allow partial success",
+        "Use dynamic task mapping with `expand()` to generate one task per transform, combined with `max_tries=3` per task and `trigger_rule='none_failed_or_skipped'` on load",
+        "Create a custom `BranchOperator` that skips already-completed transforms and replaces the branching logic with conditional logic in Python",
+        "Set each transform task's `retries=2` and use `trigger_rule='all_success'` on load, with task-level SLAs to auto-retry on timeout"
+      ],
+      "answer": 0,
+      "explanation": "Option 0 correctly uses task-level `retries` (not DAG-level), so each transform can retry independently up to 3 times. The `trigger_rule='all_done'` on load allows the load to proceed once all transforms finish (successfully or after retries), without requiring all to succeed. Option 1 over-engineers with dynamic mapping. Option 2 requires custom operators. Option 3 uses an overly complex BranchOperator approach when retries alone suffice."
+    },
+    {
+      "id": "ds-new-181",
+      "type": "single",
+      "topic": "dbt best practices",
+      "difficulty": "medium",
+      "added_date": "2026-12-07",
+      "prompt": "Your dbt project has 200+ models split across `staging/`, `intermediate/`, and `mart/` folders. The staging layer (100 models) runs in ~8 minutes, but downstream models frequently fail with 'column not found' errors when upstream schemas drift. You want to enforce schema contracts without blocking deployments, and you need to quickly identify which columns are truly breaking changes. How should you structure this?",
+      "options": [
+        "Add `contract` blocks with `enforced: true` to all staging models, run full test suite pre-commit, and reject PRs with any contract violations",
+        "Define contracts with `enforced: false` on critical staging models, enable `warn_error_options` in dbt_project.yml to treat contract warnings as build failures, and add a downstream 'column audit' model that logs schema mismatches for investigation",
+        "Create a separate 'contract validation' dbt project that only validates schemas, run it on a separate schedule, and store results in a monitoring table for the data team to review",
+        "Use source freshness checks combined with custom tests that query information_schema to detect new/removed columns, and log results to a Slack notification channel"
+      ],
+      "answer": 1,
+      "explanation": "Option 1 is correct because it uses soft enforcement (`enforced: false`) to prevent deployment blocks while still catching issues via warnings, the `warn_error_options` flag escalates warnings to failures during CI/CD, and the audit model provides visibility into actual schema drift without strict blocking. Option 0 is too rigid (enforced: true blocks deployments). Option 2 adds operational overhead. Option 3 uses freshness checks, which don't track schema changes."
     }
   ]
 }
