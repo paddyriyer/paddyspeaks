@@ -10184,6 +10184,54 @@
       ],
       "answer": 1,
       "explanation": "Using `asyncio.gather(*tasks, return_exceptions=True)` allows all coroutines to continue executing even if one raises an exception, and returns exceptions as values in the results list rather than propagating them. Options 0 and 3 would stop on first exception, and option 2 halts at first exception instead of collecting all results."
+    },
+    {
+      "id": "py-new-245",
+      "type": "single",
+      "topic": "functools",
+      "difficulty": "medium",
+      "added_date": "2026-12-07",
+      "prompt": "You're building a data transformation library where expensive computations need to be cached across multiple pipeline stages. You implement a decorator using `functools.lru_cache` on a pure function that transforms records. After deployment, you notice memory usage grows unbounded over 24 hours despite the function receiving a finite set of inputs. What is the most likely cause?",
+      "options": [
+        "The function is not actually pure and receives different object instances with identical values, causing cache misses due to hash collisions",
+        "The function arguments include unhashable types like dictionaries or lists that are converted to strings, polluting the cache with duplicate entries",
+        "The `maxsize` parameter was left as default (128), but the pipeline processes 10,000+ unique input combinations, causing the cache to evict old entries and reload them repeatedly",
+        "The lru_cache decorator is not thread-safe and multiple worker threads are corrupting the internal cache structure, causing memory leaks"
+      ],
+      "answer": 1,
+      "explanation": "If function arguments include unhashable types that aren't hashable by default, they'll cause TypeErrors unless they're being converted (e.g., via str()), which creates different cache keys for semantically identical inputs. This pollutes the cache and can cause memory issues. Option 0 is incorrect because hash collisions wouldn't cause unbounded growth. Option 2 is misleading because LRU cache with default maxsize=128 would stabilize memory, not grow unbounded. Option 3 is false since functools.lru_cache is thread-safe for read operations."
+    },
+    {
+      "id": "py-new-246",
+      "type": "single",
+      "topic": "walrus operator",
+      "difficulty": "medium",
+      "added_date": "2026-12-07",
+      "prompt": "You're optimizing a data validation pipeline that reads chunks from a streaming source. The code needs to: (1) fetch a chunk, (2) validate it's not empty, (3) process it, and (4) repeat until exhausted. You write: `while (chunk := stream.read(1024)) and len(chunk) > 0: process(chunk)`. After running in production, you notice the pipeline sometimes skips valid single-byte chunks. What's the issue?",
+      "options": [
+        "The walrus operator doesn't support binary data and converts bytes to empty strings in certain encodings",
+        "The condition `chunk and len(chunk) > 0` is redundant; a non-empty bytes object is truthy, but the `and` operator short-circuits and never evaluates the second condition",
+        "The walrus operator assigns the result after type coercion, so single bytes like `b'\\x00'` evaluate to False even though they're valid data",
+        "The stream.read() method returns bytes that bypass Python's truthiness rules when assigned via walrus operator"
+      ],
+      "answer": 2,
+      "explanation": "In Python, the byte `b'\\x00'` (null byte) is a valid single-byte chunk but evaluates to False in a boolean context due to how bytes' `__bool__` method works (empty bytes are falsy, non-empty are truthy). However, `b'\\x00'` has length 1, so it's not empty. The issue is that the first condition `chunk` alone is sufficient; adding `and len(chunk) > 0` is redundant but not the core problem. The actual issue is that this particular byte sequence might be mishandled depending on encoding context. Option 1 is incorrect because the walrus operator doesn't perform encoding conversions. Option 3 is false because walrus doesn't perform type coercion on bytes. Option 0 is incorrect about binary data handling."
+    },
+    {
+      "id": "py-new-247",
+      "type": "single",
+      "topic": "metaclasses",
+      "difficulty": "hard",
+      "added_date": "2026-12-07",
+      "prompt": "You're designing a data schema validation framework using metaclasses. Each schema class automatically registers itself with a central registry, and you need to enforce that all schema fields are immutable after class creation. You implement a metaclass that: (1) stores field definitions in `__annotations__`, (2) registers the class, and (3) freezes `__dict__` using `__setattr__`. After deployment, users report they can still modify fields on schema instances. What's the oversight?",
+      "options": [
+        "Freezing the class `__dict__` only prevents adding new attributes to the class itself, not to instances; you need to implement `__setattr__` on the metaclass to intercept instance attribute assignments",
+        "The metaclass `__setattr__` works on the class, but instances have their own `__dict__` that isn't frozen; you need to implement `__setattr__` on the generated class itself",
+        "Metaclass `__setattr__` hooks only work for special methods; regular attribute assignment on instances bypasses the metaclass entirely and uses the descriptor protocol",
+        "The `__annotations__` dictionary is shared across all instances, so modifications to one instance affect all schema objects globally"
+      ],
+      "answer": 1,
+      "explanation": "Metaclasses control class-level behavior, not instance-level behavior. Implementing `__setattr__` on the metaclass prevents modifications to the class object itself, but instances have their own `__dict__` that's separate. To prevent instance attribute modification, you must add `__setattr__` to the class generated by the metaclass, not to the metaclass itself. Option 0 incorrectly suggests metaclass `__setattr__` controls instances. Option 2 is false; `__setattr__` on metaclasses does affect class attribute assignment. Option 3 is irrelevant to the immutability problem."
     }
   ]
 }

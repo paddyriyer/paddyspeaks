@@ -2173,6 +2173,38 @@
       ],
       "answer": 3,
       "explanation": "With an append-only pattern over 6 months, the table has grown significantly. Partitioning by month and updating queries to scan only current/recent partitions provides partition pruning, eliminating full table scans. This is more efficient than clustering (which still scans the whole table) and more appropriate than upserting when the goal is to preserve audit history. Warehouse scaling alone doesn't address the root I/O problem."
+    },
+    {
+      "id": "dash-new-081",
+      "type": "single",
+      "topic": "join fan-out in BI models",
+      "difficulty": "hard",
+      "added_date": "2026-12-07",
+      "prompt": "You're building a Looker model where Orders joins to Line Items (1:many), which joins to Fulfillment Events (1:many). A dashboard metric counts distinct orders and sums revenue by product category. Users report revenue is 3x higher than the data warehouse total. What is the root cause and how do you fix it?",
+      "options": [
+        "The revenue measure is aggregating at the wrong grain; use derived tables to pre-aggregate Line Items before the join to Fulfillment Events",
+        "The Orders table is fan-outing through Line Items and Fulfillment Events, causing each order's revenue to be multiplied by the number of fulfillment events; use symmetric aggregates or separate explores for transactional vs. event-level metrics",
+        "The product category dimension is not unique across Line Items; add a unique constraint in the database schema to prevent duplication",
+        "The join is using an incorrect foreign key; change the join type from many-to-one to one-to-many in the Looker model definition"
+      ],
+      "answer": 1,
+      "explanation": "Join fan-out occurs when a 1:many join multiplies fact rows at a finer grain, inflating aggregates. Each order's revenue gets repeated for every fulfillment event. Symmetric aggregates (or separate explores) prevent this by ensuring aggregates like SUM(revenue) are computed before the many-to-many interaction. Derived tables or pre-aggregation are the standard BI solution for this dimensional modeling problem."
+    },
+    {
+      "id": "dash-new-082",
+      "type": "single",
+      "topic": "dashboard caching and cache warming",
+      "difficulty": "medium",
+      "added_date": "2026-12-07",
+      "prompt": "Your company runs 200 dashboards on Snowflake via a BI tool (Tableau/Looker). Every morning at 9 AM, 150 concurrent users open dashboards, causing query queues and 45-second load times. After 10 AM, performance is acceptable. You have a 2-hour maintenance window from 6-8 PM. What is the best cache-warming strategy?",
+      "options": [
+        "Increase the Snowflake warehouse size from Medium to Large and reduce cache TTL to 5 minutes to serve stale data faster",
+        "Pre-compute and materialize all dashboard queries as tables at 7 PM, then soft-refresh the BI tool cache at 8:55 PM so users hit warm caches at 9 AM",
+        "Implement query result caching at the BI tool layer with a 24-hour TTL, and schedule a background job to refresh the 20 most-viewed dashboards at 8:30 PM",
+        "Instruct users to stagger login times between 9-11 AM and move the morning sync job to 8 PM to reduce concurrent load"
+      ],
+      "answer": 2,
+      "explanation": "Cache warming should target high-impact dashboards (20 most-viewed) during the maintenance window, ensuring users hit warm BI-layer caches at peak time. A 24-hour TTL balances freshness and cache hit rate; pre-computing tables (option B) is expensive and doesn't scale to 200 dashboards. Increasing warehouse size (option A) is costly and doesn't address the fundamental cache-miss spike. Staggering users (option D) reduces adoption and is operationally fragile."
     }
   ]
 }

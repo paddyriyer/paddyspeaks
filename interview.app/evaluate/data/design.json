@@ -7480,6 +7480,54 @@
       ],
       "answer": 1,
       "explanation": "Delta MERGE is deterministic only if you match on a unique key; without a unique constraint on (user_id, event_id), a retry of the same micro-batch will MERGE-insert new rows that do not match the WHEN MATCHED clause, creating duplicates. Spark deduplication alone is insufficient\u2014the idempotency guarantee must extend to the Delta write layer. Options 0 and 3 misdiagnose the issue; option 2 conflates Kafka offset tracking with Delta write idempotency."
+    },
+    {
+      "id": "ds-new-176",
+      "type": "single",
+      "topic": "data observability",
+      "difficulty": "hard",
+      "added_date": "2026-12-07",
+      "prompt": "You're designing a data observability platform for a company that runs 200+ daily Spark jobs across a data lake. Each job produces metrics like row counts, null percentages, and schema changes. You need to detect anomalies in real-time without storing every metric point. Which approach minimizes false positives while catching true data quality issues?",
+      "options": [
+        "Store raw metrics in a time-series database with static z-score thresholds recalibrated weekly across all jobs",
+        "Implement per-job baseline models using seasonal decomposition and exponential smoothing, with anomaly scores weighted by business criticality and job SLA history",
+        "Use Kafka to stream metrics into a rules engine that triggers alerts when metrics deviate >20% from yesterday's values",
+        "Aggregate metrics hourly and use a central dashboard for manual review; automate alerts only for complete pipeline failures"
+      ],
+      "answer": 1,
+      "explanation": "Per-job baselines account for the unique statistical behavior of each pipeline and prevent false positives from seasonal patterns. Weighting by SLA and criticality ensures engineering effort targets high-impact failures. Static thresholds (option 0) ignore job-specific variance; simple deviation checks (option 2) are brittle; manual review (option 3) doesn't scale to 200 jobs."
+    },
+    {
+      "id": "ds-new-177",
+      "type": "single",
+      "topic": "exactly-once semantics",
+      "difficulty": "medium",
+      "added_date": "2026-12-07",
+      "prompt": "You're building a Delta Lake ingestion pipeline from Kafka that must guarantee exactly-once semantics for financial transactions. Your source has ~100k messages/sec, and you need to handle late-arriving duplicates from topic replays. Which checkpoint and idempotency strategy is most robust?",
+      "options": [
+        "Use Kafka consumer groups with manual offset management and deduplicate via a Delta table's PRIMARY KEY constraint",
+        "Leverage Structured Streaming's checkpoint with a Kafka offset tracking table, deduplicating using a 24-hour bloom filter on transaction IDs",
+        "Write Kafka offsets atomically into the same Delta commit as transaction data using MERGE with a unique constraint on transaction ID",
+        "Skip deduplication and rely on Kafka's log compaction to ensure no duplicates exist upstream"
+      ],
+      "answer": 2,
+      "explanation": "Writing offsets and data in the same Delta transaction guarantees exactly-once semantics because either both commit or both fail\u2014preventing offset advancement without data writes or vice versa. Option 0 risks data loss if consumer offsets advance without data commit. Option 1 (bloom filter) can miss duplicates after expiry. Option 3 ignores Kafka partition rebalancing replay scenarios."
+    },
+    {
+      "id": "ds-new-178",
+      "type": "single",
+      "topic": "reverse ETL",
+      "difficulty": "hard",
+      "added_date": "2026-12-07",
+      "prompt": "You're designing a reverse ETL system to sync customer segments from Snowflake (10M records, updated daily) to 8 downstream SaaS tools (email, CRM, ad platform, etc.). Each tool has rate limits (100\u20131000 req/sec), different identity schemas, and requires transaction-level idempotency. How do you ensure correctness and handle tool-specific outages?",
+      "options": [
+        "Fan out to all 8 tools in parallel from Snowflake using native connectors; retry failed calls with exponential backoff for 24 hours",
+        "Publish segment changes to Kafka, deduplicate by customer ID per tool, use separate worker pools with circuit breakers per destination, and persist delivery state in a Delta Lake staging table keyed by (customer, tool, timestamp)",
+        "Stream segment CSVs to S3, have each tool poll their folder hourly, and log a checksum file when processed",
+        "Use an API gateway to serialize all requests to downstream tools and implement per-tool retry queues with dead-letter topics"
+      ],
+      "answer": 1,
+      "explanation": "Kafka provides durable, decoupled message flow with per-tool deduplication preventing duplicate syncs. Separate worker pools + circuit breakers isolate tool outages (one slow tool doesn't block others). Persistent delivery state in Delta enables recovery and idempotency verification. Option 0 couples Snowflake directly to downstream APIs. Option 2 (polling) has high latency and eventual consistency gaps. Option 3 (serialization) becomes a bottleneck at scale."
     }
   ]
 }

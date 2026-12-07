@@ -16762,6 +16762,70 @@
       ],
       "answer": 1,
       "explanation": "Snowflake's QUALIFY clause combined with ROW_NUMBER() is more efficient than DISTINCT ON for identifying latest rows per partition. Clustering on user_id enables pruning on refresh, and change tracking incremental refreshes minimize compute cost compared to full materialization. Option 3 (standard VIEW) would re-execute the expensive window function on every query. Option 0 uses PostgreSQL DISTINCT ON syntax which Snowflake doesn't support. Option 3 (DYNAMIC TABLE) is valid but less control over filtering strategy compared to the materialized view with explicit change tracking."
+    },
+    {
+      "id": "sql-new-246",
+      "type": "single",
+      "topic": "recursive CTEs",
+      "difficulty": "hard",
+      "added_date": "2026-12-07",
+      "prompt": "You have a `departments(dept_id INT, parent_dept_id INT, dept_name STRING, budget DECIMAL)` table representing a hierarchical organizational structure. You need to calculate the total budget allocated to each department INCLUDING all budgets from child departments recursively. What approach would be most efficient in Snowflake?",
+      "options": [
+        "Use a recursive CTE to traverse the hierarchy top-down, summing child budgets at each level using a window function",
+        "Use a recursive CTE to traverse the hierarchy bottom-up, aggregating child budgets and passing them up to parent levels",
+        "Use a self-join with a CONNECT BY clause (or RECURSIVE CTE simulation) and GROUP BY parent_dept_id",
+        "Use a recursive CTE with a UNION ALL to handle multiple levels, then join back to the original table for final aggregation"
+      ],
+      "answer": 1,
+      "explanation": "A bottom-up recursive CTE is most efficient for this use case because it naturally accumulates child budgets as it traverses from leaf nodes upward. This avoids redundant aggregations at each level and allows the base case to anchor on departments with no children, then recursively add parent budgets. Option 0 would recalculate children multiple times; options 2 and 3 are either non-standard or inefficient for this aggregation pattern."
+    },
+    {
+      "id": "sql-new-247",
+      "type": "single",
+      "topic": "date arithmetic",
+      "difficulty": "medium",
+      "added_date": "2026-12-07",
+      "prompt": "In BigQuery, you have a `delivery_logs(order_id INT64, order_date DATE, delivery_date DATE, expected_delivery_date DATE)` table. You need to identify orders that were delivered late and calculate how many business days (Monday-Friday, excluding holidays) the delivery was delayed. Which approach handles this correctly?",
+      "options": [
+        "Use DATE_DIFF(delivery_date, expected_delivery_date, DAY) and filter where result > 0, then manually subtract weekends",
+        "Use a custom UDF that counts business days between two dates by iterating and checking EXTRACT(DAYOFWEEK), joined with a holiday calendar table",
+        "Use DATE_DIFF(delivery_date, expected_delivery_date, WEEK)*5 + DATE_DIFF to handle weekdays, then subtract holidays with a LEFT JOIN",
+        "Use GENERATE_DATE_ARRAY to create daily rows between dates, filter DAYOFWEEK not in (1,7), and LEFT JOIN with a holiday table to exclude holidays"
+      ],
+      "answer": 3,
+      "explanation": "Option 3 is the most robust and scalable approach in BigQuery. It generates a date array, filters out weekends (DAYOFWEEK 1=Sunday, 7=Saturday), and excludes holidays via a join. This handles edge cases correctly and is performant for typical datasets. Option 1 is incorrect because manual weekend subtraction doesn't account for holidays; option 2 adds unnecessary complexity; option 3 uses an inefficient formula that doesn't properly handle holidays."
+    },
+    {
+      "id": "sql-new-248",
+      "type": "single",
+      "topic": "transaction isolation",
+      "difficulty": "hard",
+      "added_date": "2026-12-07",
+      "prompt": "In PostgreSQL with SERIALIZABLE isolation level, you have two concurrent transactions: TX1 reads account balances from an `accounts` table, then updates balances; TX2 performs similar operations on overlapping accounts. What risk exists with SERIALIZABLE compared to READ COMMITTED, and how does PostgreSQL handle it?",
+      "options": [
+        "SERIALIZABLE prevents phantom reads but causes deadlocks more frequently; PostgreSQL automatically retries rolled-back transactions",
+        "SERIALIZABLE uses predicate locking and may detect serialization conflicts even when no actual conflict occurs; PostgreSQL rolls back one transaction with a serialization_failure exception, requiring client-side retry logic",
+        "SERIALIZABLE is identical to READ COMMITTED in PostgreSQL; the isolation level difference is only theoretical",
+        "SERIALIZABLE locks entire tables to prevent all conflicts; this causes performance degradation but guarantees correctness without application changes"
+      ],
+      "answer": 1,
+      "explanation": "SERIALIZABLE in PostgreSQL uses predicate locking to detect conflicts that could violate serializability, sometimes detecting false conflicts due to overlapping read/write predicates. When such conflicts are detected, PostgreSQL rolls back one transaction with a serialization_failure error, requiring applications to implement retry logic. Option 0 is misleading (retries aren't automatic); option 2 is false; option 3 oversimplifies the mechanism and implies no application changes are needed."
+    },
+    {
+      "id": "sql-new-249",
+      "type": "single",
+      "topic": "recursive CTEs",
+      "difficulty": "medium",
+      "added_date": "2026-12-07",
+      "prompt": "You have a `comment_threads(comment_id INT, parent_comment_id INT, user_id INT, comment_text STRING, created_at TIMESTAMP)` table representing nested comment threads (replies to comments). You need to retrieve all comments in a thread starting from a root comment, along with the depth level of each comment. Which recursive CTE structure is correct?",
+      "options": [
+        "WITH RECURSIVE thread AS (SELECT comment_id, parent_comment_id, 0 as depth FROM comment_threads WHERE parent_comment_id IS NULL UNION ALL SELECT c.comment_id, c.parent_comment_id, t.depth + 1 FROM comment_threads c JOIN thread t ON c.parent_comment_id = t.comment_id) SELECT * FROM thread",
+        "WITH RECURSIVE thread AS (SELECT comment_id, parent_comment_id, 1 as depth FROM comment_threads WHERE parent_comment_id IS NULL UNION ALL SELECT c.comment_id, c.parent_comment_id, t.depth FROM comment_threads c JOIN thread t ON c.comment_id = t.parent_comment_id) SELECT * FROM thread ORDER BY depth",
+        "WITH RECURSIVE thread AS (SELECT comment_id, parent_comment_id, 0 as depth FROM comment_threads WHERE parent_comment_id IS NULL UNION SELECT c.comment_id, c.parent_comment_id, t.depth + 1 FROM comment_threads c JOIN thread t ON c.parent_comment_id = t.comment_id) SELECT * FROM thread",
+        "WITH RECURSIVE thread AS (SELECT comment_id, parent_comment_id, comment_text, 1 as depth FROM comment_threads UNION ALL SELECT c.comment_id, c.parent_comment_id, c.comment_text, t.depth + 1 FROM comment_threads c, thread t WHERE c.parent_comment_id = t.comment_id LIMIT 1000) SELECT * FROM thread"
+      ],
+      "answer": 0,
+      "explanation": "Option 0 is correct: it starts with root comments (parent_comment_id IS NULL) at depth 0, then recursively joins child comments on c.parent_comment_id = t.comment_id, incrementing depth. Option 1 uses UNION instead of UNION ALL (inefficient) and has an incorrect join logic; option 2 uses UNION instead of UNION ALL (single execution only); option 3 lacks a proper anchor condition and uses a LIMIT that breaks recursion logic."
     }
   ]
 }
