@@ -451,6 +451,56 @@ await t('SI-5 the keynote runs on the engine, labels itself, and restores the vi
   assert.deepEqual(p.errors, []);
 });
 
+await t('SI-6 playback and city motion are simulated, labelled, and change nothing', async () => {
+  const p = await page({ hash: '#chapter-E' }); await free(p);
+  const tier = await p.evaluate(() => window.__lm.map.tier);
+  if (tier === 3) { console.log('    (skipped: no WebGL in this browser, so no playback)'); return; }
+  await p.waitForFunction(() => window.__lm.map.map && window.__lm.map.map.getSource('lm-life'));
+  assert.match(await p.innerText('#truth'), /City motion: illustrative, not traffic data/);
+  await say(p, 'yes'); // nothing proposed yet: harmless
+  await p.evaluate(() => window.__lm.act({ type: 'propose', place: 'conservatory', why: 'test' }));
+  await p.click('#proposal [data-say="yes"]'); await p.waitForTimeout(300);
+  assert.equal(await p.isVisible('#playRoute'), true, 'a plan can be played');
+  assert.match(await p.innerText('#playRoute'), /Play your plan/);
+  const before = await p.evaluate(() => JSON.stringify({ c: window.__lm.state.clock, l: window.__lm.state.loc, p: window.__lm.state.plan }));
+  await p.click('#playRoute'); await p.waitForTimeout(1500);
+  assert.equal(await p.isVisible('#playback'), true);
+  assert.equal(await p.isVisible('#playRoute'), false, 'one playback at a time');
+  const hud = await p.innerText('#playback');
+  assert.match(hud, /simulated/i); assert.match(hud, /Not your location, not live/); assert.match(hud, /≈ \d/);
+  assert.match(await p.innerText('#truth'), /Playback: simulated/);
+  assert.ok(await p.isVisible('.trav'), 'the traveller is on the map');
+  await p.click('[data-pbspeed="4"]'); await p.waitForTimeout(2500);
+  const st = await p.evaluate(() => window.__lm.motion.state());
+  assert.ok(st.seg > 0 || st.done, 'it moves along the route');
+  await p.click('[data-to="spatial"]'); await p.waitForTimeout(1500);
+  assert.ok(await p.evaluate(() => window.__lm.motion.state().follow), 'Spatial follows at eye height');
+  await p.click('#pbStop'); await p.waitForTimeout(300);
+  assert.equal(await p.isVisible('#playback'), false);
+  assert.equal(await p.evaluate(() => JSON.stringify({ c: window.__lm.state.clock, l: window.__lm.state.loc, p: window.__lm.state.plan })), before, 'playback changed nothing');
+  // City motion turns off, and says so.
+  await menu(p, 'settings'); await p.click('#p-life'); await p.waitForTimeout(200);
+  assert.doesNotMatch(await p.innerText('#truth'), /City motion/);
+  // Comparing a route: each option can be played.
+  await p.evaluate(() => window.__lm.move('excalibur', 'bellagio')); await p.waitForTimeout(300);
+  await p.click('#sheetBody [data-playopt="0"]'); await p.waitForTimeout(800);
+  assert.match(await p.innerText('#playback'), /Getting around/i);
+  assert.deepEqual(p.errors, []);
+  // Reduced motion: no city motion, and playback steps leg by leg instead of animating.
+  const q = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 390, height: 844 } }); open.push(q);
+  const r = await q.newPage(); r.errors = []; r.on('pageerror', e => r.errors.push(e.message));
+  await r.route('file:///**', rt => { let f = decodeURIComponent(new URL(rt.request().url()).pathname); if (!f.startsWith(ROOT)) f = path.join(ROOT, f); if (f.endsWith('/')) f += 'index.html'; return fs.existsSync(f) ? rt.fulfill({ path: f }) : rt.fulfill({ status: 404, body: '' }); });
+  await r.goto(APP); await r.waitForFunction(() => window.__lm && window.__lm.map && window.__lm.map.tier > 0); await r.waitForTimeout(800);
+  assert.equal(await r.evaluate(() => window.__lm.motion.life.on), false, 'no city motion under reduced motion');
+  await r.evaluate(() => window.__lm.move('excalibur', 'bellagio')); await r.waitForTimeout(300);
+  await r.click('#sheetBody [data-playopt="0"]'); await r.waitForTimeout(400);
+  assert.match(await r.innerText('#pbToggle'), /Next leg/);
+  const s0 = await r.evaluate(() => window.__lm.motion.state().seg);
+  await r.click('#pbToggle'); await r.waitForTimeout(200);
+  assert.equal(await r.evaluate(() => window.__lm.motion.state().seg), s0 + 1);
+  assert.deepEqual(r.errors, []);
+});
+
 await browser.close();
 console.log(`\n${passed} passed, ${failed.length} failed`);
 if (failed.length) process.exit(1);

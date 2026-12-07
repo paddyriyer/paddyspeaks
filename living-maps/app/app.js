@@ -15,7 +15,7 @@
   const TRANSIT = new Set(['bus', 'tram', 'monorail', 'station']);
   const wide = () => window.innerWidth >= 1100;
 
-  let S, view = 'world', map, spatial, sheet = { kind: null, arg: null, size: 'half' }, playing = null, speed = 1, lastFitKey = '',
+  let S, view = 'world', map, spatial, motion, lifeOn = !mq.matches, sheet = { kind: null, arg: null, size: 'half' }, playing = null, speed = 1, lastFitKey = '',
     move = { from: null, to: null, sel: 0 }, pulseFilter = 'all', lastSaid = 0, comp = { speak: false, driving: false }, listening = null;
 
   // ---------------------------------------------------------------- storage (never required)
@@ -120,7 +120,7 @@
   function renderTruth() {
     const tier = map ? map.tier : 0;
     const t = tier === 1 ? (map.has3d ? '3D buildings from OpenStreetMap heights · not photorealistic' : 'OpenStreetMap vector map') : tier === 2 ? 'Offline: bundled OpenStreetMap, flat' : tier === 3 ? 'Simple map: no WebGL' : '';
-    $('#truth').innerHTML = `<span>Prototype · real places, reconstructed journey, simulated reports</span>${t ? `<span>${esc(t)}</span>` : ''}${demo ? '<span class="kn">Keynote demo</span>' : ''}`;
+    $('#truth').innerHTML = `<span>Prototype · real places, reconstructed journey, simulated reports</span>${t ? `<span>${esc(t)}</span>` : ''}${lifeOn && motion && motion.life.on ? '<span>City motion: illustrative, not traffic data</span>' : ''}${motion && motion.pb ? '<span class="kn">Playback: simulated</span>' : ''}${demo ? '<span class="kn">Keynote demo</span>' : ''}`;
   }
 
   // ---------------------------------------------------------------- the world
@@ -190,7 +190,10 @@
   function renderWorld(o = {}) {
     if (!map) return;
     map.setPlaces(placesForMap());
-    map.setRoutes(routesForMap());
+    const R0 = routesForMap(); map.setRoutes(R0);
+    if (motion) motion.setProposal(R0.proposal.length > 0);
+    renderPlayBtn();
+    if (motion && motion.pb && motion.pb.follow) return;   // the playback camera is following the traveller
     if (view !== 'world' && !o.refit) return;
     const ids = visibleIds(), plan = S.plan.map(x => x.place), recs = lastRecs().map(r => r.place), prop = S.proposal && S.proposal.place;
     const keyIds = [S.loc, S.dest].concat(plan, prop ? [prop] : [], recs.slice(0, 3), sheet.kind === 'move' && move.to ? [move.from, move.to] : [], S.focus && S.focus !== S.loc ? [S.focus] : []).filter(id => P[id] && ids.includes(id));
@@ -238,7 +241,60 @@
     renderSpatial();
   }
   function anchorsNow() { return X.anchors(S, { radius: 900 }).map(a => Object.assign(a, { ll: P[a.place].ll })); }
-  function renderSpatial() { if (view === 'spatial' && spatial) spatial.setItems(anchorsNow(), P[S.loc].ll); }
+  function renderSpatial() { if (view === 'spatial' && spatial) spatial.setItems(anchorsNow(), motion && motion.pb && motion.pb.pos ? [motion.pb.pos[1], motion.pb.pos[0]] : P[S.loc].ll); }
+
+  // ---------------------------------------------------------------- playback (simulated; changes nothing)
+  // What "Play" plays: the route being compared, else the approved plan to the next commitment,
+  // else the proposed plan (said to be proposed), else the road trip.
+  function legSegs(tr) {
+    const out = [];
+    for (const l of (tr && tr.legs) || []) {
+      if (l.wait) out.push({ kind: 'wait', mode: l.mode, label: `Waiting for the ${l.mode === 'bus' ? 'Deuce' : l.mode === 'car' ? 'ride' : l.mode}`, min: l.wait, assumed: true });
+      out.push({ kind: 'move', mode: l.mode, coords: l.coords && l.coords.length > 1 ? l.coords : null, min: l.min == null ? null : l.min - (l.wait || 0), label: l.label });
+    }
+    return out;
+  }
+  function planSegs(plan, sc) {
+    const segs = [];
+    for (const it of sc.items) { segs.push(...legSegs(it.via)); segs.push({ kind: 'dwell', label: P[it.place].name.replace(/ \(.*\)$/, ''), min: it.dwell }); }
+    if (sc.commit) segs.push(...legSegs(sc.commit.via));
+    return segs;
+  }
+  function playable() {
+    if (!map || map.tier === 3) return null;
+    const nm = id => P[id].name.replace(/ \(.*\)$/, '');
+    if (sheet.kind === 'move' && move.to && move.from !== move.to && regionOf(move.from) === 'strip' && regionOf(move.to) === 'strip') {
+      const op = X.transportOptions(S, move.from, move.to)[move.sel];
+      if (op) return { segs: legSegs(op), title: 'Getting around', what: `${op.label.toLowerCase()} from ${nm(move.from)} to ${nm(move.to)}` };
+    }
+    if (S.region === 'road') {
+      const r = X.roadPlan(S), pts = ['sunnyvale'].concat(['tehachapi', 'mojave', 'seven-magic'].filter(x => r.stops.includes(x)), ['excalibur']), t = D.T.services.drive, segs = [];
+      for (let i = 1; i < pts.length; i++) {
+        const a = P[pts[i - 1]].ll, b = P[pts[i]].ll;
+        segs.push({ kind: 'move', mode: 'car', coords: [[a[1], a[0]], [b[1], b[0]]], min: X.metres(a, b) / 1000 * t.roadFactor / t.speedKmh * 60, label: 'Drive to ' + nm(pts[i]) + ' (schematic line)' });
+        if (i < pts.length - 1) segs.push({ kind: 'dwell', label: nm(pts[i]), min: (P[pts[i]].detour || 0) + (P[pts[i]].dwell || 0) });
+      }
+      return { segs, title: 'The road trip', what: 'the drive to Las Vegas' };
+    }
+    const sc = X.schedule(S);
+    if (sc.items.length || sc.commit) return { segs: planSegs(S.plan, sc), title: 'Your plan', what: `your approved plan${sc.commit ? ' to ' + sc.commit.c.title.replace(/ \(.*\)$/, '') : ''}` };
+    if (S.proposal && S.proposal.plan) { const ps = X.schedule(S, S.proposal.plan); return { segs: planSegs(S.proposal.plan, ps), title: 'Proposed plan', what: 'the proposed plan (not approved)' }; }
+    return null;
+  }
+  function playRoute(o = {}) {
+    const pl = playable();
+    if (!pl || !motion || !pl.segs.some(x => x.kind === 'move' && x.coords)) { toast('Nothing to play yet: approve a plan, or compare ways to move.'); return false; }
+    const ok = motion.play(pl.segs, Object.assign({ start: S.clock, title: pl.title, what: pl.what, fmt: X.fmtTime }, o));
+    if (ok && !wide() && sheet.kind) closeSheet();
+    renderPlayBtn(); renderTruth();
+    return ok;
+  }
+  function renderPlayBtn() {
+    const b = $('#playRoute'); if (!b) return;
+    const pl = !(motion && motion.pb) && view !== 'companion' && playable();
+    b.hidden = !pl;
+    if (pl) { b.innerHTML = `<span aria-hidden="true">▶</span> Play ${pl.title === 'Getting around' ? 'this route' : pl.title === 'The road trip' ? 'the drive' : pl.title === 'Proposed plan' ? 'the proposal' : 'your plan'}`; b.setAttribute('aria-label', `Play a simulated preview of ${pl.what}`); }
+  }
 
   // Companion: voice-first, one sentence at a time, large targets; nothing to read while driving.
   function renderCompanion() {
@@ -406,7 +462,7 @@
     return `<div class="timeline">${tl}</div>
       <h3 class="xh">What every recommendation weighs</h3>
       <dl class="model">${rows.map(r => `<div class="${r.unknown ? 'unk' : ''}${r.private ? ' priv' : ''}"><dt>${esc(r.label)}</dt><dd>${esc(r.value)}<small>${esc(r.src)}</small></dd></div>`).join('')}</dl>
-      <div class="row"><button type="button" class="btn" data-sheet="move">Compare ways to move</button><button type="button" class="btn" data-sheet="trip">Trip summary</button><button type="button" class="btn" data-say="When should we leave?">When should we leave?</button></div>`;
+      <div class="row"><button type="button" class="btn pri" data-play="1">▶ Play my plan</button><button type="button" class="btn" data-sheet="move">Compare ways to move</button><button type="button" class="btn" data-sheet="trip">Trip summary</button><button type="button" class="btn" data-say="When should we leave?">When should we leave?</button></div>`;
   }
   function pulseView() {
     const kinds = Object.entries(D.KINDS);
@@ -443,8 +499,8 @@
       <div class="row"><span class="note">Already paid for: ${passes.length ? passes.map(p => `${p.count} × ${esc(D.FARE[p.fare].product)}`).join(', ') : 'nothing'}</span>
         <button type="button" class="btn sm" data-say="${S.prefs.party === 1 ? 'I have a 24-hour pass' : `we have ${S.prefs.party === 3 ? 'three' : S.prefs.party === 2 ? 'two' : S.prefs.party} 24-hour passes`}">I hold 24-hour bus passes</button></div>
       <div class="row"><label for="mq">Rideshare quote $</label><input id="mq" type="number" min="0" step="1" value="${S.quotes.rideshare != null ? S.quotes.rideshare : ''}" style="width:80px" placeholder="from your app"><button type="button" class="btn sm" id="mqb">Use quote</button></div>
-      ${ok ? opts.map((o, i) => `<div class="opt${i === move.sel ? ' sel' : ''}" data-opt="${i}" tabindex="0" role="button" aria-pressed="${i === move.sel}">
-        <div class="oh"><b>${i + 1}. ${esc(o.label)}</b><span class="om">${o.min == null ? 'time unknown' : o.min + ' min'} · ${o.walkM == null ? '—' : o.walkM + ' m walk'} · <b>${o.cost.total == null ? 'cost unknown' : o.cost.total === 0 ? '$0 extra' : '+' + X.money(o.cost.total)}</b></span></div>
+      ${ok ? opts.map((o, i) => `<div class="opt${i === move.sel ? ' sel' : ''}" data-opt="${i}">
+        <div class="oh"><button type="button" class="opt-pick" data-pick="${i}" aria-pressed="${i === move.sel}">${i + 1}. ${esc(o.label)}</button><button type="button" class="btn sm play" data-playopt="${i}" aria-label="Play a simulated preview of ${esc(o.label)}">▶ Play</button><span class="om">${o.min == null ? 'time unknown' : o.min + ' min'} · ${o.walkM == null ? '—' : o.walkM + ' m walk'} · <b>${o.cost.total == null ? 'cost unknown' : o.cost.total === 0 ? '$0 extra' : '+' + X.money(o.cost.total)}</b></span></div>
         <ul>${[esc(o.cost.how)].concat(o.reasons.map(esc), o.warn.map(w => `<span class="w">⚠ ${esc(w)}</span>`), o.legs.map(l => `${esc(l.label)}${l.min != null ? ' · ' + Math.round(l.min) + ' min' : ''}${l.wait ? ' (incl. ' + Math.round(l.wait) + ' min wait, assumed)' : ''}`)).map(x => `<li>${x}</li>`).join('')}</ul></div>`).join('') : '<p class="empty">Choose two different places on the Strip.</p>'}
       <h3 class="xh">Fares (published, with sources)</h3>
       ${window.LM_TRANSPORT.fares.map(f => `<div class="fare"><span>${esc(D.T.services[f.service].name)} — ${esc(f.product)}</span><b>${X.money(f.price)}</b><small>${esc(f.applies)}${f.notFor ? '. ' + esc(f.notFor) : ''} · ${/^https?:/.test(f.source) ? `<a href="${esc(f.source)}" target="_blank" rel="noopener">source</a>` : esc(f.source)}, checked ${esc(f.checked)}</small></div>`).join('')}
@@ -542,6 +598,8 @@
       ${sel('p-memory', 'Remember settings', pr.memory, [['session', 'This session only'], ['device', 'On this device']], 'Approved learnings are kept on this device either way, until you clear them')}
       ${S.learned.length ? `<ul class="note">${S.learned.map(l => `<li>${esc(l.text)} — ${l.approved ? 'remembered' : l.session ? 'this session' : 'not approved'} <button type="button" class="btn sm" data-forget="${l.id}">Forget</button></li>`).join('')}</ul>` : '<p class="note">Nothing learned yet. Learnings need your approval.</p>'}
       ${chk('p-private', 'Private session', S.private, 'Nothing saved, nothing shared from now on')}
+      <h3 class="xh">Motion</h3>
+      ${chk('p-life', 'City motion', lifeOn && !mq.matches, mq.matches ? 'Off: your system asks for reduced motion' : 'Illustrative headlights, people and the monorail. Not traffic or crowd data')}
       <div class="row"><button type="button" class="btn" id="clearMem">Clear memory</button><button type="button" class="btn" id="resetJ">Reset journey</button><button type="button" class="btn" id="themeBtn">Light / dark</button></div>
       <p class="note">This prototype never reads your real location, contacts or accounts. The camera is used only in Spatial, only after you press “Use camera”, and nothing is recorded. What you type is processed by rules in this page and is not sent to a language model.</p>`;
   }
@@ -579,6 +637,12 @@
       if (t.id !== 'modeBtn' && t.id !== 'moreBtn') closeMenus();
       if (d.say) { send(d.say); return; }
       if (d.to) { setView(d.to); return; }
+      if (t.id === 'playRoute' || d.play) { playRoute(); return; }
+      if (d.playopt) { move.sel = +d.playopt; renderWorld(); playRoute(); return; }
+      if (t.id === 'pbToggle') { motion.toggle(); return; }
+      if (d.pbspeed) { motion.setSpeed(+d.pbspeed); return; }
+      if (t.id === 'pbFollow') { motion.setFollow(!motion.pb.follow); return; }
+      if (t.id === 'pbStop') { motion.stop(); return; }
       if (d.ch) { stop(); act({ type: 'chapter', id: d.ch }, { refit: true }); if (sheet.kind === 'chapters') closeSheet(); return; }
       if (d.propose) { commit(X.act(S, { type: 'propose', place: d.propose, why: 'you asked' })); if (!wide()) closeSheet(); return; }
       if (d.place) { openPlace(d.place); return; }
@@ -600,6 +664,7 @@
       if (d.cam && spatial) { if (d.cam === 'on') spatial.useCamera(); else spatial.stopCamera(); return; }
       if (d.mic) { listen(); return; }
       if (d.drive === '0') { comp.driving = false; act({ type: 'mode', mode: 'explore' }); return; }
+      if (d.pick != null) { move.sel = +d.pick; render(); return; }
       if (d.opt != null && t.classList.contains('opt')) { move.sel = +d.opt; render(); return; }
       if (t.id === 'freeBtn') { stop(); act({ type: 'free' }, { refit: true }); closeSheet(); return; }
       if (t.id === 'playBtn') { playing ? stop() : play(); renderSheet(); return; }
@@ -633,6 +698,7 @@
       if (id === 'cpDrive') { comp.driving = t.checked; if (t.checked) { comp.speak = true; act({ type: 'mode', mode: 'navigate' }); toast('Driving: audio only, Navigate mode'); } render(); return; }
       if (t.name === 'mode') { act({ type: 'mode', mode: t.value }); return; }
       if (t.dataset.allergy) { const a = new Set(S.prefs.allergies); t.checked ? a.add(t.dataset.allergy) : a.delete(t.dataset.allergy); act({ type: 'pref', key: 'allergies', value: Array.from(a) }); return; }
+      if (id === 'p-life') { lifeOn = t.checked; if (motion) motion.setLife(lifeOn && map && map.tier !== 3); renderTruth(); toast(lifeOn ? 'City motion on: illustrative, not traffic data' : 'City motion off'); return; }
       if (id === 'p-private') { act({ type: 'private', on: t.checked }); if (t.checked) { ss.del(KEY_S); toast('Private session: nothing saved or shared'); } return; }
       if (id && id.startsWith('p-')) { const k = id.slice(2), v = t.type === 'checkbox' ? t.checked : t.type === 'range' ? +t.value : t.value; act({ type: 'pref', key: k, value: v }); if (k === 'memory' && v === 'session') { const m = ls.get(KEY_M); if (m) ls.set(KEY_M, { learned: m.learned || [] }); } return; }
       if (id && id.startsWith('i-')) { act({ type: 'interest', key: id.slice(2), value: +t.value }); return; }
@@ -688,6 +754,7 @@
     else if (h === 'keynote' && window.LMKeynote) window.LMKeynote.start();
   }
   function startMap(th) {
+    if (motion) motion.stop(true);
     if (map && map.map) { try { map.map.remove(); } catch (e) {} }
     const el = $('#map'); el.innerHTML = ''; el.className = 'map';
     const offline = /[?&]offline=1/.test(location.search), svg = /[?&]svg=1/.test(location.search);
@@ -695,7 +762,7 @@
     map = new window.LMMap(el, {
       theme: t, reducedMotion: mq.matches, forceOffline: offline, forceSvg: svg,
       onTier: tier => { document.body.dataset.tier = tier; renderTruth(); },
-      onReady: () => { lastFitKey = ''; render({ refit: true }); if (view === 'spatial') enterSpatial(); },
+      onReady: () => { lastFitKey = ''; if (motion) { motion.attach(); motion.setLife(lifeOn && map.tier !== 3); } render({ refit: true }); if (view === 'spatial') enterSpatial(); },
     });
     map.onSelect = id => openPlace(id);
     map.onMove(() => { if (view === 'spatial' && spatial) { spatial.draw(); spatial._hudFacing(); } });
@@ -708,6 +775,11 @@
   S = saved && saved.v === 2 && saved.convo ? saved : fresh();
   lastSaid = S.convo.length - 1;
   spatial = new window.LMSpatial({ el: $('#anchors'), hud: $('#spatialHud'), video: $('#cam'), map: () => map, toast, selected: () => S.focus });
+  motion = new window.LMMotion({ map: () => map, reduced: mq.matches, hud: $('#playback'), fmt: X.fmtTime,
+    street: () => view === 'spatial' && spatial && spatial.source === 'street',
+    pad: () => { const f = fitPad(); return { top: f.top, bottom: f.bottom, left: f.left, right: f.right }; },
+    onFrame: p => { if (view === 'spatial' && spatial) spatial.follow([p[1], p[0]]); },
+    onStop: () => { if (spatial) spatial.follow(null); lastFitKey = ''; render({ refit: view === 'world' }); } });
   bind(); renderMenus();
   startMap();
   if (location.hash) route(); else { save(); render(); }
@@ -716,8 +788,9 @@
     get state() { return S; }, send, act: a => act(a), nudge, setView, openSheet, closeSheet, openPlace, flyTo, render, toast,
     get view() { return view; }, get sheet() { return sheet.kind; }, get map() { return map; }, get spatial() { return spatial; },
     street: (id, toward) => { if (map) map.street(P[id].ll, toward ? X.bearing(P[id].ll, P[toward].ll) : 0, { fly: true }); },
-    demo(on, state) { if (on) { demo = { saved: S }; S = state || fresh(); } else if (demo) { S = demo.saved; demo = false; } lastFitKey = ''; lastSaid = S.convo.length - 1; render({ refit: true }); },
-    set(state) { S = state; save(); render(); },
+    demo(on, state) { if (motion) motion.stop(true); if (on) { demo = { saved: S }; S = state || fresh(); } else if (demo) { S = demo.saved; demo = false; } lastFitKey = ''; lastSaid = S.convo.length - 1; render({ refit: true }); },
+    set(state) { if (motion) motion.stop(true); S = state; save(); render(); },
+    playRoute, get motion() { return motion; },
     get companion() { return comp; },
     move(from, to) { move = { from, to, sel: 0 }; openSheet('move'); render({ refit: true }); },
   };
