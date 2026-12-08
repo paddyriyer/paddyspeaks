@@ -10280,6 +10280,22 @@
       ],
       "answer": 1,
       "explanation": "To make an object hashable while excluding mutable fields, set `frozen=False` (allowing mutations) and explicitly set `hash=False` on the mutable field. This generates a `__hash__` that only includes immutable fields while allowing the timestamp to be mutated. `frozen=True` would prevent any mutations, and `hash=False` with `frozen=True` on a mutable field defeats the purpose of immutability for hashing."
+    },
+    {
+      "id": "py-new-251",
+      "type": "single",
+      "topic": "multiprocessing",
+      "difficulty": "hard",
+      "added_date": "2026-12-08",
+      "prompt": "You're building a data pipeline that processes 10GB of JSON records across 8 CPU cores using multiprocessing. Each worker deserializes JSON, applies transformations, and writes results to a shared SQLite database. After running for hours, you notice memory usage grows linearly despite using a process pool with max_workers=8. The JSON records average 5KB each. What is the most likely cause and how should you fix it?",
+      "options": [
+        "The parent process is accumulating task results in memory via Queue. Use multiprocessing.Queue with a maxsize limit and consume results in batches with a timeout.",
+        "SQLite connections cannot be pickled across processes. Replace with a thread-safe connection pool in the parent process and pass connection IDs to workers.",
+        "Each worker's reference to the shared Queue holds a file descriptor open. Use os.close() on unused file descriptors after process creation.",
+        "The JSON decoder is not releasing memory between records due to circular references. Use gc.collect() after every 1000 records in each worker process."
+      ],
+      "answer": 0,
+      "explanation": "In multiprocessing pipelines, the parent process's task queue can accumulate results if workers produce data faster than the main process consumes it, causing unbounded memory growth. Setting a maxsize on the Queue forces backpressure and consuming results in batches prevents the main process from holding all results in memory. The other options address incorrect issues\u2014SQLite connections are typically created per-worker, file descriptors are properly cleaned by the OS, and the JSON decoder doesn't have inherent circular reference issues with standard libraries."
     }
   ]
 }

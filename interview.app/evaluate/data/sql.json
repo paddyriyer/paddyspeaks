@@ -16890,6 +16890,22 @@
       ],
       "answer": 1,
       "explanation": "Adding the WHERE clause with the 7-day predicate BEFORE the window function enables Snowflake's partition pruning on the clustered (user_id, event_timestamp) columns, drastically reducing input rows before the expensive window function executes. This is a critical optimization pattern. Option 0 is incorrect because clustering doesn't eliminate the need for explicit predicates. Option 2 confuses ROW_NUMBER vs RANK; both have the same cost. Option 3 (QUALIFY) is equivalent in result but doesn't address the core performance issue of processing unnecessary rows."
+    },
+    {
+      "id": "sql-new-254",
+      "type": "single",
+      "topic": "Snowflake-specific",
+      "difficulty": "hard",
+      "added_date": "2026-12-08",
+      "prompt": "You have a Snowflake table `transactions(transaction_id INT, account_id INT, amount DECIMAL, tx_timestamp TIMESTAMP_NTZ)` with 500M rows. You need to run an aggregate query that groups by account_id and calculates SUM(amount) for each. The query runs frequently with different WHERE clause predicates on tx_timestamp. Which of the following optimization strategies would provide the most significant performance improvement in Snowflake?",
+      "options": [
+        "Create a clustered table on (account_id, tx_timestamp) and rely on Snowflake's automatic clustering to maintain optimal sort order",
+        "Create a materialized view pre-aggregating by account_id, then refresh it incrementally using MERGE statements; use dynamic partition pruning for WHERE conditions",
+        "Create a secondary index on account_id using CREATE INDEX statement to accelerate the GROUP BY operation",
+        "Partition the table by tx_timestamp using time-based partitioning and create separate aggregate tables for each partition, manually union them in queries"
+      ],
+      "answer": 1,
+      "explanation": "Snowflake's automatic clustering on (account_id, tx_timestamp) provides query pruning benefits, but materialized views with incremental refresh via MERGE is the gold standard for frequently-accessed aggregates with variable WHERE conditions. This strategy eliminates repeated aggregation computation and leverages Snowflake's query optimizer to prune unnecessary partitions. Snowflake does not support traditional indexes (option 2 is incorrect), and manual partitioning/union (option 3) introduces operational complexity without matching the performance of materialized views."
     }
   ]
 }
