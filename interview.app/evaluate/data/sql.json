@@ -16906,6 +16906,22 @@
       ],
       "answer": 1,
       "explanation": "Snowflake's automatic clustering on (account_id, tx_timestamp) provides query pruning benefits, but materialized views with incremental refresh via MERGE is the gold standard for frequently-accessed aggregates with variable WHERE conditions. This strategy eliminates repeated aggregation computation and leverages Snowflake's query optimizer to prune unnecessary partitions. Snowflake does not support traditional indexes (option 2 is incorrect), and manual partitioning/union (option 3) introduces operational complexity without matching the performance of materialized views."
+    },
+    {
+      "id": "sql-new-255",
+      "type": "single",
+      "topic": "window functions",
+      "difficulty": "medium",
+      "added_date": "2026-12-09",
+      "prompt": "You have a `transactions` table with columns `customer_id INT, transaction_date DATE, amount DECIMAL`. You need to identify customers whose current transaction amount exceeds their 90-day rolling average by more than 50%. Which query correctly computes this using window functions?",
+      "options": [
+        "SELECT customer_id, transaction_date, amount FROM transactions WHERE amount > AVG(amount) OVER (PARTITION BY customer_id ORDER BY transaction_date ROWS BETWEEN 90 PRECEDING AND CURRENT ROW) * 1.5",
+        "SELECT customer_id, transaction_date, amount FROM transactions WHERE amount > AVG(amount) OVER (PARTITION BY customer_id ORDER BY transaction_date ROWS BETWEEN 89 PRECEDING AND 1 PRECEDING) * 1.5",
+        "SELECT customer_id, transaction_date, amount FROM transactions WHERE amount > (SELECT AVG(amount) FROM transactions t2 WHERE t2.customer_id = transactions.customer_id AND t2.transaction_date BETWEEN transaction_date - 90 AND transaction_date) * 1.5",
+        "SELECT customer_id, transaction_date, amount FROM transactions WHERE amount > SUM(amount) OVER (PARTITION BY customer_id ORDER BY transaction_date ROWS BETWEEN 90 PRECEDING AND CURRENT ROW) / 90 * 1.5"
+      ],
+      "answer": 1,
+      "explanation": "Option B correctly excludes the current row (ROWS BETWEEN 89 PRECEDING AND 1 PRECEDING) to compute a true 90-day historical rolling average, then compares the current transaction against that baseline. Option A incorrectly includes the current row in the average, inflating the denominator. Option C uses a correlated subquery which is less efficient. Option D divides SUM by 90 days which assumes exactly 90 transactions, not days."
     }
   ]
 }
