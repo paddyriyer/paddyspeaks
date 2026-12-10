@@ -7,6 +7,7 @@ Paddy's résumé exists in three places. Keep them saying the same things.
 | `/resume.html` | The web résumé: featured stories, recognition, track record | Hand-crafted; header and footer from `build.py chrome`; counts are `data-ps-stat` spans |
 | `Paddy_Iyer_Resume.{pdf,docx,html}` | The concise two-page résumé (the "View PDF" and "Download Word" buttons) | GENERATED from `scripts/resume/content.py` by `python3 scripts/resume/build.py` |
 | `Paddy_Iyer_Resume_Detailed.{pdf,docx,html}` | The same plus detail-only bullets, certifications and publications | Same build |
+| `images/paddy-visual-resume.{png,webp}` | The one-page visual résumé (`/visual-resume.html`) | Rendered from `scripts/resume/visual.html` by `scripts/resume/visual.mjs` |
 
 The two HTML files are print fallbacks and declare `/resume.html` as canonical.
 CI runs `python3 scripts/resume/build.py --check` (the HTML only; the PDF and
@@ -24,8 +25,11 @@ DOCX `python-docx`.
   Money we can state as fact, such as total LLM spend, is fine.
 - **Site counts are never typed.** The web résumé uses `data-ps-stat` spans; the
   build fills `{stat:…}` tokens from `data/site-registry.json`.
-- `visual-resume.html` is an image of an older one-page design; it is not
-  generated and does not yet reflect the 2026-12 positioning.
+- **The visual résumé** (`images/paddy-visual-resume.{png,webp}`, shown on
+  `visual-resume.html`) is rendered from `scripts/resume/visual.html` by
+  `NODE_PATH=$(npm root -g) node scripts/resume/visual.mjs` (needs Google Fonts).
+  Its figures must match `resume.html`'s proof bar; when they change, edit
+  `visual.html`, re-render, look at the PNG, and update the page's alt text.
 
 ## Open questions for Paddy (from the 2026-12-10 review)
 
