@@ -31,9 +31,8 @@ DOCX `python-docx`.
   Its figures must match `resume.html`'s proof bar; when they change, edit
   `visual.html`, re-render, look at the PNG, and update the page's alt text.
 
-## Open questions for Paddy (from the 2026-12-10 review)
+## Settled facts (Paddy, 2026-12-10)
 
-- LinkedIn (Dec 2017 – Apr 2018) overlaps the Facebook engagement (2015 – 2021):
-  say how, e.g. "concurrent engagement", or a hiring manager will ask.
-- VMware title: the new résumé says "Data Architecture, Partner Data Platform";
-  the earlier one said "Lead Data Architect". Use the title on the offer letter.
+- The LinkedIn engagement (Dec 2017 – Apr 2018) was concurrent with the Facebook
+  engagement (2015 – 2021); both résumés say so, so the overlap reads as intended.
+- The VMware title was **Lead Data Architect** (Partner Data Platform).

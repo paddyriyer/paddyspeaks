@@ -12,8 +12,8 @@ clones fresh each time). CLAUDE.md points here._
   by `scripts/resume/build.py` (CI `--check`). `resume.html` edited in place: new headline,
   summary and strengths; Meta panels without internal program names (AAP/BYOU/ICOU/Safe Ads/Dali
   removed) and without the ~$500K estimate; the architecture call added; counts now
-  `data-ps-stat`. **Open, Paddy's call:** the LinkedIn/Facebook date overlap and the VMware title
-  (docs/RESUME.md). The visual résumé image was regenerated to match, from `scripts/resume/visual.html`.
+  `data-ps-stat`. Paddy settled the open questions: LinkedIn was a concurrent engagement; the VMware title
+  was Lead Data Architect (docs/RESUME.md). The visual résumé image was regenerated to match, from `scripts/resume/visual.html`.
 
 - **NEWEST (2026-12-06): Search Console hygiene.** Sitemap `<lastmod>` refreshed from FULL git
   history (420 dates: 187 had gone stale, ~230 claimed later dates than the files' last commits);
