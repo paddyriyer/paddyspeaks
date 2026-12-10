@@ -614,6 +614,14 @@ never the output.
 - The sacred-text views (mandala / timeline / cards) and their data are in
   `lib/ps-sacred.js`; the text list itself is `data/platform/catalog.json`.
 
+## Résumé (`/resume.html` and the downloads)
+
+Read **`docs/RESUME.md`** before touching `resume.html` or any `Paddy_Iyer_Resume*`
+file. The downloadable PDF/DOCX/HTML are GENERATED from `scripts/resume/content.py`
+by `python3 scripts/resume/build.py` (CI `--check`); `resume.html` is hand-crafted and
+must say the same things. Claims come only from Paddy's own résumés; no employer's
+internal program names; no dollar estimates of other people's time; counts never typed.
+
 ## About page and the shared header
 
 `about.html` is GENERATED from **`content/pages/about.html`** by
