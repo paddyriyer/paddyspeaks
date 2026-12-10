@@ -13,7 +13,7 @@ clones fresh each time). CLAUDE.md points here._
   summary and strengths; Meta panels without internal program names (AAP/BYOU/ICOU/Safe Ads/Dali
   removed) and without the ~$500K estimate; the architecture call added; counts now
   `data-ps-stat`. **Open, Paddy's call:** the LinkedIn/Facebook date overlap and the VMware title
-  (docs/RESUME.md); `visual-resume.html` is an image of the old design.
+  (docs/RESUME.md). The visual résumé image was regenerated to match, from `scripts/resume/visual.html`.
 
 - **NEWEST (2026-12-06): Search Console hygiene.** Sitemap `<lastmod>` refreshed from FULL git
   history (420 dates: 187 had gone stale, ~230 claimed later dates than the files' last commits);
