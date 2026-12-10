@@ -71,7 +71,7 @@ ROLES = [
         ],
     },
     {
-        "org": "VMware", "title": "Data Architecture, Partner Data Platform",
+        "org": "VMware", "title": "Lead Data Architect, Partner Data Platform",
         "dates": "Jan 2022 – Jan 2024",
         "bullets": [
             ("Architected a partner data platform that unified **10+ fragmented sources** into one governed "
@@ -114,7 +114,7 @@ ROLES = [
 ]
 
 EARLIER = [
-    ("LinkedIn", "Data Engineer (Consultant)", "Dec 2017 – Apr 2018",
+    ("LinkedIn", "Data Engineer (Consultant, concurrent engagement)", "Dec 2017 – Apr 2018",
      "Encrypted sensitive customer data and retired legacy sources for GDPR compliance."),
     ("GREE International", "Data Engineer", "2014 – 2015",
      "PII masking, the Vertica-to-Redshift migration, and optimization across **1,000+ tables**."),
