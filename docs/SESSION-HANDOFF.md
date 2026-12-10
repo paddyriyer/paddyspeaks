@@ -6,6 +6,15 @@ clones fresh each time). CLAUDE.md points here._
 
 ## TL;DR of current state
 
+- **NEWEST (2026-12-10): Résumé updated from Paddy's new PDF** (`docs/RESUME.md`). Positioning is now
+  "Senior Data Architect | Ads Platforms, Privacy & Warehouse Modernization". The downloads
+  (`Paddy_Iyer_Resume{,_Detailed}.{pdf,docx,html}`) are GENERATED from `scripts/resume/content.py`
+  by `scripts/resume/build.py` (CI `--check`). `resume.html` edited in place: new headline,
+  summary and strengths; Meta panels without internal program names (AAP/BYOU/ICOU/Safe Ads/Dali
+  removed) and without the ~$500K estimate; the architecture call added; counts now
+  `data-ps-stat`. **Open, Paddy's call:** the LinkedIn/Facebook date overlap and the VMware title
+  (docs/RESUME.md); `visual-resume.html` is an image of the old design.
+
 - **NEWEST (2026-12-06): Search Console hygiene.** Sitemap `<lastmod>` refreshed from FULL git
   history (420 dates: 187 had gone stale, ~230 claimed later dates than the files' last commits);
   `refresh_sitemap_lastmod.py` now refuses on a shallow clone. New
