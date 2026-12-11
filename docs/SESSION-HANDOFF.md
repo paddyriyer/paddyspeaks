@@ -6,6 +6,11 @@ clones fresh each time). CLAUDE.md points here._
 
 ## TL;DR of current state
 
+- **NEWEST (2026-12-11): Résumé — Paddy's Meta (2024–) wording.** `scripts/resume/content.py` now carries
+  Paddy's own six Meta bullets verbatim (incl. the new "Lead AI-augmented delivery" bullet: power user of an
+  internal AI remediation agent, AI-assisted codemods with evidence in every test plan); `resume.html`'s
+  AI panel gained the same two points. The stat bar spans the whole career (Meta, Facebook, VMware, HP).
+
 - **NEWEST (2026-12-10): Résumé updated from Paddy's new PDF** (`docs/RESUME.md`). Positioning is now
   "Senior Data Architect | Ads Platforms, Privacy & Warehouse Modernization". The downloads
   (`Paddy_Iyer_Resume{,_Detailed}.{pdf,docx,html}`) are GENERATED from `scripts/resume/content.py`
