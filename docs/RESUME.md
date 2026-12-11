@@ -28,7 +28,7 @@ DOCX `python-docx`.
 - **The visual résumé** (`images/paddy-visual-resume.{png,webp}`, shown on
   `visual-resume.html`) is rendered from `scripts/resume/visual.html` by
   `NODE_PATH=$(npm root -g) node scripts/resume/visual.mjs` (needs Google Fonts).
-  Its figures must match `resume.html`'s proof bar; when they change, edit
+  Its figures must match `resume.html`'s proof bar, which spans the whole career (each tile names its company and years, 2026-12-11, at Paddy's request); when they change, edit
   `visual.html`, re-render, look at the PNG, and update the page's alt text.
 
 ## Settled facts (Paddy, 2026-12-10)
