@@ -43,29 +43,34 @@ ROLES = [
         "org": "Meta", "title": "Data Engineering Consultant, Ads Privacy & Data Platforms",
         "dates": "Apr 2024 – Present",
         "bullets": [
+            # Paddy's wording, 2026-12-11. Detail-only (True) items appear in the Detailed version.
             ("Own downstream cutovers from a legacy ads warehouse to managed privacy-filtered tables for "
-             "revenue-critical workloads: drive pipeline-owner approvals, clear data-access blockers and "
+             "revenue-critical workloads: drive pipeline-owner approvals, clear data-access blockers, and "
              "validate each cutover so reporting stays intact. Architecture call: one filtered table in the "
-             "source namespace sharing source files, instead of per-namespace copies, keeping filtering "
-             "with the owning team.", False),
+             "source namespace sharing source files instead of per-namespace copies, keeping filtering with "
+             "the owning team.", False),
             ("Finished warehouse consolidation from **80% to 100%** by unblocking the final revenue-critical "
-             "workloads with **zero revenue loss**; cut manual cross-namespace imports **90%+** (about 157 to "
-             "14 per day), removing toil that blocked creating pipelines in any namespace.", False),
+             "workloads; cut manual cross-namespace imports **90%+** (about 157 to 14 per day), removing toil "
+             "that blocked creating pipelines in any namespace.", False),
             ("Cleared **100% of high-risk assets** in scope, helping unblock an ads privacy launch. After "
              "finding deploy-time gates were blind to runtime enforcement, built a pre-deploy check that "
              "screened **191 pending changes** and stopped **54 at-risk cutovers**.", False),
             ("Collapsed a whole failure class into an offline-checkable rule: **81% of migrations** needed a "
              "namespace change, not the rename the tooling assumed.", True),
-            ("Sustain solo throughput of **1,000+ landed production changes** (the scope of 3–4 engineers) with "
-             "reusable AI-assisted workflows: remediation runs **3–5× faster**, ramp takes about **2 days "
-             "instead of 2 weeks**, and the validation tooling is reused by other engineers, at under $1K "
-             "total LLM spend.", False),
+            ("Hold solo throughput of **1,000+ landed changes** (scope of 3–4 engineers) with reusable "
+             "AI-assisted workflows: remediation runs **3–5× faster**, ramp takes about **2 days instead of "
+             "2 weeks**, and validation tooling is reused by other engineers.", False),
+            ("Lead AI-augmented delivery for migration work: act as power user and testing partner for an "
+             "internal AI remediation agent, with feedback cited as instrumental in improving the agent; "
+             "generate migration changes with AI-assisted codemods that downstream owners review and approve, "
+             "backed by automated validation and generated configuration so every change carries evidence "
+             "in its test plan.", False),
             ("Cut LLM input tokens about 60% with cacheable prompt prefixes and by routing simple transforms "
-             "to local engines, holding cost per change flat as volume grew.", True),
+             "to local engines, holding cost per change flat as volume grew, at under $1K total LLM spend.", True),
             ("Designed differential-privacy operators for privacy-safe aggregate analytics.", True),
-            ("Own production response for privacy-critical pipelines, including **two high-severity "
-             "incidents** resolved fix-forward with zero reverts, coordinating across **6+ teams**. "
-             "Retained six years, then rehired for this work.", False),
+            ("Own production response for privacy-critical pipelines, including multiple **high-severity "
+             "incidents**, coordinating fixes across **6+ teams**. Retained six years then rehired for this "
+             "work; repeatedly cited for unblocking downstream teams.", False),
             ("Part of the remediation team recognized five times in one quarter for two phased SLA "
              "programs, one delivered ahead of a code freeze.", True),
         ],
