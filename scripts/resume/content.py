@@ -27,7 +27,7 @@ SUMMARY = (
     "and warehouse modernization. Trusted with migrations in revenue-critical paths (legacy "
     "warehouse cutovers, Hive to Spark/Presto moves, consent filtering) where validation and "
     "careful rollout matter more than speed. Combines architecture, pipeline engineering, "
-    "performance tuning and production ownership with pragmatic, cost-disciplined AI-assisted delivery."
+    "performance tuning and production ownership with pragmatic AI-assisted delivery."
 )
 
 SKILLS = [
