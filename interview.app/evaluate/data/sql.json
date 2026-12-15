@@ -16970,6 +16970,22 @@
       ],
       "answer": 0,
       "explanation": "In Snowflake, LATERAL is used in a FROM clause with comma-separated syntax or explicitly after a table reference. Option 0 correctly uses the comma syntax where the LATERAL subquery can reference the outer table's columns (c.customer_id). Options 1 and 2 have incorrect JOIN syntax (Snowflake doesn't use INNER/LEFT JOIN before LATERAL), and option 3 uses non-standard 'LATERAL JOIN' syntax that isn't valid Snowflake SQL."
+    },
+    {
+      "id": "sql-new-259",
+      "type": "single",
+      "topic": "BigQuery-specific",
+      "difficulty": "medium",
+      "added_date": "2026-12-15",
+      "prompt": "In BigQuery, you have a table `customer_transactions(customer_id STRING, transaction_id STRING, amount NUMERIC, transaction_date DATE)`. You need to retrieve only the most recent transaction for each customer, ensuring no duplicates even if multiple transactions occurred on the same date and time. You also want to minimize query cost by avoiding full table scans. Which approach is most efficient?",
+      "options": [
+        "SELECT DISTINCT ON (customer_id) customer_id, transaction_id, amount FROM customer_transactions ORDER BY customer_id, transaction_date DESC",
+        "SELECT customer_id, transaction_id, amount FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY transaction_date DESC) as rn FROM customer_transactions) WHERE rn = 1",
+        "SELECT customer_id, ANY_VALUE(transaction_id) as transaction_id, ANY_VALUE(amount) as amount FROM customer_transactions GROUP BY customer_id ORDER BY MAX(transaction_date) DESC",
+        "SELECT customer_id, transaction_id, amount FROM customer_transactions WHERE transaction_date = (SELECT MAX(transaction_date) FROM customer_transactions)"
+      ],
+      "answer": 1,
+      "explanation": "BigQuery doesn't support PostgreSQL's DISTINCT ON syntax (option 0), making option 1 the standard and most efficient approach using ROW_NUMBER() window function partitioned by customer_id. Option 2 uses ANY_VALUE() which doesn't guarantee you get the most recent transaction's data. Option 3 is inefficient as it requires a correlated subquery and misses customers with the same max date but different recent transactions."
     }
   ]
 }
