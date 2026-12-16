@@ -10376,6 +10376,22 @@
       ],
       "answer": 1,
       "explanation": "When using asyncio.create_task() without proper task management, completed tasks accumulate in memory because they're not explicitly awaited or cancelled. The correct approach is to store task references and use asyncio.gather() or asyncio.TaskGroup to manage their lifecycle and ensure they're properly cleaned up after completion. This prevents memory leaks in long-running data streaming services."
+    },
+    {
+      "id": "py-new-257",
+      "type": "single",
+      "topic": "memory management",
+      "difficulty": "hard",
+      "added_date": "2026-12-16",
+      "prompt": "You're optimizing a data processing pipeline that repeatedly creates temporary DataFrames during transformations. After profiling, you discover that memory usage grows linearly even after operations complete. You implement the following approach:\n\n```python\nimport gc\nimport pandas as pd\n\ndef process_batch(data_chunks):\n    results = []\n    for chunk in data_chunks:\n        temp_df = pd.DataFrame(chunk)\n        result = temp_df.groupby('key').agg({'value': 'sum'})\n        results.append(result)\n        del temp_df\n        gc.collect()\n    return pd.concat(results, ignore_index=True)\n```\n\nWhile this reduces peak memory, the pipeline still consumes 40% more memory than theoretically needed. Which of the following best explains the memory growth, and what's the most effective optimization?\n\nA) Python's reference counting is inefficient; use `sys.getrefcount()` to identify lingering references, then rewrite to use context managers for guaranteed cleanup.\n\nB) `pd.concat()` creates copies of all input DataFrames; use `inplace=True` on aggregations and stream results directly instead of collecting them.\n\nC) The list `results` holds references to DataFrames throughout iteration; use a generator that yields individual results and concatenate lazily, allowing garbage collection between chunks.\n\nD) `gc.collect()` triggers stop-the-world pauses; remove it and instead use `pandas.set_option('memory_usage', 'deep')` to prevent internal DataFrame caching.",
+      "options": [
+        "Python's reference counting is inefficient; use `sys.getrefcount()` to identify lingering references, then rewrite to use context managers for guaranteed cleanup.",
+        "`pd.concat()` creates copies of all input DataFrames; use `inplace=True` on aggregations and stream results directly instead of collecting them.",
+        "The list `results` holds references to DataFrames throughout iteration; use a generator that yields individual results and concatenate lazily, allowing garbage collection between chunks.",
+        "`gc.collect()` triggers stop-the-world pauses; remove it and instead use `pandas.set_option('memory_usage', 'deep')` to prevent internal DataFrame caching."
+      ],
+      "answer": 2,
+      "explanation": "The root cause is that appending DataFrames to a list keeps all previous results in memory until the function returns. Option C correctly identifies this: switching to a generator-based approach with `yield` and lazy concatenation allows Python's garbage collector to free intermediate DataFrames immediately after they're yielded, rather than holding all results simultaneously. Options A and D are red herrings (reference counting is used efficiently for this case, and `gc.collect()` is actually helpful here), while Option B misunderstands `pd.concat()` behavior\u2014it must collect results to concatenate them anyway."
     }
   ]
 }
