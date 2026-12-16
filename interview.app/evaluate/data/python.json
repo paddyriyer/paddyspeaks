@@ -10392,6 +10392,22 @@
       ],
       "answer": 2,
       "explanation": "The root cause is that appending DataFrames to a list keeps all previous results in memory until the function returns. Option C correctly identifies this: switching to a generator-based approach with `yield` and lazy concatenation allows Python's garbage collector to free intermediate DataFrames immediately after they're yielded, rather than holding all results simultaneously. Options A and D are red herrings (reference counting is used efficiently for this case, and `gc.collect()` is actually helpful here), while Option B misunderstands `pd.concat()` behavior\u2014it must collect results to concatenate them anyway."
+    },
+    {
+      "id": "py-new-258",
+      "type": "single",
+      "topic": "descriptors",
+      "difficulty": "hard",
+      "added_date": "2026-12-16",
+      "prompt": "You're building a data validation framework where column accessors on a DataFrame-like class should enforce type checking and lazy computation. You implement a descriptor that caches computed results per instance. When you access `df.revenue` multiple times, it should return the cached value on subsequent accesses, but calling `df.refresh()` should clear all descriptor caches. Which implementation correctly handles this requirement without storing cache state in the descriptor class itself?",
+      "options": [
+        "Use `__get__` to store computed results in `self.__dict__[name]` on the descriptor instance, then override `refresh()` to delete from the descriptor's `__dict__`",
+        "Use `__get__` to store computed results in `instance.__dict__[name]`, then override `refresh()` to iterate through the instance's `__dict__` and clear descriptor-related keys by checking `isinstance(type(instance).__dict__[key], MyDescriptor)`",
+        "Use `__get__` to check if the result exists in a module-level cache dictionary keyed by `(id(instance), name)`, and in `refresh()` clear all entries matching `id(instance)`",
+        "Use `__get__` to store the computed result directly on the descriptor object as `self.cache[id(instance)] = value`, then in `refresh()` manually iterate and delete from all descriptor instances in the class's `__dict__`"
+      ],
+      "answer": 1,
+      "explanation": "Option B correctly uses the descriptor protocol: storing cached values in the instance's `__dict__` (which shadows the descriptor for subsequent accesses) while keeping the descriptor class stateless. This avoids cross-instance cache pollution and allows `refresh()` to safely clear instance-specific caches by checking which keys reference descriptors. Option A incorrectly stores state on the descriptor itself (shared across instances), Option C uses fragile id()-based caching prone to memory leaks, and Option D creates hard-to-manage descriptor-level state."
     }
   ]
 }
