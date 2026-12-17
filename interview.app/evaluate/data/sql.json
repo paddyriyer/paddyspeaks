@@ -17018,6 +17018,22 @@
       ],
       "answer": 0,
       "explanation": "DISTINCT ON in PostgreSQL requires the ORDER BY clause to begin with the same column(s) as DISTINCT ON. Option 0 correctly orders by user_id first, then tx_timestamp DESC, ensuring the most recent transaction per user is selected. Option 1 fails because it orders by tx_timestamp first, violating the requirement. Options 2 and 3 use different approaches that don't leverage DISTINCT ON's efficiency."
+    },
+    {
+      "id": "sql-new-262",
+      "type": "single",
+      "topic": "DISTINCT ON",
+      "difficulty": "medium",
+      "added_date": "2026-12-17",
+      "prompt": "You have a PostgreSQL table `customer_interactions(customer_id INT, interaction_date TIMESTAMP, channel VARCHAR, interaction_type VARCHAR)` with millions of rows. You need to retrieve the most recent interaction for each customer, keeping only the channel and interaction_type from that most recent record. Which query is most efficient and correct?\n\nNote: Multiple interactions can occur on the same date for a customer.",
+      "options": [
+        "SELECT DISTINCT ON (customer_id) customer_id, channel, interaction_type FROM customer_interactions ORDER BY customer_id, interaction_date DESC;",
+        "SELECT customer_id, channel, interaction_type FROM customer_interactions WHERE (customer_id, interaction_date) IN (SELECT customer_id, MAX(interaction_date) FROM customer_interactions GROUP BY customer_id);",
+        "SELECT customer_id, channel, interaction_type FROM (SELECT customer_id, channel, interaction_type, ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY interaction_date DESC) as rn FROM customer_interactions) sub WHERE rn = 1;",
+        "SELECT customer_id, FIRST_VALUE(channel) OVER (PARTITION BY customer_id ORDER BY interaction_date DESC), FIRST_VALUE(interaction_type) OVER (PARTITION BY customer_id ORDER BY interaction_date DESC) FROM customer_interactions;"
+      ],
+      "answer": 0,
+      "explanation": "DISTINCT ON in PostgreSQL is specifically designed for this use case\u2014it returns the first row for each distinct value in the specified column(s) based on the ORDER BY clause. Option 0 is the most concise and efficient. Option 1 may cause issues with ties (multiple interactions on the same max date), option 2 uses window functions which is correct but more verbose than DISTINCT ON, and option 3 would create a window function result for every row (inefficient and doesn't filter to one per customer)."
     }
   ]
 }

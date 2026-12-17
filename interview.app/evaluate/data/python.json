@@ -10408,6 +10408,22 @@
       ],
       "answer": 1,
       "explanation": "Option B correctly uses the descriptor protocol: storing cached values in the instance's `__dict__` (which shadows the descriptor for subsequent accesses) while keeping the descriptor class stateless. This avoids cross-instance cache pollution and allows `refresh()` to safely clear instance-specific caches by checking which keys reference descriptors. Option A incorrectly stores state on the descriptor itself (shared across instances), Option C uses fragile id()-based caching prone to memory leaks, and Option D creates hard-to-manage descriptor-level state."
+    },
+    {
+      "id": "py-new-259",
+      "type": "single",
+      "topic": "descriptors",
+      "difficulty": "hard",
+      "added_date": "2026-12-17",
+      "prompt": "You're building a data validation framework where column accessors in a data class should enforce type constraints at assignment time. You implement a descriptor that validates values against a schema. However, you notice that when you pickle and unpickle the data class instance, the descriptor's validation is bypassed on the first assignment after unpickling. What is the most likely cause and how should you fix it?\n\nConsider this descriptor:\n```python\nclass TypedColumn:\n    def __init__(self, dtype):\n        self.dtype = dtype\n        self.name = None\n    \n    def __set_name__(self, owner, name):\n        self.name = name\n    \n    def __get__(self, obj, objtype=None):\n        if obj is None:\n            return self\n        return obj.__dict__.get(self.name)\n    \n    def __set__(self, obj, value):\n        if not isinstance(value, self.dtype):\n            raise TypeError(f\"{self.name} must be {self.dtype}\")\n        obj.__dict__[self.name] = value\n```\n\nWhat is the root issue after unpickling?",
+      "options": [
+        "The descriptor's __set_name__ is not called during unpickling, so self.name remains None and validation fails silently.",
+        "pickle doesn't preserve descriptor instances; it only pickles the values in __dict__, so a new descriptor without validation logic is created.",
+        "The __getstate__ method is not defined, causing the descriptor instance to lose its dtype reference during serialization.",
+        "unpickle bypasses __setattr__ by directly modifying __dict__, so __set__ is never invoked regardless of descriptor definition."
+      ],
+      "answer": 3,
+      "explanation": "When unpickling, Python uses __setstate__ or directly updates __dict__ without triggering descriptor __set__ methods. To fix this, you should implement __setstate__ to re-validate values or use __reduce__ to control the pickling process. Option 3 is correct because Python's default unpickling behavior intentionally bypasses descriptors by directly manipulating the instance dictionary, which is why custom state management is necessary for descriptor-based validation to work post-unpickling."
     }
   ]
 }
