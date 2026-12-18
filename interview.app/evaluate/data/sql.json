@@ -17034,6 +17034,22 @@
       ],
       "answer": 0,
       "explanation": "DISTINCT ON in PostgreSQL is specifically designed for this use case\u2014it returns the first row for each distinct value in the specified column(s) based on the ORDER BY clause. Option 0 is the most concise and efficient. Option 1 may cause issues with ties (multiple interactions on the same max date), option 2 uses window functions which is correct but more verbose than DISTINCT ON, and option 3 would create a window function result for every row (inefficient and doesn't filter to one per customer)."
+    },
+    {
+      "id": "sql-new-263",
+      "type": "single",
+      "topic": "MERGE / UPSERT",
+      "difficulty": "hard",
+      "added_date": "2026-12-18",
+      "prompt": "You're implementing a daily reconciliation job in Snowflake for a `customer_transactions` table. The source data contains transactions with `transaction_id`, `customer_id`, `amount`, and `status`. Some transactions may be updated (status changes from 'pending' to 'completed'), while others are new inserts. You need to merge source data into the target table, updating existing transactions by `transaction_id` and inserting new ones. Additionally, you want to log all updates and inserts to an audit table. Which approach is most efficient and maintainable?",
+      "options": [
+        "Use a single MERGE statement with WHEN MATCHED and WHEN NOT MATCHED clauses, then run a separate INSERT INTO audit table query after the MERGE completes.",
+        "Use MERGE with an OUTPUT clause (or RETURNING in PostgreSQL) to capture changed rows directly into the audit table within a single transaction.",
+        "Split the operation: DELETE matching rows, INSERT all source rows, then query the transaction log to populate the audit table.",
+        "Use MERGE without output tracking, then query the target table's change data capture (CDC) stream to populate the audit table asynchronously."
+      ],
+      "answer": 1,
+      "explanation": "In Snowflake, the MERGE statement with OUTPUT clause (or PostgreSQL's RETURNING) allows you to capture inserted/updated rows directly into the audit table within a single atomic transaction, ensuring consistency and avoiding race conditions. Option 0 requires two separate queries with potential gaps; Option 2 is inefficient and risks data loss; Option 3 adds complexity with CDC when a simpler solution exists."
     }
   ]
 }
