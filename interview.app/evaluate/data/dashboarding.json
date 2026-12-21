@@ -2269,6 +2269,38 @@
       ],
       "answer": 1,
       "explanation": "This strategy focuses resources on high-impact dashboards (the 60% using 18% of dashboards), removes cost waste from low-usage dashboards, and sets a realistic certification bar (50+ users/month) that encourages org-wide participation. Option 0 is impractical at scale; option 2 provides false confidence (automated checks don't validate business logic); option 3 adds overhead without addressing the low-usage problem."
+    },
+    {
+      "id": "dash-new-087",
+      "type": "single",
+      "topic": "Looker symmetric aggregates",
+      "difficulty": "hard",
+      "added_date": "2026-12-21",
+      "prompt": "You're building a Looker dashboard that shows total revenue, average order value, and order count across multiple dimensions (region, product category, customer segment). Users report that when they filter by date range, the average order value metric sometimes changes unexpectedly even though the underlying orders haven't changed. What is the most likely cause, and how should you fix it?",
+      "options": [
+        "The date filter is being applied at the row level before aggregation occurs; use a derived table with symmetric aggregates to ensure all metrics are calculated from the same grain",
+        "Looker's default join behavior is creating cartesian products between fact tables; add explore-level hidden joins to prevent double-counting",
+        "The average order value calculation is not using a sql: derived_table with sql_trigger_value; add this to force recalculation on filter changes",
+        "Users have different row-level security filters applied; audit the access grants and use always_filter instead of explore_timezone"
+      ],
+      "answer": 0,
+      "explanation": "Symmetric aggregates in Looker solve the problem where different dimensions can join at different grains, causing metrics calculated from row-level data to aggregate incorrectly. By ensuring all measures are pre-aggregated at the same grain in a derived table, the dashboard maintains consistency across all filter combinations. The other options address different problems (cartesian products, recalculation timing, and RLS) that wouldn't cause this specific metric inconsistency."
+    },
+    {
+      "id": "dash-new-088",
+      "type": "single",
+      "topic": "Real-time OLAP serving layers",
+      "difficulty": "hard",
+      "added_date": "2026-12-21",
+      "prompt": "You need to serve real-time dashboards to 300+ concurrent users showing payment transactions aggregated by merchant, transaction status, and hour. Your data warehouse (Snowflake) has 2 billion daily transactions. Querying raw fact tables causes dashboard latency to exceed 15 seconds. Which approach best balances real-time freshness with sub-second query performance?",
+      "options": [
+        "Deploy a columnar in-memory OLAP engine (e.g., Apache Druid or Materialize) that ingests from Kafka; pre-aggregate by merchant, status, and hour with 5-minute staleness tolerance",
+        "Create hourly materialized views in Snowflake and query those exclusively; use Snowflake's query result caching to handle concurrent requests",
+        "Move all transaction data to DuckDB running on dashboard servers; use parquet snapshots updated every 15 minutes",
+        "Index the fact table heavily on merchant, status, and timestamp; rely on Snowflake's native query optimization and clustering keys"
+      ],
+      "answer": 0,
+      "explanation": "Real-time OLAP serving layers like Druid or Materialize are specifically designed for concurrent analytical queries on streaming data with sub-second latency at scale. They maintain pre-aggregated rollups and can ingest from Kafka for near-real-time freshness while decoupling query load from the data warehouse. Materialized views add latency and cost (hourly refresh), DuckDB lacks distribution for 300+ users, and indexes alone won't achieve sub-second performance on 2B daily rows."
     }
   ]
 }

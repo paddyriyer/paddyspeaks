@@ -10488,6 +10488,54 @@
       ],
       "answer": 1,
       "explanation": "Two workers dropping to idle every 30 seconds while others max out indicates that some workers are blocked waiting for results to be pickled/sent back through IPC, while others compute. The 50-feature dict requires heavy serialization. Switching to numpy arrays reduces pickling overhead significantly. Using mp.Queue with maxsize=1 creates backpressure, preventing fast workers from outpacing slow IPC. Option 0 addresses CPU variance but doesn't explain the periodic idling pattern. Option 2 conflates async calls with load balancing. Option 3 misidentifies the issue."
+    },
+    {
+      "id": "py-new-264",
+      "type": "single",
+      "topic": "metaclasses",
+      "difficulty": "hard",
+      "added_date": "2026-12-21",
+      "prompt": "You're building a data validation framework where all model classes must automatically register themselves in a global registry and validate field types at instantiation. You implement a metaclass that tracks subclasses and enforces type hints. However, you notice that when a subclass inherits from a parent that uses your metaclass, the parent's __init_subclass__ hook fires but validation doesn't work for grandchild classes. What's the most likely cause and how should you fix it?",
+      "options": [
+        "The metaclass needs to override __call__ to intercept instance creation; the issue is that __init_subclass__ only fires once per inheritance chain, not recursively",
+        "You need to use __prepare__ in the metaclass to create a custom namespace that persists validation rules across inheritance levels",
+        "The metaclass should use __new__ with type.__new__ and ensure super().__init_subclass__() is called in parent classes to propagate hooks through the inheritance chain",
+        "Metaclasses cannot track grandchild classes; you must use decorators instead to validate each class individually"
+      ],
+      "answer": 2,
+      "explanation": "The correct approach is ensuring __init_subclass__() calls propagate through the entire inheritance hierarchy by properly chaining with super(). When grandchild classes don't call super().__init_subclass__(), the parent's registration and validation logic is skipped. Using __new__ in the metaclass ensures all class creation goes through validation, and explicit super() calls in parent classes guarantee hooks fire for all descendants."
+    },
+    {
+      "id": "py-new-265",
+      "type": "single",
+      "topic": "pandas performance",
+      "difficulty": "medium",
+      "added_date": "2026-12-21",
+      "prompt": "Your data pipeline processes a DataFrame with 10M rows where you need to apply different aggregations to different column groups based on a 'region' column (100 unique regions). Currently, you're using df.groupby('region').apply(custom_agg_func) which takes 45 seconds. You profile and find that custom_agg_func creates intermediate Series objects and uses .loc repeatedly. Which optimization strategy would provide the most significant improvement?",
+      "options": [
+        "Convert the DataFrame to NumPy arrays and use a for-loop with NumPy operations; this eliminates pandas overhead",
+        "Use pd.eval() to compile the aggregation expressions into bytecode before groupby operations",
+        "Replace df.groupby().apply() with df.groupby().agg() using a dictionary of column->function mappings, and vectorize custom_agg_func to avoid row-wise iteration",
+        "Increase the memory available to the process and enable pandas' experimental query engine with _query_compiler"
+      ],
+      "answer": 2,
+      "explanation": "groupby().agg() with vectorized operations is significantly faster than apply() because it avoids Python-level iteration over groups. By passing a dictionary like {'col1': 'sum', 'col2': custom_vec_func} and ensuring custom_agg_func operates on entire Series (not rows), you leverage pandas' optimized Cython code paths. This eliminates the per-group Python function call overhead that apply() incurs."
+    },
+    {
+      "id": "py-new-266",
+      "type": "single",
+      "topic": "dataclasses",
+      "difficulty": "medium",
+      "added_date": "2026-12-21",
+      "prompt": "You're using dataclasses to define event schemas that get serialized to JSON and stored in a data lake. Your dataclass has a field `created_at: datetime` with `default_factory=datetime.utcnow`. When you pickle and unpickle the dataclass instance, then serialize to JSON, the datetime fails to serialize. What's the root cause and the best fix for a data engineering context?",
+      "options": [
+        "Pickle doesn't preserve datetime objects; convert to string using __str__ before pickling",
+        "default_factory uses utcnow which isn't timezone-aware; use default_factory=lambda: datetime.now(timezone.utc) and add a custom JSON encoder that calls .isoformat()",
+        "The issue is that dataclass fields with default_factory aren't included in __getstate__; override __getstate__ to explicitly include all fields",
+        "JSON serialization requires all datetime objects to be wrapped in a datetime.tzinfo subclass; use a custom field descriptor instead of default_factory"
+      ],
+      "answer": 1,
+      "explanation": "The best practice for data engineering is using timezone-aware datetimes (datetime.now(timezone.utc)) to avoid ambiguity in distributed systems. The JSON serialization failure occurs because datetime objects aren't natively JSON-serializable; a custom JSONEncoder that calls .isoformat() converts them to ISO 8601 strings, the standard for data lakes. This approach is timezone-aware and round-trip compatible."
     }
   ]
 }

@@ -7624,6 +7624,54 @@
       ],
       "answer": 1,
       "explanation": "Stitch/Fivetran's reverse ETL is purpose-built for Salesforce syncs with built-in rate limiting, idempotency keys, and deduplication\u2014reducing operational overhead. Options 0 and 3 lack native deduplication safeguards; option 2 adds complexity without benefit over managed solutions for this SLA."
+    },
+    {
+      "id": "ds-new-185",
+      "type": "single",
+      "topic": "data vault",
+      "difficulty": "hard",
+      "added_date": "2026-12-21",
+      "prompt": "You're designing a Data Vault 2.0 architecture to ingest customer data from 15 operational systems with varying SLAs (some 5min, some 24hr). Each system has overlapping customer identifiers (email, phone, internal ID, external partner ID). Your hub-spoke model must support late-arriving dimensions and handle customer merges when duplicates are discovered months later. Which design pattern best preserves auditability while enabling retroactive entity resolution without backfilling?",
+      "options": [
+        "Create a single HUB_CUSTOMER with a surrogate key; use a BRIDGE table linking all identifier types with effective/expiration dates; store customer merge decisions in a separate MERGE_LOG table that is processed nightly to update BRIDGE relationships retroactively",
+        "Normalize all identifiers into a single CUSTOMER dimension with a type-2 SCD, storing all historical versions; link SAT tables to the latest customer key; replay Kafka events when merges occur",
+        "Use a dbt macro to create a view that unions all identifier types as separate rows in HUB_CUSTOMER; maintain a lookup table of identifier hierarchies; query through the lookup at read time",
+        "Create separate HUBs for each identifier type (HUB_EMAIL, HUB_PHONE, etc.); use a XREF table to map relationships; apply stateless dimension matching at query time using Spark SQL window functions"
+      ],
+      "answer": 0,
+      "explanation": "Data Vault's BRIDGE table pattern specifically handles many-to-many relationships and retroactive changes while maintaining immutable history. Using effective/expiration dates allows recording of merge decisions without modifying historical hub/sat records. The separate MERGE_LOG creates an audit trail of entity resolution decisions, meeting Data Vault's core principle of capturing all business events."
+    },
+    {
+      "id": "ds-new-186",
+      "type": "single",
+      "topic": "Airflow patterns",
+      "difficulty": "medium",
+      "added_date": "2026-12-21",
+      "prompt": "Your Airflow orchestration spans 3 environments (dev, staging, prod) with 200+ DAGs. Each DAG has cross-environment dependencies (dev\u2192staging\u2192prod deployments). Currently, task retries on transient failures (Redshift lock timeouts, temporary API rate limits) trigger full re-runs, breaking SLA tracking. You need a pattern that distinguishes between transient and permanent failures, retrying only transient errors without resetting task state across environments. What's the best implementation?",
+      "options": [
+        "Wrap all tasks in a custom Python operator that catches specific exceptions (TimeoutError, ThrottlingException), increments a backoff counter stored in XCom, and only marks tasks failed if retries exceed a threshold; use branching logic to skip downstream on transient failures",
+        "Use Airflow's default_view='tree' with exponential backoff retry policy; configure environment-specific retry counts in Variable; implement a sensor before prod tasks that checks if staging completed successfully",
+        "Create a custom Sensor that polls a Redis cache storing task state across environments; on transient errors, the sensor waits 60s then retries the upstream task; use Airflow's trigger_rule='all_done' for idempotency",
+        "Implement a decorator that wraps PythonOperator with try-except; catch transient exceptions and push a 'retry_later' signal to SQS; use a downstream task group that consumes SQS and re-executes based on queue priority"
+      ],
+      "answer": 0,
+      "explanation": "Custom operators that distinguish failure types using exception handling are the standard Airflow pattern for selective retry logic. Using XCom to track retries allows state to persist across task re-executions while branching logic prevents cascading failures to downstream tasks. This avoids Airflow's native retry mechanism which is task-instance level and simpler than cross-environment state management."
+    },
+    {
+      "id": "ds-new-187",
+      "type": "single",
+      "topic": "schema evolution",
+      "difficulty": "hard",
+      "added_date": "2026-12-21",
+      "prompt": "Your Snowflake schema ingests data from 50 upstream sources via Fivetran. A source adds 12 new columns (8 nullable, 4 non-nullable with defaults). Fivetran automatically creates these columns, but your dbt models assume a fixed column set. Downstream consumers (ML pipelines, BI dashboards) reference specific columns by position in SELECT *. Your data quality tests fail on 3% of rows with new non-nullable columns as NULL. You need to handle this without breaking existing contracts or redeploying dbt. What's the safest approach?",
+      "options": [
+        "Create a Snowflake DYNAMIC TABLE that explicitly selects only pre-existing columns using a hardcoded column list; add a separate view for new columns; update dbt source freshness checks to validate NULL percentages; backfill rows with computed defaults using a MERGE",
+        "Use Snowflake COLUMNS clause to auto-detect and SELECT all columns; add a pre-transformation step in Fivetran that validates non-nullable columns against a schema registry; use dbt's auto-generated snapshots to detect column additions and trigger a tag-based CI check before merging to main",
+        "Implement a dbt macro that introspects the Snowflake INFORMATION_SCHEMA at runtime; builds a dynamic SQL query excluding columns not in the last 30 days' dbt runs; uses dbt_invocation_id as the execution ID; updates downstream models only on merge to main",
+        "Create a physical staging table with explicit column mappings; use a Snowflake task (not Airflow) to run a PIVOT query that transposes new columns into a JSON column; update dbt to parse JSON on read; grandfather non-nullable NULLs for 7 days before rejecting"
+      ],
+      "answer": 0,
+      "explanation": "DYNAMIC TABLEs with explicit column selection prevent SELECT * contracts from breaking when upstream schemas change. Separating new columns into a distinct view allows gradual adoption by consumers. Backfilling with MERGE and tracking NULL percentages in dbt tests provides observability without requiring immediate redeploy. This balances safety (not breaking existing queries) with pragmatism (allowing schema evolution)."
     }
   ]
 }

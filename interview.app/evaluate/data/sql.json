@@ -17050,6 +17050,70 @@
       ],
       "answer": 1,
       "explanation": "In Snowflake, the MERGE statement with OUTPUT clause (or PostgreSQL's RETURNING) allows you to capture inserted/updated rows directly into the audit table within a single atomic transaction, ensuring consistency and avoiding race conditions. Option 0 requires two separate queries with potential gaps; Option 2 is inefficient and risks data loss; Option 3 adds complexity with CDC when a simpler solution exists."
+    },
+    {
+      "id": "sql-new-264",
+      "type": "single",
+      "topic": "transaction isolation",
+      "difficulty": "hard",
+      "added_date": "2026-12-21",
+      "prompt": "You're implementing a distributed ledger system in PostgreSQL where financial transfers between accounts must be atomic. Transaction A debits account X and credits account Y. Transaction B runs concurrently and reads both accounts to verify total balance hasn't changed. Under SERIALIZABLE isolation, what guarantees does PostgreSQL provide to prevent Transaction B from observing an inconsistent state?",
+      "options": [
+        "PostgreSQL uses optimistic locking and aborts one transaction if conflicts are detected, ensuring only serializable execution histories occur",
+        "PostgreSQL locks both rows exclusively, blocking Transaction B until Transaction A commits, guaranteeing lock-based serializability",
+        "PostgreSQL allows dirty reads but prevents phantoms through predicate locking on the account table",
+        "PostgreSQL uses MVCC snapshots, allowing Transaction B to always read the most recent committed version without blocking"
+      ],
+      "answer": 0,
+      "explanation": "PostgreSQL's SERIALIZABLE isolation level uses a serialization anomaly detection mechanism (SSI - Serializable Snapshot Isolation) rather than strict locking. It detects if concurrent transactions violate serializability and aborts one, ensuring the final outcome is equivalent to some serial execution. Options 1 describes this correctly; option 2 mischaracterizes it as pure locking; option 3 is READ COMMITTED behavior; option 4 doesn't prevent serializability violations."
+    },
+    {
+      "id": "sql-new-265",
+      "type": "single",
+      "topic": "query planning",
+      "difficulty": "hard",
+      "added_date": "2026-12-21",
+      "prompt": "In Snowflake, you query a 500GB `orders` table joined with a 10GB `customers` table on a 10-node cluster. The query optimizer chooses a broadcast join instead of a shuffle join. Under what conditions would this decision be suboptimal, and what metric would the query plan display to indicate this?",
+      "options": [
+        "Broadcast join is suboptimal when the 10GB table doesn't fit in memory on each node; the plan shows 'memory spill' or 'out of memory' events indicating data exceeds broadcast threshold",
+        "Broadcast join is always optimal in Snowflake because all nodes have sufficient memory; the question contains a false premise",
+        "Broadcast join is suboptimal when network bandwidth is saturated; the plan shows 'skew' or 'imbalance' metrics indicating uneven data distribution",
+        "Broadcast join is suboptimal only with high cardinality join keys; the plan shows 'hash collision rate' exceeding 50%"
+      ],
+      "answer": 0,
+      "explanation": "Broadcast joins send the smaller table to all nodes, which requires sufficient memory on each node. If the 10GB table doesn't fit in each node's memory budget, Snowflake will spill to disk, degrading performance significantly. The query plan explicitly reports memory spills and out-of-memory conditions. Options 2 ignores memory constraints; option 3 confuses shuffle join concerns; option 4 focuses on irrelevant hash metrics."
+    },
+    {
+      "id": "sql-new-266",
+      "type": "single",
+      "topic": "CTEs",
+      "difficulty": "medium",
+      "added_date": "2026-12-21",
+      "prompt": "You write a recursive CTE in BigQuery to traverse an organizational hierarchy from employee to CEO (ancestor lookup). The base case selects employees with manager_id IS NULL. After 15 recursion levels, the query still returns results but becomes increasingly slow. What is the most likely issue, and how would you optimize it?",
+      "options": [
+        "BigQuery's recursive CTE is scanning the entire employee table on each iteration; use an iterative approach with GENERATE_ARRAY and cross joins instead",
+        "The recursive CTE has exhausted BigQuery's default recursion limit of 10 levels; increase max_recursion_depth to 100 in query options",
+        "The base case is inefficient because it filters by IS NULL after a full table scan; rewrite the base case to use a subquery with a filter predicate pushed down",
+        "BigQuery recursive CTEs use breadth-first evaluation and duplicate rows across iterations; add DISTINCT clauses to prune duplicates"
+      ],
+      "answer": 0,
+      "explanation": "BigQuery's recursive CTEs can become inefficient because each iteration scans the entire table to find matches. For deep hierarchies, an iterative approach using GENERATE_ARRAY with subsequent cross joins often performs better by explicitly controlling iteration scope. Option 2 is incorrect\u2014BigQuery allows sufficient recursion depth. Option 3 addresses base case syntax but misses the core iteration inefficiency. Option 4 incorrectly assumes duplicate handling is the bottleneck."
+    },
+    {
+      "id": "sql-new-267",
+      "type": "single",
+      "topic": "query planning",
+      "difficulty": "medium",
+      "added_date": "2026-12-21",
+      "prompt": "You have a Snowflake query that joins a fact table `events(user_id, event_id, timestamp)` with a dimension table `users(user_id, cohort)` using a LEFT JOIN. The events table is partitioned by `timestamp`, and the users table is small (100MB). The query filters events on a specific date range. The optimizer chooses a local join instead of a broadcast join. What does this indicate about the query plan's efficiency?",
+      "options": [
+        "Local join is typically less efficient for a 100MB dimension table; this indicates the optimizer misestimated table size or the broadcast threshold, requiring manual query rewrite",
+        "Local join is correct because the users table is too large to broadcast efficiently; rewrite the query as a RIGHT JOIN to invert the join order",
+        "Local join indicates efficient pruning occurred; the optimizer correctly determined that only a small subset of users matched the timestamp filter, making broadcast unnecessary",
+        "Local join means the optimizer is avoiding spill; this is always preferable even if it requires extra data movement"
+      ],
+      "answer": 0,
+      "explanation": "A 100MB dimension table should nearly always be broadcast joined in Snowflake because it easily fits in memory on all nodes. If the optimizer chose a local (shuffle) join instead, it suggests a misestimate of table size, an incorrect broadcast threshold setting, or outdated table statistics. This inefficiency should trigger query rewrite or statistics refresh. Options 2 and 4 incorrectly justify the suboptimal plan; option 3 assumes the small subset myth, which doesn't align with how Snowflake join selection works."
     }
   ]
 }
