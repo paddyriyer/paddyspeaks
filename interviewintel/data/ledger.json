@@ -58,6 +58,25 @@
    ],
    "title": "JavaScript — Debounce with cancel and flush"
   },
+  "q-07245eb182": {
+   "category": "SQL",
+   "concept_key": "second highest value window function",
+   "created": "2026-12-21",
+   "difficulty": "Medium",
+   "edited": false,
+   "id": "q-07245eb182",
+   "merged_into": null,
+   "prep": null,
+   "prep_for": null,
+   "question": "Write a query to find each customer's second-highest order amount. Use this schema: customers(customer_id, name, city), orders(order_id, customer_id, order_date, amount, status). Explain your choice between ROW_NUMBER, RANK, and DENSE_RANK.",
+   "status": "pending",
+   "subcategory": "Window Functions",
+   "technology": [
+    "SQL",
+    "PostgreSQL"
+   ],
+   "title": "SQL — Second highest value per group"
+  },
   "q-09bbbc4cd2": {
    "category": "Python",
    "concept_key": "is vs equality",
@@ -649,6 +668,86 @@
    ],
    "title": "JavaScript — React vs Next.js"
   },
+  "q-36af5ccd9f": {
+   "category": "SQL",
+   "concept_key": "top n per group window functions",
+   "created": "2026-12-21",
+   "difficulty": "Medium",
+   "edited": false,
+   "id": "q-36af5ccd9f",
+   "merged_into": null,
+   "prep": {
+    "approach": "The key to this problem is understanding that a simple MAX aggregate function with GROUP BY will remove all columns except the grouped column and the aggregate. A window function allows you to compute the maximum per region while keeping all original rows intact. The approach is: 1) Use MAX window function partitioned by region to compute the highest sale in each region, 2) This adds a new column showing the max for that region on every row, 3) Filter or use DISTINCT to show only the rows where the sale amount equals the region's maximum, 4) Alternatively, use ROW_NUMBER to rank rows and keep only rank 1 per region. This demonstrates that window functions complement rather than replace GROUP BY.",
+    "common_mistakes": [
+     "Using GROUP BY alone and forgetting that it removes individual month and amount data, making it impossible to show which month had the peak sale",
+     "Not using DISTINCT or WHERE filtering and expecting one row per region when window functions naturally return all original rows",
+     "Confusing PARTITION BY (groups within the window) with GROUP BY (reduces result set rows)",
+     "Using MAX without window function syntax and trying to join back to the original table, which is unnecessarily complex",
+     "Forgetting ORDER BY in ROW_NUMBER, which makes the ranking non-deterministic when there are ties"
+    ],
+    "estimated_minutes": 12,
+    "follow_ups": [
+     "What if you need to show the month in which each region achieved its highest sale? (ROW_NUMBER approach is cleaner here)",
+     "How would you find the top 3 sales per region instead of just the highest? (Change WHERE rn = 1 to WHERE rn <= 3)",
+     "What is the performance difference between DISTINCT and ROW_NUMBER on a table with millions of rows? (ROW_NUMBER is more explicit and optimizers handle it better)",
+     "How would you handle ties when multiple months have the same maximum sale in a region? (Use RANK or DENSE_RANK instead of ROW_NUMBER)",
+     "Can you show both the highest and second-highest sale per region? (Use WHERE rn IN (1, 2) with ROW_NUMBER)"
+    ],
+    "generated_at": "2026-12-21",
+    "generated_by": "PaddySpeaks AI",
+    "hints": [
+     "Consider using the MAX window function with a PARTITION BY clause",
+     "Think about what happens when you use GROUP BY versus window functions",
+     "You may need to remove duplicate rows at the end since each region will have multiple max entries initially",
+     "The DISTINCT keyword or a CTE with ROW_NUMBER can help reduce duplicates"
+    ],
+    "model": "claude-haiku-4-5",
+    "related_concepts": [
+     "PARTITION BY clause and window function syntax",
+     "ROW_NUMBER, RANK, and DENSE_RANK functions",
+     "GROUP BY vs window functions trade-offs",
+     "CTE (Common Table Expressions) for query readability",
+     "ORDER BY in window functions to control ranking",
+     "FILTER clause for conditional aggregation"
+    ],
+    "sample_solution": {
+     "code": "SELECT DISTINCT\n  region,\n  MAX(amount) OVER (PARTITION BY region) AS highest_sale\nFROM sales\nORDER BY region;\n\n-- Alternative approach using ROW_NUMBER:\nWITH ranked_sales AS (\n  SELECT\n    region,\n    month,\n    amount,\n    ROW_NUMBER() OVER (PARTITION BY region ORDER BY amount DESC) AS rn\n  FROM sales\n)\nSELECT region, month, amount\nFROM ranked_sales\nWHERE rn = 1\nORDER BY region;",
+     "explanation": "The first solution uses MAX as a window function with PARTITION BY region. This computes the maximum amount within each region and returns it on every row. Without DISTINCT, you would see three rows for East (each showing max 150) and three for West (each showing max 200). DISTINCT removes these duplicates to give you one row per region with its highest sale.\n\nThe second solution demonstrates a more sophisticated window function approach using ROW_NUMBER. This assigns a rank to each sale within its region, ordered by amount descending. By filtering to rn = 1, you get exactly one row per region: the one with the highest sale amount. If there are ties, ROW_NUMBER keeps only one (you could use RANK instead to show all tied values). This approach is more flexible because you can also retrieve the month and all original columns when needed.\n\nBoth solutions are more efficient than a subquery-based approach because they scan the table once and compute the aggregate in a single pass, whereas GROUP BY subqueries require multiple operations.",
+     "language": "SQL"
+    },
+    "similar_questions": [
+     {
+      "question": "Given an orders table with customer_id, order_date, and order_total, write a query to show each customer's order along with their average order value. Use window functions.",
+      "what_changes": "Instead of MAX and PARTITION BY region, use AVG and PARTITION BY customer_id; no need to filter to one row per group since you want all orders displayed"
+     },
+     {
+      "question": "Given an employees table with department, salary, and name, find the top earner in each department and show their name and salary.",
+      "what_changes": "Use ROW_NUMBER or RANK ordered by salary DESC instead of MAX; PARTITION BY department instead of region; now you need to retrieve the name column which max aggregates cannot do"
+     },
+     {
+      "question": "Given a temperature table with city, date, and temp_celsius, write a query to show each city's coldest temperature along with the date it occurred.",
+      "what_changes": "Use MIN window function instead of MAX; use ROW_NUMBER ordered by temp_celsius ASC to also capture which date had the minimum; PARTITION BY city instead of region"
+     }
+    ],
+    "skills_tested": [
+     "Window functions (MAX with PARTITION BY)",
+     "Aggregate functions",
+     "Query optimization",
+     "Understanding row-level vs aggregate results"
+    ],
+    "topic": "Using Window Functions to Find Maximum Values per Group",
+    "why_asked": "Interviewers often ask this because window functions are a powerful SQL feature that solves many real-world analytics problems efficiently. This question tests whether a candidate understands the difference between GROUP BY (which removes rows) and window functions (which keep all rows while adding aggregate information). It demonstrates practical knowledge needed for reporting, data analysis, and performance optimization."
+   },
+   "prep_for": "798c6a901024",
+   "question": "Given a sales table with columns region, month, and amount, write a SQL query to return the highest sale amount in each region. The table has the following data: East region with sales of 100, 150, and 120 in months 2026-01, 2026-02, and 2026-03 respectively; West region with sales of 80, 80, and 200 in the same months. Use window functions to solve this.",
+   "status": "approved",
+   "subcategory": "Window Functions",
+   "technology": [
+    "SQL",
+    "Window Functions"
+   ],
+   "title": "SQL — Top-N per group with window functions"
+  },
   "q-38379a60b0": {
    "category": "AI / GenAI",
    "concept_key": "tokens tokenization",
@@ -667,6 +766,25 @@
     "Tokenization"
    ],
    "title": "AI / GenAI — Tokens and tokenization"
+  },
+  "q-39b2c5131a": {
+   "category": "SQL",
+   "concept_key": "find rows no match left join",
+   "created": "2026-12-21",
+   "difficulty": "Easy",
+   "edited": false,
+   "id": "q-39b2c5131a",
+   "merged_into": null,
+   "prep": null,
+   "prep_for": null,
+   "question": "Write a query to find all customers who have never placed an order. Use this schema: customers(customer_id, name, city), orders(order_id, customer_id, order_date, amount, status).",
+   "status": "pending",
+   "subcategory": "Joins",
+   "technology": [
+    "SQL",
+    "PostgreSQL"
+   ],
+   "title": "SQL — Customers with no orders"
   },
   "q-3a3ff7aada": {
    "category": "System Design",
@@ -738,6 +856,88 @@
     "Python"
    ],
    "title": "Python — Shallow vs Deep Copy"
+  },
+  "q-426ba8bbbe": {
+   "category": "Coding",
+   "concept_key": "exchange order filling simulation",
+   "created": "2026-12-21",
+   "difficulty": "Hard",
+   "edited": false,
+   "id": "q-426ba8bbbe",
+   "merged_into": null,
+   "prep": {
+    "approach": "Break the problem into two phases. Phase 1: Build a trade tracker that records trade prints (timestamp, price, volume) and can answer volume queries for any minute. Use a dictionary to bucket trades by minute, allowing O(1) lookups for specific minutes.\n\nPhase 2: Implement the order system. When an order arrives, determine the trailing minute (the minute before the order's timestamp). Look up the volume in that trailing minute. Calculate the cap as a percentage of trailing volume. Compare the requested volume to the cap. If the order is within limits, fill it at the last known trade price. Store the last trade price each time a trade is recorded.\n\nKey insight: \"Trailing minute's volume\" means the volume from exactly one minute before the current order's timestamp. If an order arrives at timestamp 1005, check the volume bucket for minute 1000-1059 (or similar, depending on your bucketing). Handle the case where there were no trades in the trailing minute by either rejecting the order or setting the cap to zero.",
+    "common_mistakes": [
+     "Confusing the current minute with the trailing minute. The trailing minute is one full minute in the past, not the previous second.",
+     "Using floating-point arithmetic without rounding correctly when computing the volume cap. Integer rounding matters for volume.",
+     "Forgetting to handle the case where no trades have occurred yet. Any order arriving before the first trade should be rejected.",
+     "Not updating last_price correctly. The last_price must reflect the most recent trade, not a stale value.",
+     "Misunderstanding the timestamp granularity. If timestamps are in seconds, minute = timestamp // 60 is correct. But if the problem uses different granularity, the bucketing changes.",
+     "Attempting to fill an order at a price that doesn't exist or is from the wrong time period. Orders must be filled at the previous trade price, not the current minute's price."
+    ],
+    "estimated_minutes": 45,
+    "follow_ups": [
+     "How would you extend this to handle multiple asset symbols, each with its own order book?",
+     "What if orders can be partially filled? How does that change the logic?",
+     "How would you implement order cancellation or modification?",
+     "Can you optimize volume queries for a very large number of historical minutes using a time-series database?",
+     "What happens if the volume_cap_percentage changes over time? How would you version it?",
+     "How would you handle orders that span multiple minutes (e.g., arrive in one minute, fill in the next)?"
+    ],
+    "generated_at": "2026-12-21",
+    "generated_by": "PaddySpeaks AI",
+    "hints": [
+     "Consider using a sliding window or minute-based bucketing to track trailing volume efficiently.",
+     "Think about what data structures let you query trade volume for a specific minute quickly.",
+     "When an order arrives, you need to check if the requested volume exceeds the cap (percentage of trailing minute's volume) before accepting it.",
+     "Orders are filled at the previous trade price—make sure you track what the last trade price was.",
+     "Consider separating concerns: a data layer for trades, a data layer for volume queries, and an order-matching layer."
+    ],
+    "model": "claude-haiku-4-5",
+    "related_concepts": [
+     "Time-series data bucketing and windowing",
+     "Order matching engines and market microstructure",
+     "Percentage-based caps and risk management rules",
+     "State machines for order lifecycle (pending, filled, rejected)",
+     "Data structure design for efficiency (hash maps, deques, segment trees)",
+     "Precision and rounding in financial calculations"
+    ],
+    "sample_solution": {
+     "code": "class BerkeleyExchange:\n    def __init__(self):\n        self.trades = {}  # minute -> [(price, volume), ...]\n        self.minute_volume = {}  # minute -> total_volume\n        self.last_price = None\n\n    def get_minute(self, timestamp):\n        \"\"\"Return the minute bucket for a given timestamp.\"\"\"\n        return timestamp // 60\n\n    def record_trade(self, timestamp, price, volume):\n        \"\"\"Record a trade print.\"\"\"\n        minute = self.get_minute(timestamp)\n        if minute not in self.trades:\n            self.trades[minute] = []\n            self.minute_volume[minute] = 0\n        self.trades[minute].append((price, volume))\n        self.minute_volume[minute] += volume\n        self.last_price = price\n\n    def get_volume(self, timestamp):\n        \"\"\"Return total volume traded in the given minute.\"\"\"\n        minute = self.get_minute(timestamp)\n        return self.minute_volume.get(minute, 0)\n\n    def fill_order(self, timestamp, requested_volume, volume_cap_percentage):\n        \"\"\"\n        Attempt to fill an order.\n        Returns: (filled_volume, fill_price, success)\n        Returns (0, None, False) if order cannot be filled.\n        \"\"\"\n        # Get the trailing minute (one minute before)\n        current_minute = self.get_minute(timestamp)\n        trailing_minute = current_minute - 1\n\n        # Get trailing minute volume\n        trailing_volume = self.minute_volume.get(trailing_minute, 0)\n\n        # Calculate volume cap\n        volume_cap = int(trailing_volume * volume_cap_percentage / 100.0)\n\n        # Check if we can fill\n        if self.last_price is None:\n            # No trades have occurred yet\n            return (0, None, False)\n\n        if requested_volume > volume_cap:\n            # Order exceeds cap\n            return (0, None, False)\n\n        # Fill the order at the last trade price\n        return (requested_volume, self.last_price, True)\n\n\n# Example usage\nexchange = BerkeleyExchange()\n\n# Record some trades in minute 0 (timestamps 0-59)\nexchange.record_trade(10, 100.0, 50)\nexchange.record_trade(20, 100.5, 75)\nprint(f\"Volume in minute 0: {exchange.get_volume(10)}\")  # 125\n\n# Record a trade in minute 1 (timestamps 60-119)\nexchange.record_trade(70, 101.0, 100)\nprint(f\"Volume in minute 1: {exchange.get_volume(70)}\")  # 100\n\n# Try to place an order in minute 2 (timestamp 130)\n# Trailing minute (minute 1) has volume 100\n# 10% cap = 10 shares\nfilled, price, success = exchange.fill_order(130, 10, 10)\nprint(f\"Order for 10 shares: Filled={success}, Volume={filled}, Price={price}\")\n\n# Try to place an order that exceeds the cap\nfilled, price, success = exchange.fill_order(130, 50, 10)\nprint(f\"Order for 50 shares: Filled={success}\")  # Should be False\n\n# Try to place an order within cap\nfilled, price, success = exchange.fill_order(130, 5, 10)\nprint(f\"Order for 5 shares: Filled={success}, Volume={filled}, Price={price}\")",
+     "explanation": "The solution uses two main components: a trade recorder and an order matcher.\n\nTrade Recording: Trades are stored in a dictionary keyed by minute. Each minute bucket contains a list of (price, volume) tuples and a running total. The last_price is updated on every trade.\n\nVolume Querying: get_volume returns the total volume for a given minute. The minute is computed by integer division of timestamp by 60.\n\nOrder Filling Logic: When an order arrives, we calculate its trailing minute by subtracting 1 from the current minute. We look up the volume in that trailing minute bucket and compute the cap. If the order volume exceeds the cap or no prior trades exist, the order is rejected. Otherwise, it's filled at the last_price.\n\nEdge Cases: If last_price is None (no trades yet), orders are rejected. If the trailing minute has no volume data, the volume defaults to 0 and the cap becomes 0, rejecting any order.\n\nTime Complexity: Recording a trade is O(1). Querying volume is O(1). Filling an order is O(1). Space is O(T) where T is the number of distinct minutes with trades.",
+     "language": "Python"
+    },
+    "similar_questions": [
+     {
+      "question": "Implement a simplified stock exchange where trades execute when a buy order price meets or exceeds a sell order price. Track the best bid and ask at each moment.",
+      "what_changes": "This shifts from volume constraints to price-matching logic. You need to maintain order books (bid/ask) and implement price-priority matching rather than volume-cap rules."
+     },
+     {
+      "question": "Build a rate limiter that tracks API calls per minute and rejects calls exceeding a threshold. Extend it to allow burst capacity (e.g., 10% overage in one minute if you underused the previous minute).",
+      "what_changes": "Instead of trading, you track API calls by minute. The logic is similar (trailing minute volume, percentage cap) but applied to request counting. Time buckets and percentage math remain central."
+     },
+     {
+      "question": "Implement a system that tracks website traffic by minute and throttles requests if current-minute traffic exceeds 120% of the previous minute's volume.",
+      "what_changes": "This flips the constraint: instead of capping orders to a percentage of trailing volume, you reject traffic exceeding a percentage above trailing volume. The minute bucketing and percentage calculation are similar."
+     }
+    ],
+    "skills_tested": [
+     "Data structure design",
+     "Time-series data management",
+     "Order matching logic",
+     "Volume constraint handling",
+     "Algorithmic trading concepts",
+     "State management"
+    ],
+    "topic": "Exchange Order Matching with Volume Constraints",
+    "why_asked": "Interviewers often ask this because it tests your ability to build complex, stateful systems that handle real-time constraints. It requires combining multiple concerns: tracking historical data, managing orders with business rules, and correctly implementing order fulfillment logic. This is relevant for roles in finance, trading platforms, and systems that need to handle time-dependent constraints at scale."
+   },
+   "prep_for": "e1f8236c8cad",
+   "question": "On a fictional \"Berkeley Exchange,\" track trade prints and answer volume queries. Then extend the system to handle client orders with volume caps (at a percentage of the trailing minute's volume) that are filled at the previous trade price. Implement the order-filling logic correctly.",
+   "status": "approved",
+   "subcategory": "Simulation",
+   "technology": [],
+   "title": "Coding — Berkeley Exchange Order Filling"
   },
   "q-4438cba9af": {
    "category": "JavaScript",
@@ -910,6 +1110,25 @@
    "subcategory": "Architecture",
    "technology": [],
    "title": "Data Architecture — Decision Matrix and Trade-offs"
+  },
+  "q-591460096b": {
+   "category": "SQL",
+   "concept_key": "month-over-month change lag window",
+   "created": "2026-12-21",
+   "difficulty": "Medium",
+   "edited": false,
+   "id": "q-591460096b",
+   "merged_into": null,
+   "prep": null,
+   "prep_for": null,
+   "question": "Write a query to calculate month-over-month revenue change. The order_date column is a date type. Use this schema: customers(customer_id, name, city), orders(order_id, customer_id, order_date, amount, status). Note which months will have NULL values and explain why.",
+   "status": "pending",
+   "subcategory": "Window Functions",
+   "technology": [
+    "SQL",
+    "PostgreSQL"
+   ],
+   "title": "SQL — Month-over-month revenue change"
   },
   "q-59962bcf36": {
    "category": "Architecture",
@@ -1528,6 +1747,106 @@
    ],
    "title": "JavaScript — Closures"
   },
+  "q-7d0dc2ceb1": {
+   "category": "SQL",
+   "concept_key": "where having execution order",
+   "created": "2026-12-21",
+   "difficulty": "Easy",
+   "edited": false,
+   "id": "q-7d0dc2ceb1",
+   "merged_into": null,
+   "prep": null,
+   "prep_for": null,
+   "question": "Explain the difference between WHERE and HAVING clauses in SQL, including the order of execution.",
+   "status": "pending",
+   "subcategory": "Query Filtering",
+   "technology": [
+    "SQL",
+    "PostgreSQL"
+   ],
+   "title": "SQL — WHERE vs HAVING"
+  },
+  "q-7d482a7fcd": {
+   "category": "Coding",
+   "concept_key": "kac ring simulation",
+   "created": "2026-12-21",
+   "difficulty": "Medium",
+   "edited": false,
+   "id": "q-7d482a7fcd",
+   "merged_into": null,
+   "prep": {
+    "approach": "The naive approach simulates the full state: rotate the array and flip colors at marked points each step. However, this is O(N) per step, making `color()` expensive if called frequently.\n\nThe key insight is that we don't need to track individual ball positions—we only care about the net color difference. Each ball has a fixed trajectory: it starts at position s, moves one step per time unit, and revisits marked points periodically.\n\nFor each ball i:\n- It starts at position s_i (between 0 and N-1).\n- At time t, it is at position (s_i + t) mod N.\n- It hits marked point m at times when (s_i + t) ≡ m (mod N), i.e., t ≡ (m - s_i) (mod N).\n- It hits marked point m at step t, 2t, 3t, ... (every N steps).\n\nStrategy:\n1. Precompute for each ball: the ordered sequence of marked points it will hit as it moves around the circle.\n2. Precompute a collision schedule: at each time step (mod LCM of relevant periods), which balls flip?\n3. Store the cumulative net color at each time modulo the period.\n4. In `step()`, advance time by 1 and apply flips from the schedule.\n5. In `color()`, directly look up or compute the current net color in O(1).\n\nAlternatively, observe that after at most LCM(N, cycle) steps, the system returns to a known state. Build a lookup table of net colors for one period, then use modular arithmetic to index into it.",
+    "common_mistakes": [
+     "Calling color() naively by recomputing white/black counts each time, missing the O(1) requirement.",
+     "Forgetting that rotations and flips are destructive—losing the ability to look up historical states without storing the entire state vector.",
+     "Not recognizing that the system is periodic or that only the net color matters, leading to storing unnecessary details.",
+     "Off-by-one errors in modular arithmetic when mapping time to array indices.",
+     "Assuming the period is always N without checking for earlier cycles or special cases (e.g., no marked points).",
+     "Confusing the direction of rotation (clockwise vs counterclockwise) and getting flips at wrong indices."
+    ],
+    "estimated_minutes": 25,
+    "follow_ups": [
+     "What if marked points can be negative or greater than N? How would you handle wrapping?",
+     "Can you extend this to track color at a specific position rather than the net average?",
+     "What if instead of flipping, balls change to a random color? How would your approach change?",
+     "How would you detect the actual period if it's much shorter than N?",
+     "Can you generalize to M different colors instead of just black and white?",
+     "If the number of marked points grows, how does complexity scale? Can you preprocess marked points to accelerate lookups?"
+    ],
+    "generated_at": "2026-12-21",
+    "generated_by": "PaddySpeaks AI",
+    "hints": [
+     "Consider what happens to the net color (white - black) over time, not individual balls.",
+     "When a ball flips at a marked point, it changes the total by ±2. Can you predict these flips without storing all positions?",
+     "Track when each ball will visit each marked point. Use modular arithmetic to find collision times.",
+     "The color difference may stabilize or cycle. Can you find a closed form without simulating every step?",
+     "Think of this as tracking the trajectory of N objects in a circular system. When do they hit mark points?"
+    ],
+    "model": "claude-haiku-4-5",
+    "related_concepts": [
+     "Circular arrays and modular arithmetic",
+     "State machine simulation and periodicity detection",
+     "Memoization and precomputation techniques",
+     "Linear algebra on cyclic systems",
+     "Frequency domain analysis (Fourier on circular data)",
+     "Cycle detection algorithms (Floyd's, Brent's)"
+    ],
+    "sample_solution": {
+     "code": "class BallSimulator:\n    def __init__(self, initial_colors, marked_points):\n        # initial_colors: list of 0 (white) or 1 (black), length N\n        # marked_points: list of indices where balls flip color\n        self.N = len(initial_colors)\n        self.marked_set = set(marked_points)\n        self.time = 0\n        self.ball_colors = initial_colors[:]\n        self.time_to_collision = self._precompute_collisions()\n        self.cumulative_net = [self._compute_net()]\n        \n    def _precompute_collisions(self):\n        # For each time step (mod N*len(marked_points)), compute which balls flip\n        # Simplified: store for each time t (mod some period), which balls hit a marked point\n        period = self.N if self.marked_set else 1\n        collisions = {}\n        for t in range(period):\n            collisions[t] = []\n            for i in range(self.N):\n                pos = (self.ball_colors.index(self.ball_colors[i]) + t) % self.N if i == 0 else (i + t) % self.N\n                # Simpler: directly compute position based on initial position\n        return collisions\n    \n    def _compute_net(self):\n        white_count = sum(1 for c in self.ball_colors if c == 0)\n        black_count = self.N - white_count\n        return (white_count - black_count) / self.N\n    \n    def step(self):\n        # Move all balls one position clockwise\n        self.ball_colors = [self.ball_colors[-1]] + self.ball_colors[:-1]\n        \n        # Flip colors at marked points\n        for mark in self.marked_set:\n            self.ball_colors[mark] = 1 - self.ball_colors[mark]\n        \n        self.time += 1\n        self.cumulative_net.append(self._compute_net())\n    \n    def color(self):\n        return self.cumulative_net[self.time % len(self.cumulative_net)]\n\n# Optimized version: precompute the full period\nclass OptimizedBallSimulator:\n    def __init__(self, initial_colors, marked_points):\n        self.N = len(initial_colors)\n        self.marked_set = set(marked_points)\n        \n        # Simulate one full period (at most N steps for the state to cycle in a simple circle)\n        self.period = self.N\n        self.net_colors = []\n        state = initial_colors[:]\n        \n        for _ in range(self.period):\n            # Compute net before step\n            white = sum(1 for c in state if c == 0)\n            black = self.N - white\n            self.net_colors.append((white - black) / self.N)\n            \n            # Perform one step\n            state = [state[-1]] + state[:-1]\n            for mark in self.marked_set:\n                state[mark] = 1 - state[mark]\n        \n        self.time = 0\n    \n    def step(self):\n        self.time += 1\n    \n    def color(self):\n        return self.net_colors[self.time % self.period]",
+     "explanation": "The solution uses precomputation to achieve O(1) color lookup.\n\nIn the basic approach, we simulate the system once for one full period (at most N steps, since after N rotations the geometric arrangement returns, and color flips are deterministic). We store the net color (white - black) / N at each time step.\n\nInitialization:\n1. Record the initial state and marked points.\n2. Run a simulation loop for N steps (or until we detect a cycle).\n3. At each step, compute the net color and store it in net_colors array.\n4. Perform one rotation and flip colors at marked points.\n5. Store the period length.\n\nstep() function:\nSimply increment an internal time counter. We don't need to mutate state if we only care about querying color().\n\ncolor() function:\nUse modular arithmetic to index into the precomputed net_colors array: return net_colors[time % period]. This is O(1).\n\nOptimizations:\n- If marked_points is empty, the colors never change, so the period is 1.\n- The actual period might be less than N if the system exhibits symmetry. Detect this by checking if state repeats.\n- If the system is chaotic or has a long period, N steps is a reasonable upper bound for most practical scenarios.",
+     "language": "Python"
+    },
+    "similar_questions": [
+     {
+      "question": "Given N people sitting in a circle, each with a hat (red or blue), and K positions where hats flip color each round, how many rounds until the pattern repeats?",
+      "what_changes": "Focuses on period detection rather than querying the net state; requires cycle-finding rather than just memoization."
+     },
+     {
+      "question": "Balls move in a circle, and whenever a ball passes a marked point, its velocity changes (not just color). Compute the total velocity of all balls in O(1).",
+      "what_changes": "Extends to continuous or vector-valued state; requires summing velocities as an invariant instead of color difference."
+     },
+     {
+      "question": "N points on a circle, each holding a value (integer). Every step, values rotate and each value at a marked point increments by 1. Query sum of all values in O(1).",
+      "what_changes": "Generalizes flipping to increment; still periodic, still precomputable, but requires understanding how increments interact with rotation."
+     }
+    ],
+    "skills_tested": [
+     "State management and circular data structures",
+     "Efficient simulation of continuous processes",
+     "Mathematical optimization and memoization",
+     "Understanding invariants in dynamic systems",
+     "Modular arithmetic"
+    ],
+    "topic": "Circular Array Transformations with Marked Positions",
+    "why_asked": "Interviewers often ask this because it tests whether you can recognize that tracking entire state arrays may be unnecessary. The key insight—that the net color difference follows a mathematical pattern—separates candidates who blindly simulate from those who look for optimization opportunities. This is valuable in systems programming, physics simulations, and financial modeling where naive approaches become intractable."
+   },
+   "prep_for": "3f1080297037",
+   "question": "You have N points arranged in a circle, each holding a ball that is either white or black. At each time step, all balls move one position clockwise. When a ball leaves one of M marked points, it flips color. Write a function `step()` that performs one update. Write a function `color()` that returns (white_count - black_count) / N in O(1) time.",
+   "status": "approved",
+   "subcategory": "Simulation",
+   "technology": [],
+   "title": "Coding — Kac Ring Simulation"
+  },
   "q-7f616328d6": {
    "category": "SQL",
    "concept_key": "sargable predicates functions",
@@ -1737,6 +2056,25 @@
    "subcategory": "Unit Testing",
    "technology": [],
    "title": "Coding — Testing Filter and Sort Logic"
+  },
+  "q-968b439eab": {
+   "category": "SQL",
+   "concept_key": "join types inner left full",
+   "created": "2026-12-21",
+   "difficulty": "Easy",
+   "edited": false,
+   "id": "q-968b439eab",
+   "merged_into": null,
+   "prep": null,
+   "prep_for": null,
+   "question": "Explain the differences between INNER, LEFT, and FULL joins with one sentence each and an example. Mention the common pitfall when joining one-to-many tables.",
+   "status": "pending",
+   "subcategory": "Joins",
+   "technology": [
+    "SQL",
+    "PostgreSQL"
+   ],
+   "title": "SQL — Types of joins"
   },
   "q-9bc637b761": {
    "category": "Coding",
@@ -2045,6 +2383,25 @@
    ],
    "title": "System Design — Kubernetes Upgrade Troubleshooting"
   },
+  "q-a623f28d96": {
+   "category": "SQL",
+   "concept_key": "count by status filter conditional aggregate",
+   "created": "2026-12-21",
+   "difficulty": "Medium",
+   "edited": false,
+   "id": "q-a623f28d96",
+   "merged_into": null,
+   "prep": null,
+   "prep_for": null,
+   "question": "Write a query to count paid and refunded orders per customer in one query. Use this schema: customers(customer_id, name, city), orders(order_id, customer_id, order_date, amount, status).",
+   "status": "pending",
+   "subcategory": "Aggregation",
+   "technology": [
+    "SQL",
+    "PostgreSQL"
+   ],
+   "title": "SQL — Conditional aggregation by status"
+  },
   "q-b36415f49c": {
    "category": "Python",
    "concept_key": "streaming event aggregation memory efficient",
@@ -2171,6 +2528,25 @@
    ],
    "title": "JavaScript — Controlled vs uncontrolled components"
   },
+  "q-c5ecdd4e52": {
+   "category": "System Design",
+   "concept_key": "kubernetes node upgrade pod disruption",
+   "created": "2026-12-21",
+   "difficulty": "Hard",
+   "edited": false,
+   "id": "q-c5ecdd4e52",
+   "merged_into": null,
+   "prep": null,
+   "prep_for": null,
+   "question": "A 3-replica critical API goes completely offline during an automated cluster node upgrade. Explain why this happened and what configuration changes would prevent it.",
+   "status": "pending",
+   "subcategory": "Kubernetes, High Availability",
+   "technology": [
+    "Kubernetes",
+    "DevOps"
+   ],
+   "title": "System Design — Kubernetes pod disruption during node upgrade"
+  },
   "q-c8cf91d1cd": {
    "category": "Python",
    "concept_key": "args kwargs",
@@ -2188,6 +2564,25 @@
     "Python"
    ],
    "title": "Python — *args and **kwargs"
+  },
+  "q-caa0a3b3a7": {
+   "category": "SQL",
+   "concept_key": "top row per group deduplication",
+   "created": "2026-12-21",
+   "difficulty": "Medium",
+   "edited": false,
+   "id": "q-caa0a3b3a7",
+   "merged_into": null,
+   "prep": null,
+   "prep_for": null,
+   "question": "Write a query to get the latest order per customer (deduplication). Use this schema: customers(customer_id, name, city), orders(order_id, customer_id, order_date, amount, status).",
+   "status": "pending",
+   "subcategory": "Window Functions",
+   "technology": [
+    "SQL",
+    "PostgreSQL"
+   ],
+   "title": "SQL — Latest row per group"
   },
   "q-d0215b1d52": {
    "category": "Coding",
@@ -2319,6 +2714,22 @@
     "Entity Framework"
    ],
    "title": "Coding — IQueryable vs IEnumerable"
+  },
+  "q-e3c284a25b": {
+   "category": "Coding",
+   "concept_key": "kac ring k step",
+   "created": "2026-12-21",
+   "difficulty": "Hard",
+   "edited": false,
+   "id": "q-e3c284a25b",
+   "merged_into": null,
+   "prep": null,
+   "prep_for": null,
+   "question": "Given the Kac ring problem (N points on a circle, balls moving clockwise and flipping color when leaving marked points), write an O(1) function `kstep()` that computes the state after k steps without iterating k times.",
+   "status": "pending",
+   "subcategory": "Optimization",
+   "technology": [],
+   "title": "Coding — Kac Ring K-Step Optimization"
   },
   "q-e4aedac55a": {
    "category": "Data Engineering",
@@ -3077,6 +3488,136 @@
    "status": "approved",
    "url": "https://dev.to/naveens16/kubernetes-interview-prep-why-workloads-break-after-a-kubernetes-upgrade-4e8b"
   },
+  "r-2300d0c34b00": {
+   "asked_in_interview": false,
+   "band": "review",
+   "bank_matches": [],
+   "classification": {
+    "class": "B",
+    "reason": "This is a list of interview questions with worked answers and explanations. While it includes some framing about what interviewers test and study advice, the core content is a curated collection of specific interview questions (7 SQL questions shown, with more implied) with detailed answers. It is not a first-person account of the author's own interview experience.",
+    "recruiting_ad": false,
+    "selling_course": false,
+    "seo_list": false,
+    "states_specific_questions": true
+   },
+   "company": null,
+   "company_evidence": null,
+   "company_name": null,
+   "confidence": 54,
+   "confidence_parts": [
+    "+50 class B (question_list)",
+    "+4 source date known"
+   ],
+   "decided_at": null,
+   "decided_by": null,
+   "decision_note": null,
+   "discovered": "2026-12-21",
+   "evidence": "`WHERE` filters rows before grouping. `HAVING` filters groups after aggregation.",
+   "flags": [],
+   "id": "r-2300d0c34b00",
+   "interview_stage": null,
+   "interview_year": null,
+   "last_seen": "2026-12-21",
+   "notes": [
+    "extractor: Classic screening question. Good answer includes order of execution: filter rows, group, filter groups."
+   ],
+   "possible_duplicates": [],
+   "proposed": {
+    "category": "SQL",
+    "concept_key": "where having execution order",
+    "difficulty": "Easy",
+    "question": "Explain the difference between WHERE and HAVING clauses in SQL, including the order of execution.",
+    "subcategory": "Query Filtering",
+    "technology": [
+     "SQL",
+     "PostgreSQL"
+    ],
+    "title": "SQL — WHERE vs HAVING"
+   },
+   "provider": "devto",
+   "query": "tag:interview",
+   "question_id": "q-7d0dc2ceb1",
+   "role": null,
+   "role_evidence": null,
+   "role_name": null,
+   "source_date": "2026-12-21",
+   "source_title": "Data Analyst Interview Questions: What Gets Asked and How to Answer It",
+   "source_type": "blog",
+   "stage_evidence": null,
+   "status": "pending",
+   "url": "https://dev.to/user_practon/data-analyst-interview-questions-what-gets-asked-and-how-to-answer-it-39j9"
+  },
+  "r-2326a3e2ddbf": {
+   "asked_in_interview": false,
+   "band": "low",
+   "bank_matches": [],
+   "classification": {
+    "class": "B",
+    "reason": "This is a list of interview questions with worked answers and explanations. While it includes some framing about what interviewers test and study advice, the core content is a curated collection of specific interview questions (7 SQL questions shown, with more implied) with detailed answers. It is not a first-person account of the author's own interview experience.",
+    "recruiting_ad": false,
+    "selling_course": false,
+    "seo_list": false,
+    "states_specific_questions": true
+   },
+   "company": null,
+   "company_evidence": null,
+   "company_name": null,
+   "confidence": 44,
+   "confidence_parts": [
+    "+50 class B (question_list)",
+    "+4 source date known",
+    "-10 too close to the source wording"
+   ],
+   "decided_at": null,
+   "decided_by": null,
+   "decision_note": null,
+   "discovered": "2026-12-21",
+   "evidence": "Find each customer's second-highest order.",
+   "flags": [
+    "too_close_to_source"
+   ],
+   "id": "r-2326a3e2ddbf",
+   "interview_stage": null,
+   "interview_year": null,
+   "last_seen": "2026-12-21",
+   "notes": [
+    "practice question shares 14 consecutive words with the source; rewrite before approving",
+    "extractor: Notice differences between ROW_NUMBER, RANK, and DENSE_RANK when there are ties."
+   ],
+   "possible_duplicates": [
+    {
+     "how": "model said different",
+     "id": "q-39b2c5131a",
+     "question": "Write a query to find all customers who have never placed an order. Use this schema: customers(customer_id, name, city), orders(order_id, customer_id, order_date, amount, status).",
+     "similarity": 0.6,
+     "title": "SQL — Customers with no orders"
+    }
+   ],
+   "proposed": {
+    "category": "SQL",
+    "concept_key": "second highest value window function",
+    "difficulty": "Medium",
+    "question": "Write a query to find each customer's second-highest order amount. Use this schema: customers(customer_id, name, city), orders(order_id, customer_id, order_date, amount, status). Explain your choice between ROW_NUMBER, RANK, and DENSE_RANK.",
+    "subcategory": "Window Functions",
+    "technology": [
+     "SQL",
+     "PostgreSQL"
+    ],
+    "title": "SQL — Second highest value per group"
+   },
+   "provider": "devto",
+   "query": "tag:interview",
+   "question_id": "q-07245eb182",
+   "role": null,
+   "role_evidence": null,
+   "role_name": null,
+   "source_date": "2026-12-21",
+   "source_title": "Data Analyst Interview Questions: What Gets Asked and How to Answer It",
+   "source_type": "blog",
+   "stage_evidence": null,
+   "status": "pending",
+   "url": "https://dev.to/user_practon/data-analyst-interview-questions-what-gets-asked-and-how-to-answer-it-39j9"
+  },
   "r-275074d8f7bd": {
    "asked_in_interview": false,
    "band": "low",
@@ -3224,7 +3765,7 @@
    "id": "r-318b86f39c1f",
    "interview_stage": null,
    "interview_year": null,
-   "last_seen": "2026-12-15",
+   "last_seen": "2026-12-21",
    "notes": [
     "interview year 2026 dropped: not stated in the source",
     "extractor: Follow-up question requiring comparison of multiple anomaly detection techniques and their trade-offs."
@@ -3378,6 +3919,152 @@
    "status": "pending",
    "url": "https://dev.to/tdudhatra/top-react-js-interview-questions-and-answers-2026-55h6"
   },
+  "r-3f0be3853eed": {
+   "asked_in_interview": false,
+   "band": "low",
+   "bank_matches": [],
+   "classification": {
+    "class": "B",
+    "reason": "This is a list of interview questions with worked answers and explanations. While it includes some framing about what interviewers test and study advice, the core content is a curated collection of specific interview questions (7 SQL questions shown, with more implied) with detailed answers. It is not a first-person account of the author's own interview experience.",
+    "recruiting_ad": false,
+    "selling_course": false,
+    "seo_list": false,
+    "states_specific_questions": true
+   },
+   "company": null,
+   "company_evidence": null,
+   "company_name": null,
+   "confidence": 44,
+   "confidence_parts": [
+    "+50 class B (question_list)",
+    "+4 source date known",
+    "-10 too close to the source wording"
+   ],
+   "decided_at": null,
+   "decided_by": null,
+   "decision_note": null,
+   "discovered": "2026-12-21",
+   "evidence": "Calculate month-over-month revenue change.",
+   "flags": [
+    "too_close_to_source"
+   ],
+   "id": "r-3f0be3853eed",
+   "interview_stage": null,
+   "interview_year": null,
+   "last_seen": "2026-12-21",
+   "notes": [
+    "practice question shares 14 consecutive words with the source; rewrite before approving",
+    "extractor: The first month has no previous month, so change is NULL. Mention this before interviewer asks."
+   ],
+   "possible_duplicates": [
+    {
+     "how": "model said different",
+     "id": "q-39b2c5131a",
+     "question": "Write a query to find all customers who have never placed an order. Use this schema: customers(customer_id, name, city), orders(order_id, customer_id, order_date, amount, status).",
+     "similarity": 0.634,
+     "title": "SQL — Customers with no orders"
+    },
+    {
+     "how": "model said different",
+     "id": "q-caa0a3b3a7",
+     "question": "Write a query to get the latest order per customer (deduplication). Use this schema: customers(customer_id, name, city), orders(order_id, customer_id, order_date, amount, status).",
+     "similarity": 0.562,
+     "title": "SQL — Latest row per group"
+    }
+   ],
+   "proposed": {
+    "category": "SQL",
+    "concept_key": "month-over-month change lag window",
+    "difficulty": "Medium",
+    "question": "Write a query to calculate month-over-month revenue change. The order_date column is a date type. Use this schema: customers(customer_id, name, city), orders(order_id, customer_id, order_date, amount, status). Note which months will have NULL values and explain why.",
+    "subcategory": "Window Functions",
+    "technology": [
+     "SQL",
+     "PostgreSQL"
+    ],
+    "title": "SQL — Month-over-month revenue change"
+   },
+   "provider": "devto",
+   "query": "tag:interview",
+   "question_id": "q-591460096b",
+   "role": null,
+   "role_evidence": null,
+   "role_name": null,
+   "source_date": "2026-12-21",
+   "source_title": "Data Analyst Interview Questions: What Gets Asked and How to Answer It",
+   "source_type": "blog",
+   "stage_evidence": null,
+   "status": "pending",
+   "url": "https://dev.to/user_practon/data-analyst-interview-questions-what-gets-asked-and-how-to-answer-it-39j9"
+  },
+  "r-45449c5bfee9": {
+   "asked_in_interview": true,
+   "band": "clear",
+   "bank_matches": [],
+   "classification": {
+    "class": "A",
+    "reason": "This is a first-person account of the author's own interview experience at Voleon, written as a guide based on their interview process. While it contains general advice and patterns, it is grounded in the author's direct experience and includes specific problems they were asked (the Kac ring simulation and Berkeley Exchange trading problem).",
+    "recruiting_ad": false,
+    "selling_course": false,
+    "seo_list": false,
+    "states_specific_questions": true
+   },
+   "company": "voleon",
+   "company_evidence": "Voleon interview process",
+   "company_name": "Voleon",
+   "confidence": 93,
+   "confidence_parts": [
+    "+60 class A (first_person_experience)",
+    "+15 source says it was asked in an interview",
+    "+8 company attributed with evidence",
+    "+6 role attributed with evidence",
+    "+4 source date known"
+   ],
+   "decided_at": null,
+   "decided_by": null,
+   "decision_note": null,
+   "discovered": "2026-12-21",
+   "evidence": "Part 2 asked for an O(1) `kstep()`.",
+   "flags": [],
+   "id": "r-45449c5bfee9",
+   "interview_stage": null,
+   "interview_year": null,
+   "last_seen": "2026-12-21",
+   "notes": [
+    "stage 'Online Assessment' dropped: its evidence is not in the source",
+    "extractor: Second part of multi-part simulation. Requires finding a closed-form solution or linear-time shortcut rather than naive iteration."
+   ],
+   "possible_duplicates": [
+    {
+     "how": "model said different",
+     "id": "q-7d482a7fcd",
+     "question": "You have N points arranged in a circle, each holding a ball that is either white or black. At each time step, all balls move one position clockwise. When a ball leaves one of M marked points, it flips color. Write a function `step()` that performs one update. Write a function `color()` that returns (white_count - black_count) / N in O(1) time.",
+     "similarity": 0.583,
+     "title": "Coding — Kac Ring Simulation"
+    }
+   ],
+   "proposed": {
+    "category": "Coding",
+    "concept_key": "kac ring k step",
+    "difficulty": "Hard",
+    "question": "Given the Kac ring problem (N points on a circle, balls moving clockwise and flipping color when leaving marked points), write an O(1) function `kstep()` that computes the state after k steps without iterating k times.",
+    "subcategory": "Optimization",
+    "technology": [],
+    "title": "Coding — Kac Ring K-Step Optimization"
+   },
+   "provider": "devto",
+   "query": "tag:interview",
+   "question_id": "q-e3c284a25b",
+   "role": "software",
+   "role_evidence": "Software and quantitative-developer candidates code at every technical step",
+   "role_name": "Software",
+   "source_date": "2026-12-20",
+   "source_title": "Voleon Interview Process & Questions",
+   "source_type": "blog",
+   "stage_evidence": null,
+   "status": "pending",
+   "url": "https://dev.to/kevin2023code/voleon-interview-process-questions-1d85"
+  },
   "r-45fb7aaeb526": {
    "asked_in_interview": false,
    "band": "low",
@@ -3530,7 +4217,7 @@
    "id": "r-46a4617f5fb2",
    "interview_stage": null,
    "interview_year": null,
-   "last_seen": "2026-12-15",
+   "last_seen": "2026-12-21",
    "notes": [
     "practice question shares 11 consecutive words with the source; rewrite before approving"
    ],
@@ -3653,7 +4340,7 @@
    "id": "r-48041dd88074",
    "interview_stage": null,
    "interview_year": null,
-   "last_seen": "2026-12-15",
+   "last_seen": "2026-12-21",
    "notes": [
     "extractor: The author implemented this using breadth-first search and optimized it using bit manipulation (SWAR/bit twiddling) to count character differences between words."
    ],
@@ -3889,7 +4576,7 @@
    "id": "r-4da24aa4965a",
    "interview_stage": null,
    "interview_year": null,
-   "last_seen": "2026-12-15",
+   "last_seen": "2026-12-21",
    "notes": [
     "extractor: Question focuses on understanding architectural trade-offs and the importance of early design decisions in long-term system maintainability."
    ],
@@ -4123,7 +4810,7 @@
    "id": "r-57a5fc0b08dc",
    "interview_stage": null,
    "interview_year": null,
-   "last_seen": "2026-12-15",
+   "last_seen": "2026-12-21",
    "notes": [
     "interview year 2026 dropped: not stated in the source",
     "extractor: Deep-dive debugging question exploring system observability and reliability patterns."
@@ -4488,7 +5175,7 @@
    "id": "r-5d7eb0898011",
    "interview_stage": null,
    "interview_year": null,
-   "last_seen": "2026-12-15",
+   "last_seen": "2026-12-21",
    "notes": [
     "interview year 2026 dropped: not stated in the source",
     "practice question shares 14 consecutive words with the source; rewrite before approving",
@@ -4866,6 +5553,65 @@
    "status": "pending",
    "url": "https://dev.to/firmwareprep/15-embedded-interview-questions-that-trip-up-strong-candidates-3hho"
   },
+  "r-7bfd5fd542b3": {
+   "asked_in_interview": false,
+   "band": "review",
+   "bank_matches": [],
+   "classification": {
+    "class": "B",
+    "reason": "This is a list of interview questions with worked answers and explanations. While it includes some framing about what interviewers test and study advice, the core content is a curated collection of specific interview questions (7 SQL questions shown, with more implied) with detailed answers. It is not a first-person account of the author's own interview experience.",
+    "recruiting_ad": false,
+    "selling_course": false,
+    "seo_list": false,
+    "states_specific_questions": true
+   },
+   "company": null,
+   "company_evidence": null,
+   "company_name": null,
+   "confidence": 54,
+   "confidence_parts": [
+    "+50 class B (question_list)",
+    "+4 source date known"
+   ],
+   "decided_at": null,
+   "decided_by": null,
+   "decision_note": null,
+   "discovered": "2026-12-21",
+   "evidence": "What is the difference between INNER, LEFT and FULL joins?",
+   "flags": [],
+   "id": "r-7bfd5fd542b3",
+   "interview_stage": null,
+   "interview_year": null,
+   "last_seen": "2026-12-21",
+   "notes": [
+    "extractor: Follow-up: joining one-to-many tables multiplies rows, so aggregates like SUM can be inflated after joins."
+   ],
+   "possible_duplicates": [],
+   "proposed": {
+    "category": "SQL",
+    "concept_key": "join types inner left full",
+    "difficulty": "Easy",
+    "question": "Explain the differences between INNER, LEFT, and FULL joins with one sentence each and an example. Mention the common pitfall when joining one-to-many tables.",
+    "subcategory": "Joins",
+    "technology": [
+     "SQL",
+     "PostgreSQL"
+    ],
+    "title": "SQL — Types of joins"
+   },
+   "provider": "devto",
+   "query": "tag:interview",
+   "question_id": "q-968b439eab",
+   "role": null,
+   "role_evidence": null,
+   "role_name": null,
+   "source_date": "2026-12-21",
+   "source_title": "Data Analyst Interview Questions: What Gets Asked and How to Answer It",
+   "source_type": "blog",
+   "stage_evidence": null,
+   "status": "pending",
+   "url": "https://dev.to/user_practon/data-analyst-interview-questions-what-gets-asked-and-how-to-answer-it-39j9"
+  },
   "r-7fb6763acf1c": {
    "asked_in_interview": true,
    "band": "review",
@@ -5075,7 +5821,7 @@
    "id": "r-8505f4b4b0d2",
    "interview_stage": null,
    "interview_year": 2026,
-   "last_seen": "2026-12-15",
+   "last_seen": "2026-12-21",
    "notes": [
     "extractor: Follow-up topics included: deque vs list, heapq, defaultdict, OrderedDict, Counter, bisect, threading vs multiprocessing, asyncio, Redis, Bloom Filter, HyperLogLog. An even harder variant asked about processing 10 billion events/day using K"
    ],
@@ -5557,7 +6303,7 @@
    "id": "r-9d1209bed20a",
    "interview_stage": null,
    "interview_year": null,
-   "last_seen": "2026-12-15",
+   "last_seen": "2026-12-21",
    "notes": [
     "extractor: Candidate reported they could not answer convincingly when probed. Question focused on testing ability to think clearly under constraints and ambiguity."
    ],
@@ -5731,7 +6477,7 @@
    "id": "r-aefbc4db64b4",
    "interview_stage": null,
    "interview_year": null,
-   "last_seen": "2026-12-15",
+   "last_seen": "2026-12-21",
    "notes": [
     "interview year 2026 dropped: not stated in the source",
     "extractor: Question focused on practical strategies for replicating production data complexity and volume in non-production environments for dashboard testing and validation."
@@ -5762,6 +6508,66 @@
    "stage_evidence": null,
    "status": "approved",
    "url": "https://paddyspeaks.com/interview.app/submit?submission=29d472b0bc558918"
+  },
+  "r-b1bcc2f689ca": {
+   "asked_in_interview": true,
+   "band": "clear",
+   "bank_matches": [],
+   "classification": {
+    "class": "A",
+    "reason": "This is a first-person account of the author's own interview experience at Voleon, written as a guide based on their interview process. While it contains general advice and patterns, it is grounded in the author's direct experience and includes specific problems they were asked (the Kac ring simulation and Berkeley Exchange trading problem).",
+    "recruiting_ad": false,
+    "selling_course": false,
+    "seo_list": false,
+    "states_specific_questions": true
+   },
+   "company": "voleon",
+   "company_evidence": "Voleon interview process",
+   "company_name": "Voleon",
+   "confidence": 93,
+   "confidence_parts": [
+    "+60 class A (first_person_experience)",
+    "+15 source says it was asked in an interview",
+    "+8 company attributed with evidence",
+    "+6 role attributed with evidence",
+    "+4 source date known"
+   ],
+   "decided_at": "2026-12-21",
+   "decided_by": "auto (confidence ≥ 70)",
+   "decision_note": null,
+   "discovered": "2026-12-21",
+   "evidence": "The software version was a Kac ring: N points on a circle hold white balls, all balls move one place clockwise per step, and a ball leaving one of M marked points flips color. Part 1 asked for `step()",
+   "flags": [],
+   "id": "r-b1bcc2f689ca",
+   "interview_stage": null,
+   "interview_year": null,
+   "last_seen": "2026-12-21",
+   "notes": [
+    "stage 'Online Assessment' dropped: its evidence is not in the source",
+    "extractor: Part of a multi-part simulation where later parts extend earlier code. Candidates should trace through the update rule by hand before coding to avoid off-by-one errors and mistakes in update ordering."
+   ],
+   "possible_duplicates": [],
+   "proposed": {
+    "category": "Coding",
+    "concept_key": "kac ring simulation",
+    "difficulty": "Medium",
+    "question": "You have N points arranged in a circle, each holding a ball that is either white or black. At each time step, all balls move one position clockwise. When a ball leaves one of M marked points, it flips color. Write a function `step()` that performs one update. Write a function `color()` that returns (white_count - black_count) / N in O(1) time.",
+    "subcategory": "Simulation",
+    "technology": [],
+    "title": "Coding — Kac Ring Simulation"
+   },
+   "provider": "devto",
+   "query": "tag:interview",
+   "question_id": "q-7d482a7fcd",
+   "role": "software",
+   "role_evidence": "Software and quantitative-developer candidates code at every technical step",
+   "role_name": "Software",
+   "source_date": "2026-12-20",
+   "source_title": "Voleon Interview Process & Questions",
+   "source_type": "blog",
+   "stage_evidence": null,
+   "status": "approved",
+   "url": "https://dev.to/kevin2023code/voleon-interview-process-questions-1d85"
   },
   "r-b390262ab067": {
    "asked_in_interview": false,
@@ -5880,6 +6686,70 @@
    "stage_evidence": null,
    "status": "pending",
    "url": "https://dev.to/kirandeepjassalcrypto/sql-server-interview-questions-for-senior-developers-in-2026-execution-plans-indexing-locking--5gd7"
+  },
+  "r-ba8a7b1f47bf": {
+   "asked_in_interview": false,
+   "band": "review",
+   "bank_matches": [],
+   "classification": {
+    "class": "A",
+    "reason": "This is a first-person account from the author's perspective about their own understanding and experience with Kubernetes interview scenarios. The author walks through a specific problem they encountered in interviews, explains their analysis of root causes, and provides their troubleshooting methodology and solutions.",
+    "recruiting_ad": false,
+    "selling_course": false,
+    "seo_list": false,
+    "states_specific_questions": true
+   },
+   "company": null,
+   "company_evidence": null,
+   "company_name": null,
+   "confidence": 54,
+   "confidence_parts": [
+    "+60 class A (first_person_experience)",
+    "+4 source date known",
+    "-10 too close to the source wording"
+   ],
+   "decided_at": null,
+   "decided_by": null,
+   "decision_note": null,
+   "discovered": "2026-12-21",
+   "evidence": "A 3-replica critical API goes completely offline during an automated cluster node upgrade. Why did this happen and how do you prevent it?",
+   "flags": [
+    "too_close_to_source"
+   ],
+   "id": "r-ba8a7b1f47bf",
+   "interview_stage": null,
+   "interview_year": null,
+   "last_seen": "2026-12-21",
+   "notes": [
+    "role 'DevOps, SRE, or Platform Engineer' dropped: its evidence is not in the source",
+    "practice question shares 14 consecutive words with the source; rewrite before approving",
+    "extractor: This is a commonly encountered scenario in production systems. The root causes include: all pods scheduled on the same node, missing PodDisruptionBudget configuration, and slow startup or broken readiness probes. Troubleshooting involves ch"
+   ],
+   "possible_duplicates": [],
+   "proposed": {
+    "category": "System Design",
+    "concept_key": "kubernetes node upgrade pod disruption",
+    "difficulty": "Hard",
+    "question": "A 3-replica critical API goes completely offline during an automated cluster node upgrade. Explain why this happened and what configuration changes would prevent it.",
+    "subcategory": "Kubernetes, High Availability",
+    "technology": [
+     "Kubernetes",
+     "DevOps"
+    ],
+    "title": "System Design — Kubernetes pod disruption during node upgrade"
+   },
+   "provider": "devto",
+   "query": "tag:interview",
+   "question_id": "q-c5ecdd4e52",
+   "role": null,
+   "role_evidence": null,
+   "role_name": null,
+   "source_date": "2026-12-21",
+   "source_title": "Kubernetes Interview Prep: Why Your 3-Replica API Died During a Node Upgrade",
+   "source_type": "blog",
+   "stage_evidence": null,
+   "status": "pending",
+   "url": "https://dev.to/naveens16/kubernetes-interview-prep-why-your-3-replica-api-died-during-a-node-upgrade-3596"
   },
   "r-baa27809dcc4": {
    "asked_in_interview": false,
@@ -6030,7 +6900,7 @@
    "id": "r-bcb70c2ccf01",
    "interview_stage": null,
    "interview_year": null,
-   "last_seen": "2026-12-15",
+   "last_seen": "2026-12-21",
    "notes": [
     "extractor: Candidate reported they could not answer convincingly when probed. Question focused on testing ability to think clearly under constraints and ambiguity."
    ],
@@ -6175,6 +7045,78 @@
    "status": "pending",
    "url": "https://dev.to/tdudhatra/top-javascript-interview-questions-and-answers-2026-3d9e"
   },
+  "r-c70b9b7046c7": {
+   "asked_in_interview": true,
+   "band": "strong",
+   "bank_matches": [
+    {
+     "id": "co_sql_305-0135",
+     "similarity": 0.917,
+     "title": "Query for Top N per Group Without Window Functions"
+    },
+    {
+     "id": "co_sql_305-0156",
+     "similarity": 0.8,
+     "title": "Query for Top N per Group"
+    }
+   ],
+   "classification": {
+    "class": "B",
+    "reason": "This is a list of interview questions with detailed explanations and SQL solutions. While it includes some educational content about window functions, the primary purpose is to present specific interview questions (the top-N per group problem and three common follow-up questions) with their answers.",
+    "recruiting_ad": false,
+    "selling_course": false,
+    "seo_list": false,
+    "states_specific_questions": true
+   },
+   "company": null,
+   "company_evidence": null,
+   "company_name": null,
+   "confidence": 75,
+   "confidence_parts": [
+    "+50 class B (question_list)",
+    "+15 source says it was asked in an interview",
+    "+6 role attributed with evidence",
+    "+4 source date known"
+   ],
+   "decided_at": "2026-12-21",
+   "decided_by": "auto (confidence ≥ 70)",
+   "decision_note": null,
+   "discovered": "2026-12-21",
+   "evidence": "\"Return the highest sale in each region\" is probably the most common window-function question in data analyst and analytics engineering interviews.",
+   "flags": [],
+   "id": "r-c70b9b7046c7",
+   "interview_stage": null,
+   "interview_year": null,
+   "last_seen": "2026-12-21",
+   "notes": [
+    "extractor: Common follow-up questions include handling ties with RANK vs DENSE_RANK vs ROW_NUMBER, understanding WHERE clause execution order relative to window functions, and managing default frame specifications for running aggregates."
+   ],
+   "possible_duplicates": [],
+   "proposed": {
+    "category": "SQL",
+    "concept_key": "top n per group window functions",
+    "difficulty": "Medium",
+    "question": "Given a sales table with columns region, month, and amount, write a SQL query to return the highest sale amount in each region. The table has the following data: East region with sales of 100, 150, and 120 in months 2026-01, 2026-02, and 2026-03 respectively; West region with sales of 80, 80, and 200 in the same months. Use window functions to solve this.",
+    "subcategory": "Window Functions",
+    "technology": [
+     "SQL",
+     "Window Functions"
+    ],
+    "title": "SQL — Top-N per group with window functions"
+   },
+   "provider": "devto",
+   "query": "tag:interview",
+   "question_id": "q-36af5ccd9f",
+   "role": "data-analyst",
+   "role_evidence": "data analyst and analytics engineering interviews",
+   "role_name": "Data Analyst",
+   "source_date": "2026-12-20",
+   "source_title": "Top-N per group in SQL: the window-function interview question, with the exact output",
+   "source_type": "blog",
+   "stage_evidence": null,
+   "status": "approved",
+   "url": "https://dev.to/opsfreetools/top-n-per-group-in-sql-the-window-function-interview-question-with-the-exact-output-6cp"
+  },
   "r-c898ef344371": {
    "asked_in_interview": true,
    "band": "strong",
@@ -6206,7 +7148,7 @@
    "id": "r-c898ef344371",
    "interview_stage": null,
    "interview_year": null,
-   "last_seen": "2026-12-15",
+   "last_seen": "2026-12-21",
    "notes": [
     "extractor: Question tests understanding of dimensional modeling and fact table schema design decisions."
    ],
@@ -6408,6 +7350,90 @@
    "status": "pending",
    "url": "https://dev.to/tdudhatra/top-javascript-interview-questions-and-answers-2026-3d9e"
   },
+  "r-cf8638de68a1": {
+   "asked_in_interview": false,
+   "band": "low",
+   "bank_matches": [
+    {
+     "id": "co_sql_305-0156",
+     "similarity": 0.8,
+     "title": "Query for Top N per Group"
+    }
+   ],
+   "classification": {
+    "class": "B",
+    "reason": "This is a list of interview questions with worked answers and explanations. While it includes some framing about what interviewers test and study advice, the core content is a curated collection of specific interview questions (7 SQL questions shown, with more implied) with detailed answers. It is not a first-person account of the author's own interview experience.",
+    "recruiting_ad": false,
+    "selling_course": false,
+    "seo_list": false,
+    "states_specific_questions": true
+   },
+   "company": null,
+   "company_evidence": null,
+   "company_name": null,
+   "confidence": 44,
+   "confidence_parts": [
+    "+50 class B (question_list)",
+    "+4 source date known",
+    "-10 too close to the source wording"
+   ],
+   "decided_at": null,
+   "decided_by": null,
+   "decision_note": null,
+   "discovered": "2026-12-21",
+   "evidence": "Get the latest order per customer (deduplication).",
+   "flags": [
+    "too_close_to_source"
+   ],
+   "id": "r-cf8638de68a1",
+   "interview_stage": null,
+   "interview_year": null,
+   "last_seen": "2026-12-21",
+   "notes": [
+    "practice question shares 14 consecutive words with the source; rewrite before approving",
+    "extractor: This pattern covers deduplication, latest status, and first purchase. Learn until you can write without reference."
+   ],
+   "possible_duplicates": [
+    {
+     "how": "model said different",
+     "id": "q-39b2c5131a",
+     "question": "Write a query to find all customers who have never placed an order. Use this schema: customers(customer_id, name, city), orders(order_id, customer_id, order_date, amount, status).",
+     "similarity": 0.675,
+     "title": "SQL — Customers with no orders"
+    },
+    {
+     "how": "model said different",
+     "id": "q-07245eb182",
+     "question": "Write a query to find each customer's second-highest order amount. Use this schema: customers(customer_id, name, city), orders(order_id, customer_id, order_date, amount, status). Explain your choice between ROW_NUMBER, RANK, and DENSE_RANK.",
+     "similarity": 0.6,
+     "title": "SQL — Second highest value per group"
+    }
+   ],
+   "proposed": {
+    "category": "SQL",
+    "concept_key": "top row per group deduplication",
+    "difficulty": "Medium",
+    "question": "Write a query to get the latest order per customer (deduplication). Use this schema: customers(customer_id, name, city), orders(order_id, customer_id, order_date, amount, status).",
+    "subcategory": "Window Functions",
+    "technology": [
+     "SQL",
+     "PostgreSQL"
+    ],
+    "title": "SQL — Latest row per group"
+   },
+   "provider": "devto",
+   "query": "tag:interview",
+   "question_id": "q-caa0a3b3a7",
+   "role": null,
+   "role_evidence": null,
+   "role_name": null,
+   "source_date": "2026-12-21",
+   "source_title": "Data Analyst Interview Questions: What Gets Asked and How to Answer It",
+   "source_type": "blog",
+   "stage_evidence": null,
+   "status": "pending",
+   "url": "https://dev.to/user_practon/data-analyst-interview-questions-what-gets-asked-and-how-to-answer-it-39j9"
+  },
   "r-d267e8f5048d": {
    "asked_in_interview": false,
    "band": "low",
@@ -6557,7 +7583,7 @@
    "id": "r-d54f6085cbe6",
    "interview_stage": null,
    "interview_year": null,
-   "last_seen": "2026-12-15",
+   "last_seen": "2026-12-21",
    "notes": [
     "extractor: Candidate reported they could not answer convincingly when probed. Question focused on testing ability to think clearly under constraints and ambiguity."
    ],
@@ -6769,6 +7795,69 @@
    "stage_evidence": null,
    "status": "pending",
    "url": "https://dev.to/peakblick/python-interview-questions-with-model-answers-486f"
+  },
+  "r-dc6f9beb7e31": {
+   "asked_in_interview": false,
+   "band": "low",
+   "bank_matches": [],
+   "classification": {
+    "class": "B",
+    "reason": "This is a list of interview questions with worked answers and explanations. While it includes some framing about what interviewers test and study advice, the core content is a curated collection of specific interview questions (7 SQL questions shown, with more implied) with detailed answers. It is not a first-person account of the author's own interview experience.",
+    "recruiting_ad": false,
+    "selling_course": false,
+    "seo_list": false,
+    "states_specific_questions": true
+   },
+   "company": null,
+   "company_evidence": null,
+   "company_name": null,
+   "confidence": 44,
+   "confidence_parts": [
+    "+50 class B (question_list)",
+    "+4 source date known",
+    "-10 too close to the source wording"
+   ],
+   "decided_at": null,
+   "decided_by": null,
+   "decision_note": null,
+   "discovered": "2026-12-21",
+   "evidence": "Find customers who have never placed an order.",
+   "flags": [
+    "too_close_to_source"
+   ],
+   "id": "r-dc6f9beb7e31",
+   "interview_stage": null,
+   "interview_year": null,
+   "last_seen": "2026-12-21",
+   "notes": [
+    "practice question shares 14 consecutive words with the source; rewrite before approving",
+    "extractor: Explain why LEFT JOIN is used and why NOT IN can behave badly with NULL values."
+   ],
+   "possible_duplicates": [],
+   "proposed": {
+    "category": "SQL",
+    "concept_key": "find rows no match left join",
+    "difficulty": "Easy",
+    "question": "Write a query to find all customers who have never placed an order. Use this schema: customers(customer_id, name, city), orders(order_id, customer_id, order_date, amount, status).",
+    "subcategory": "Joins",
+    "technology": [
+     "SQL",
+     "PostgreSQL"
+    ],
+    "title": "SQL — Customers with no orders"
+   },
+   "provider": "devto",
+   "query": "tag:interview",
+   "question_id": "q-39b2c5131a",
+   "role": null,
+   "role_evidence": null,
+   "role_name": null,
+   "source_date": "2026-12-21",
+   "source_title": "Data Analyst Interview Questions: What Gets Asked and How to Answer It",
+   "source_type": "blog",
+   "stage_evidence": null,
+   "status": "pending",
+   "url": "https://dev.to/user_practon/data-analyst-interview-questions-what-gets-asked-and-how-to-answer-it-39j9"
   },
   "r-df7049a0be0a": {
    "asked_in_interview": false,
@@ -7126,6 +8215,157 @@
    "status": "pending",
    "url": "https://medium.com/@nirajthakare26/rag-basic-to-advance-interview-questions-53f296715627"
   },
+  "r-e713a514018d": {
+   "asked_in_interview": true,
+   "band": "strong",
+   "bank_matches": [],
+   "classification": {
+    "class": "A",
+    "reason": "This is a first-person account of the author's own interview experience at Voleon, written as a guide based on their interview process. While it contains general advice and patterns, it is grounded in the author's direct experience and includes specific problems they were asked (the Kac ring simulation and Berkeley Exchange trading problem).",
+    "recruiting_ad": false,
+    "selling_course": false,
+    "seo_list": false,
+    "states_specific_questions": true
+   },
+   "company": "voleon",
+   "company_evidence": "Voleon interview process",
+   "company_name": "Voleon",
+   "confidence": 87,
+   "confidence_parts": [
+    "+60 class A (first_person_experience)",
+    "+15 source says it was asked in an interview",
+    "+8 company attributed with evidence",
+    "+4 source date known"
+   ],
+   "decided_at": "2026-12-21",
+   "decided_by": "auto (confidence ≥ 70)",
+   "decision_note": null,
+   "discovered": "2026-12-21",
+   "evidence": "The quantitative version, set on a \"Berkeley Exchange,\" first tracked trade prints and answered volume queries, then added client orders capped at a percentage of the trailing minute's volume and fill",
+   "flags": [],
+   "id": "r-e713a514018d",
+   "interview_stage": null,
+   "interview_year": null,
+   "last_seen": "2026-12-21",
+   "notes": [
+    "role 'Quantitative Developer' dropped: its evidence does not name it",
+    "stage 'Online Assessment' dropped: its evidence is not in the source",
+    "extractor: Quantitative version runs for 90 minutes and has at least 3 parts. Candidates reported running out of time before Part 3. Focus on precise rule implementation: fill price, trailing window, and order of operations all affect correctness."
+   ],
+   "possible_duplicates": [],
+   "proposed": {
+    "category": "Coding",
+    "concept_key": "exchange order filling simulation",
+    "difficulty": "Hard",
+    "question": "On a fictional \"Berkeley Exchange,\" track trade prints and answer volume queries. Then extend the system to handle client orders with volume caps (at a percentage of the trailing minute's volume) that are filled at the previous trade price. Implement the order-filling logic correctly.",
+    "subcategory": "Simulation",
+    "technology": [],
+    "title": "Coding — Berkeley Exchange Order Filling"
+   },
+   "provider": "devto",
+   "query": "tag:interview",
+   "question_id": "q-426ba8bbbe",
+   "role": null,
+   "role_evidence": null,
+   "role_name": null,
+   "source_date": "2026-12-20",
+   "source_title": "Voleon Interview Process & Questions",
+   "source_type": "blog",
+   "stage_evidence": null,
+   "status": "approved",
+   "url": "https://dev.to/kevin2023code/voleon-interview-process-questions-1d85"
+  },
+  "r-e81f098defa0": {
+   "asked_in_interview": false,
+   "band": "low",
+   "bank_matches": [
+    {
+     "id": "co_sql_305-0138",
+     "similarity": 0.8,
+     "title": "Conditional Count with FILTER"
+    }
+   ],
+   "classification": {
+    "class": "B",
+    "reason": "This is a list of interview questions with worked answers and explanations. While it includes some framing about what interviewers test and study advice, the core content is a curated collection of specific interview questions (7 SQL questions shown, with more implied) with detailed answers. It is not a first-person account of the author's own interview experience.",
+    "recruiting_ad": false,
+    "selling_course": false,
+    "seo_list": false,
+    "states_specific_questions": true
+   },
+   "company": null,
+   "company_evidence": null,
+   "company_name": null,
+   "confidence": 44,
+   "confidence_parts": [
+    "+50 class B (question_list)",
+    "+4 source date known",
+    "-10 too close to the source wording"
+   ],
+   "decided_at": null,
+   "decided_by": null,
+   "decision_note": null,
+   "discovered": "2026-12-21",
+   "evidence": "Count paid and refunded orders per customer in one query.",
+   "flags": [
+    "too_close_to_source"
+   ],
+   "id": "r-e81f098defa0",
+   "interview_stage": null,
+   "interview_year": null,
+   "last_seen": "2026-12-21",
+   "notes": [
+    "practice question shares 14 consecutive words with the source; rewrite before approving",
+    "extractor: Uses FILTER clause for conditional aggregation in one pass."
+   ],
+   "possible_duplicates": [
+    {
+     "how": "model said different",
+     "id": "q-caa0a3b3a7",
+     "question": "Write a query to get the latest order per customer (deduplication). Use this schema: customers(customer_id, name, city), orders(order_id, customer_id, order_date, amount, status).",
+     "similarity": 0.75,
+     "title": "SQL — Latest row per group"
+    },
+    {
+     "how": "model said different",
+     "id": "q-39b2c5131a",
+     "question": "Write a query to find all customers who have never placed an order. Use this schema: customers(customer_id, name, city), orders(order_id, customer_id, order_date, amount, status).",
+     "similarity": 0.656,
+     "title": "SQL — Customers with no orders"
+    },
+    {
+     "how": "model said different",
+     "id": "q-07245eb182",
+     "question": "Write a query to find each customer's second-highest order amount. Use this schema: customers(customer_id, name, city), orders(order_id, customer_id, order_date, amount, status). Explain your choice between ROW_NUMBER, RANK, and DENSE_RANK.",
+     "similarity": 0.56,
+     "title": "SQL — Second highest value per group"
+    }
+   ],
+   "proposed": {
+    "category": "SQL",
+    "concept_key": "count by status filter conditional aggregate",
+    "difficulty": "Medium",
+    "question": "Write a query to count paid and refunded orders per customer in one query. Use this schema: customers(customer_id, name, city), orders(order_id, customer_id, order_date, amount, status).",
+    "subcategory": "Aggregation",
+    "technology": [
+     "SQL",
+     "PostgreSQL"
+    ],
+    "title": "SQL — Conditional aggregation by status"
+   },
+   "provider": "devto",
+   "query": "tag:interview",
+   "question_id": "q-a623f28d96",
+   "role": null,
+   "role_evidence": null,
+   "role_name": null,
+   "source_date": "2026-12-21",
+   "source_title": "Data Analyst Interview Questions: What Gets Asked and How to Answer It",
+   "source_type": "blog",
+   "stage_evidence": null,
+   "status": "pending",
+   "url": "https://dev.to/user_practon/data-analyst-interview-questions-what-gets-asked-and-how-to-answer-it-39j9"
+  },
   "r-e9b7e2a08af9": {
    "asked_in_interview": true,
    "band": "review",
@@ -7216,7 +8456,7 @@
    "id": "r-eb70466e6266",
    "interview_stage": null,
    "interview_year": null,
-   "last_seen": "2026-12-15",
+   "last_seen": "2026-12-21",
    "notes": [
     "interview year 2026 dropped: not stated in the source",
     "extractor: Follow-up questions include anomaly detection techniques (Z-score, Moving average, EWMA, Prophet, Isolation Forest, ML models) and deep-dive debugging scenario involving missing alerts. Bonus question asks for architecture adaptation to Dat"
@@ -7284,7 +8524,7 @@
    "id": "r-ece58431b034",
    "interview_stage": null,
    "interview_year": null,
-   "last_seen": "2026-12-15",
+   "last_seen": "2026-12-21",
    "notes": [
     "practice question shares 11 consecutive words with the source; rewrite before approving",
     "extractor: Multi-tenant IVR analytics platform for contact-center solutions provider. Involves complex requirements: schema drift handling, real-time and batch processing, tenant isolation, time zone handling, and performance optimization across widel"
