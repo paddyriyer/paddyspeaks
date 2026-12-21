@@ -7576,6 +7576,54 @@
       ],
       "answer": 1,
       "explanation": "Option 1 is correct because it uses soft enforcement (`enforced: false`) to prevent deployment blocks while still catching issues via warnings, the `warn_error_options` flag escalates warnings to failures during CI/CD, and the audit model provides visibility into actual schema drift without strict blocking. Option 0 is too rigid (enforced: true blocks deployments). Option 2 adds operational overhead. Option 3 uses freshness checks, which don't track schema changes."
+    },
+    {
+      "id": "ds-new-182",
+      "type": "single",
+      "topic": "CDC patterns",
+      "difficulty": "medium",
+      "added_date": "2026-12-21",
+      "prompt": "You're designing a CDC solution to replicate a MySQL database (1TB, 50K transactions/sec) to Snowflake. The source database has 200 tables with mixed primary key patterns, and you need sub-second latency for critical tables but can tolerate 5-minute staleness for analytics tables. Which CDC architecture minimizes operational overhead while meeting both SLAs?",
+      "options": [
+        "Use Debezium with MySQL binlog connector \u2192 Kafka \u2192 single Snowflake sink connector; partition Kafka topics by table name",
+        "Query-based CDC polling every 30 seconds for all tables; use Airflow to manage scheduling and state",
+        "Implement dual-write pattern at application layer for critical tables; query-based CDC for analytics tables",
+        "Use timestamp-based CDC with MAX(updated_at) for all tables; implement custom conflict resolution in Snowflake"
+      ],
+      "answer": 0,
+      "explanation": "Debezium with log-based CDC is the standard for high-throughput sources; Kafka partitioning by table enables independent scaling. Query-based CDC would struggle at 50K TPS, dual-writes violate consistency, and timestamp-based CDC creates data gaps during failures."
+    },
+    {
+      "id": "ds-new-183",
+      "type": "single",
+      "topic": "streaming vs batch",
+      "difficulty": "hard",
+      "added_date": "2026-12-21",
+      "prompt": "Your company ingests clickstream data (200M events/day) to power both a real-time personalization service (latency SLA: <500ms) and a daily cohort analysis job that requires exactly-once semantics and historical recomputation. You currently run a single Kafka \u2192 Spark Streaming pipeline. This approach is causing late-arriving data to corrupt cohort definitions. Which hybrid approach is most operationally sustainable?",
+      "options": [
+        "Split into two pipelines: Kafka \u2192 Spark Streaming (windows, 5min grace period) for personalization; Kafka \u2192 Spark batch (hourly, deduplication by event_id) for cohort analysis with separate checkpoints",
+        "Upgrade to Spark Structured Streaming with watermarking and trigger-once writes to Iceberg; run single materialized view for both use cases",
+        "Keep streaming pipeline; add nightly batch reprocessing with Spark SQL to overwrite cohort definitions from raw S3 parquet files",
+        "Use Kafka partitioning by user_id; run two independent Flink jobs with shared state backend for consistency"
+      ],
+      "answer": 2,
+      "explanation": "Nightly batch reprocessing from immutable S3 parquet files provides exactly-once guarantees and historical recomputation capability without operational complexity of dual pipelines. Option 0 creates duplicate infrastructure; option 1 risks state corruption; option 3 adds Flink operational overhead without solving exactly-once requirement."
+    },
+    {
+      "id": "ds-new-184",
+      "type": "single",
+      "topic": "reverse ETL",
+      "difficulty": "medium",
+      "added_date": "2026-12-21",
+      "prompt": "Your data warehouse identifies 2M high-churn customers daily (computed via dbt models in Snowflake) that must be synced to Salesforce CRM (rate limit: 50K records/hour) within 2 hours. The sync must be idempotent, handle failures gracefully, and avoid duplicate Salesforce API calls. Which implementation pattern best meets these requirements?",
+      "options": [
+        "Export dbt model results to S3 CSV; trigger Lambda to batch-upload to Salesforce in 50K chunks with exponential backoff and S3 state file for checkpointing",
+        "Use Stitch/Fivetran's reverse ETL feature with native Salesforce connector; configure hourly sync schedules with built-in deduplication",
+        "Stream Snowflake changes via Kafka to custom Python consumer; call Salesforce Bulk API v2 with job-based tracking and upsert by external_id field",
+        "Query Snowflake hourly via Airflow; use Salesforce SOQL to compare local vs remote records; upsert only deltas via REST API with retry queue"
+      ],
+      "answer": 1,
+      "explanation": "Stitch/Fivetran's reverse ETL is purpose-built for Salesforce syncs with built-in rate limiting, idempotency keys, and deduplication\u2014reducing operational overhead. Options 0 and 3 lack native deduplication safeguards; option 2 adds complexity without benefit over managed solutions for this SLA."
     }
   ]
 }

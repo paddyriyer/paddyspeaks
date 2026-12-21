@@ -10440,6 +10440,54 @@
       ],
       "answer": 1,
       "explanation": "The code resets `error_count = 0` only when `is_valid` is True, which is correct for tracking *consecutive* errors. However, the walrus operator is being used correctly here to both assign and evaluate. The actual issue is that the logic correctly implements consecutive error tracking, making option 3 the trap answer. In fact, this code works as intended\u2014the walrus operator elegantly validates and assigns in one expression, and the error counter properly tracks consecutive failures and resets on success."
+    },
+    {
+      "id": "py-new-261",
+      "type": "single",
+      "topic": "GIL",
+      "difficulty": "hard",
+      "added_date": "2026-12-21",
+      "prompt": "You're optimizing a data processing service that reads JSON events from a Kafka topic, deserializes them, and writes to a data warehouse. The service uses a thread pool with 16 threads. Profiling shows CPU usage at 25% despite high throughput on the Kafka consumer. Which of the following best explains the bottleneck and would most improve performance?",
+      "options": [
+        "The GIL is preventing true parallelism; replace thread pool with ProcessPoolExecutor and use multiprocessing.Queue for thread-safe IPC",
+        "The Kafka consumer is I/O-bound, so thread pool is appropriate; bottleneck is deserialization CPU overhead, which requires refactoring the JSON parser",
+        "Thread pool is correct for I/O-bound work; the low CPU usage indicates the warehouse connection pool is saturated, not the GIL",
+        "The GIL only affects CPU-bound code; since deserialization is mixed I/O and CPU, using asyncio with uvloop will bypass the GIL entirely"
+      ],
+      "answer": 0,
+      "explanation": "While Kafka consumption and warehouse writes are I/O-bound (where threads excel), JSON deserialization is CPU-bound. The GIL forces threads to serialize access to Python bytecode during CPU work, making the pool ineffective for deserialization. ProcessPoolExecutor with multiprocessing.Queue avoids the GIL by using separate Python processes. Option 1 correctly identifies this hybrid workload and provides the right solution."
+    },
+    {
+      "id": "py-new-262",
+      "type": "single",
+      "topic": "descriptors",
+      "difficulty": "medium",
+      "added_date": "2026-12-21",
+      "prompt": "You're building a data validation framework where column schemas define constraints (e.g., IntColumn with min/max bounds, StringColumn with regex). You need each schema instance to track access patterns\u2014logging every time a constraint is checked during validation. Which approach best implements this using descriptors?",
+      "options": [
+        "Define __get__ and __set__ in a descriptor class that wraps the constraint callable, logging calls when the descriptor is accessed as an instance attribute",
+        "Use __get_attribute__ in the schema class to intercept all attribute access and log constraint checks without descriptors",
+        "Implement descriptors with __set_name__ to bind column names, then use __get__ to return a wrapper function that logs and executes the constraint",
+        "Create a metaclass that generates descriptors dynamically for each constraint, logging in __init__ rather than __get__ to avoid overhead"
+      ],
+      "answer": 2,
+      "explanation": "Descriptors excel at intercepting attribute access with __get__. Using __set_name__ binds the column name at class definition time (enabling better logging context), and __get__ returns a wrapper function that logs access and executes the constraint. This provides clean separation of concerns: the descriptor manages access patterns while the returned wrapper handles constraint logic. Option 1 is incomplete (doesn't use __set_name__), Option 3 uses __get_attribute__ which is slower, and Option 4 adds unnecessary metaclass complexity."
+    },
+    {
+      "id": "py-new-263",
+      "type": "single",
+      "topic": "multiprocessing",
+      "difficulty": "medium",
+      "added_date": "2026-12-21",
+      "prompt": "You're distributing a feature computation job across 8 CPU cores using multiprocessing.Pool. Each task processes a batch of 10,000 rows and returns a dict with 50 computed features. After 2 hours, you observe that 6 cores remain at 100% CPU while 2 cores drop to idle every 30 seconds. What is the most likely cause and solution?",
+      "options": [
+        "One worker is slower due to cache-hostile memory access patterns; use affinity to pin workers to specific cores and balance task weights",
+        "Result pickling bottleneck\u2014the 50-feature dict causes IPC overhead that blocks workers; switch to numpy arrays and use mp.Queue with maxsize=1",
+        "Task distribution is uneven because one batch is I/O-bound while others are CPU-bound; use apply_async with callback instead of pool.map",
+        "Worker process initialization overhead; idle cores indicate work-stealing is failing, so pre-spawn all 8 processes and use multiprocessing.Manager for state sharing"
+      ],
+      "answer": 1,
+      "explanation": "Two workers dropping to idle every 30 seconds while others max out indicates that some workers are blocked waiting for results to be pickled/sent back through IPC, while others compute. The 50-feature dict requires heavy serialization. Switching to numpy arrays reduces pickling overhead significantly. Using mp.Queue with maxsize=1 creates backpressure, preventing fast workers from outpacing slow IPC. Option 0 addresses CPU variance but doesn't explain the periodic idling pattern. Option 2 conflates async calls with load balancing. Option 3 misidentifies the issue."
     }
   ]
 }

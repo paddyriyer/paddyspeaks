@@ -2237,6 +2237,38 @@
       ],
       "answer": 3,
       "explanation": "Option 3 is correct\u2014the choice between Parquet and ORC has negligible impact on real-time query performance for this use case. What matters far more are (1) approximate algorithms for high-cardinality metrics (option 1), (2) operational complexity and total cost of ownership (option 2), and (3) query pushdown and indexing strategies (option 3). File format becomes relevant only for batch load times and long-term storage efficiency, not sub-second dashboard latency."
+    },
+    {
+      "id": "dash-new-085",
+      "type": "single",
+      "topic": "real-time OLAP serving layers",
+      "difficulty": "hard",
+      "added_date": "2026-12-21",
+      "prompt": "You are designing a real-time dashboard for a fintech platform that needs sub-second latency on aggregations across 500M transactions per day. Your OLAP serving layer must handle 300 concurrent users querying revenue, transaction count, and approval rate by merchant, product, and time (down to 1-minute granularity). Which architectural choice best balances freshness, latency, and cost?",
+      "options": [
+        "Stream all events into a columnar in-memory cache (e.g., Apache Arrow) backed by Parquet snapshots, with a materialized view layer refreshing every 30 seconds",
+        "Use a time-series OLAP database (e.g., ClickHouse, QuestDB) with event deduplication and pre-aggregated rollups at 1-minute, 5-minute, and hourly granularities, querying the finest matching granule",
+        "Query a real-time data warehouse (e.g., Snowflake or BigQuery with streaming inserts) with aggressive caching at the BI tool layer and query result memoization",
+        "Build a custom streaming aggregation pipeline using Flink or Spark Streaming to push pre-computed aggregates into Redis, with a fallback to raw event replay on cache miss"
+      ],
+      "answer": 1,
+      "explanation": "Time-series OLAP databases like ClickHouse are purpose-built for high-cardinality, real-time aggregations with sub-second latency. Pre-aggregated rollups allow queries to skip scanning raw events, and they handle the 500M daily event volume efficiently. Option 0 lacks efficient rollup strategies; option 2 adds unnecessary latency through BI layer caching; option 3 is operationally complex and risks consistency issues under high concurrency."
+    },
+    {
+      "id": "dash-new-086",
+      "type": "single",
+      "topic": "usage telemetry and dashboard certification",
+      "difficulty": "medium",
+      "added_date": "2026-12-21",
+      "prompt": "Your company operates 3,500 dashboards across 12 teams. A dashboard certification program requires owners to re-validate metrics annually, but only 18% of dashboards are certified. You notice that 60% of your query volume (by cost) comes from 120 dashboards, while 2,100 dashboards have fewer than 5 views per month. What is the most effective strategy to maximize certified coverage and minimize wasted compute?",
+      "options": [
+        "Mandate certification for all dashboards within 90 days, backed by policy enforcement at the platform layer to deactivate non-compliant dashboards",
+        "Prioritize certification for high-usage dashboards (top 15% by query cost and concurrent users), sunset low-usage dashboards (<5 views/month) after a 60-day archive window, and require certification only for dashboards used by >50 users/month",
+        "Implement automated validation tests (schema checks, freshness SLAs, row-count anomaly detection) for all dashboards and require manual certification only on test failures",
+        "Create a tiered certification model: Tier-1 (automated checks) for dashboards <100 queries/month, Tier-2 (owner review + 3-month recertification) for 100\u20131,000 queries/month, Tier-3 (quarterly audit + stakeholder sign-off) for >1,000 queries/month"
+      ],
+      "answer": 1,
+      "explanation": "This strategy focuses resources on high-impact dashboards (the 60% using 18% of dashboards), removes cost waste from low-usage dashboards, and sets a realistic certification bar (50+ users/month) that encourages org-wide participation. Option 0 is impractical at scale; option 2 provides false confidence (automated checks don't validate business logic); option 3 adds overhead without addressing the low-usage problem."
     }
   ]
 }
