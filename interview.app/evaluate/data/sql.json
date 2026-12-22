@@ -17114,6 +17114,22 @@
       ],
       "answer": 0,
       "explanation": "A 100MB dimension table should nearly always be broadcast joined in Snowflake because it easily fits in memory on all nodes. If the optimizer chose a local (shuffle) join instead, it suggests a misestimate of table size, an incorrect broadcast threshold setting, or outdated table statistics. This inefficiency should trigger query rewrite or statistics refresh. Options 2 and 4 incorrectly justify the suboptimal plan; option 3 assumes the small subset myth, which doesn't align with how Snowflake join selection works."
+    },
+    {
+      "id": "sql-new-268",
+      "type": "single",
+      "topic": "DISTINCT ON",
+      "difficulty": "medium",
+      "added_date": "2026-12-22",
+      "prompt": "You have a `transaction_logs` table with columns: `user_id INT, transaction_id INT, timestamp TIMESTAMPTZ, amount DECIMAL, status TEXT`. You need to retrieve the most recent transaction for each user, including all columns, using the most efficient method. Which query is correct and optimal?\n\nNote: You're using PostgreSQL.",
+      "options": [
+        "SELECT DISTINCT ON (user_id) user_id, transaction_id, timestamp, amount, status FROM transaction_logs ORDER BY user_id, timestamp DESC;",
+        "SELECT user_id, transaction_id, timestamp, amount, status FROM transaction_logs WHERE (user_id, timestamp) IN (SELECT user_id, MAX(timestamp) FROM transaction_logs GROUP BY user_id);",
+        "SELECT user_id, transaction_id, timestamp, amount, status FROM transaction_logs t1 WHERE timestamp = (SELECT MAX(timestamp) FROM transaction_logs t2 WHERE t2.user_id = t1.user_id);",
+        "SELECT DISTINCT user_id, FIRST_VALUE(transaction_id) OVER (PARTITION BY user_id ORDER BY timestamp DESC), FIRST_VALUE(timestamp) OVER (PARTITION BY user_id ORDER BY timestamp DESC), FIRST_VALUE(amount) OVER (PARTITION BY user_id ORDER BY timestamp DESC), FIRST_VALUE(status) OVER (PARTITION BY user_id ORDER BY timestamp DESC) FROM transaction_logs;"
+      ],
+      "answer": 0,
+      "explanation": "DISTINCT ON is a PostgreSQL-specific feature that returns the first row for each distinct value in the specified column(s), determined by the ORDER BY clause. Option 0 correctly uses DISTINCT ON (user_id) with ORDER BY user_id, timestamp DESC to get the most recent transaction per user efficiently in a single scan. Option 1 fails because MAX(timestamp) may not be unique per user. Option 2 uses a correlated subquery (inefficient). Option 3 uses window functions correctly but is more verbose than the elegant DISTINCT ON solution."
     }
   ]
 }
