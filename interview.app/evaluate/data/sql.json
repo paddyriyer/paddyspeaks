@@ -17130,6 +17130,22 @@
       ],
       "answer": 0,
       "explanation": "DISTINCT ON is a PostgreSQL-specific feature that returns the first row for each distinct value in the specified column(s), determined by the ORDER BY clause. Option 0 correctly uses DISTINCT ON (user_id) with ORDER BY user_id, timestamp DESC to get the most recent transaction per user efficiently in a single scan. Option 1 fails because MAX(timestamp) may not be unique per user. Option 2 uses a correlated subquery (inefficient). Option 3 uses window functions correctly but is more verbose than the elegant DISTINCT ON solution."
+    },
+    {
+      "id": "sql-new-269",
+      "type": "single",
+      "topic": "LATERAL JOIN",
+      "difficulty": "hard",
+      "added_date": "2026-12-23",
+      "prompt": "You have a `customers` table (customer_id INT, name STRING, signup_date DATE) and an `orders` table (order_id INT, customer_id INT, order_date DATE, amount DECIMAL). You need to find, for each customer, their 3 most recent orders along with the customer details. Which approach using LATERAL JOIN is most efficient in BigQuery?\n\nConsider: (A) LATERAL JOIN with ORDER BY and LIMIT in the subquery, (B) window functions with ROW_NUMBER() and then LEFT JOIN, (C) CROSS JOIN followed by filtering, (D) Multiple self-joins on orders table.",
+      "options": [
+        "SELECT c.customer_id, c.name, o.order_id, o.order_date, o.amount FROM customers c LEFT JOIN LATERAL (SELECT order_id, order_date, amount FROM orders WHERE orders.customer_id = c.customer_id ORDER BY order_date DESC LIMIT 3) o ON TRUE",
+        "SELECT c.customer_id, c.name, o.order_id, o.order_date, o.amount FROM customers c CROSS JOIN (SELECT order_id, order_date, amount FROM orders ORDER BY order_date DESC LIMIT 3) o WHERE o.customer_id = c.customer_id",
+        "SELECT c.customer_id, c.name, o.order_id, o.order_date, o.amount FROM customers c LEFT JOIN orders o ON c.customer_id = o.customer_id WHERE ROW_NUMBER() OVER (PARTITION BY c.customer_id ORDER BY o.order_date DESC) <= 3",
+        "SELECT c.customer_id, c.name, o1.order_id, o1.order_date, o1.amount FROM customers c LEFT JOIN orders o1 ON c.customer_id = o1.customer_id LEFT JOIN orders o2 ON c.customer_id = o2.customer_id AND o2.order_date > o1.order_date WHERE o2.order_id IS NULL LIMIT 3"
+      ],
+      "answer": 0,
+      "explanation": "LATERAL JOIN in BigQuery allows the right-hand subquery to reference columns from the left-hand table (c.customer_id), making it ideal for correlated per-row operations like fetching the N most recent orders per customer. Option A correctly uses LATERAL with a correlated subquery that orders and limits within each customer context. Option B's CROSS JOIN applies the same 3 orders globally to all customers. Option C lacks proper window function syntax. Option D's self-join approach is inefficient and incorrect logic for finding top N."
     }
   ]
 }
