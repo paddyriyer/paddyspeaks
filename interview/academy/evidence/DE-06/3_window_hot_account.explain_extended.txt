@@ -1,0 +1,35 @@
+== Parsed Logical Plan ==
+'Project ['count(1) AS n#349, 'sum(('running % 1000003)) AS checksum#350, 'max('running) AS top#351]
++- 'SubqueryAlias __auto_generated_subquery_name
+   +- 'Project ['sum('amount) windowspecdefinition('account, 'seq ASC NULLS FIRST, unspecifiedframe$()) AS running#348]
+      +- 'UnresolvedRelation [ledger], [], false
+
+== Analyzed Logical Plan ==
+n: bigint, checksum: bigint, top: bigint
+Aggregate [count(1) AS n#349L, sum((running#348L % cast(1000003 as bigint))) AS checksum#350L, max(running#348L) AS top#351L]
++- SubqueryAlias __auto_generated_subquery_name
+   +- Project [running#348L]
+      +- Project [amount#8L, account#7L, seq#6L, running#348L, running#348L]
+         +- Window [sum(amount#8L) windowspecdefinition(account#7L, seq#6L ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS running#348L], [account#7L], [seq#6L ASC NULLS FIRST]
+            +- Project [amount#8L, account#7L, seq#6L]
+               +- SubqueryAlias ledger
+                  +- View (`ledger`, [seq#6L, account#7L, amount#8L, day#9L])
+                     +- Relation [seq#6L,account#7L,amount#8L,day#9L] parquet
+
+== Optimized Logical Plan ==
+Aggregate [count(1) AS n#349L, sum((running#348L % 1000003)) AS checksum#350L, max(running#348L) AS top#351L]
++- Project [running#348L]
+   +- Window [sum(amount#8L) windowspecdefinition(account#7L, seq#6L ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS running#348L], [account#7L], [seq#6L ASC NULLS FIRST]
+      +- Project [amount#8L, account#7L, seq#6L]
+         +- Relation [seq#6L,account#7L,amount#8L,day#9L] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[count(1), sum((running#348L % 1000003)), max(running#348L)], output=[n#349L, checksum#350L, top#351L])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=2371]
+      +- HashAggregate(keys=[], functions=[partial_count(1), partial_sum((running#348L % 1000003)), partial_max(running#348L)], output=[count#359L, sum#360L, max#361L])
+         +- Project [running#348L]
+            +- Window [sum(amount#8L) windowspecdefinition(account#7L, seq#6L ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS running#348L], [account#7L], [seq#6L ASC NULLS FIRST]
+               +- Sort [account#7L ASC NULLS FIRST, seq#6L ASC NULLS FIRST], false, 0
+                  +- Exchange hashpartitioning(account#7L, 16), ENSURE_REQUIREMENTS, [plan_id=2365]
+                     +- FileScan parquet [seq#6L,account#7L,amount#8L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../topic_ledger], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<seq:bigint,account:bigint,amount:bigint>

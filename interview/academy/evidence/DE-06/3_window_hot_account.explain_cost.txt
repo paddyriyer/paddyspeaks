@@ -1,0 +1,18 @@
+== Optimized Logical Plan ==
+Aggregate [count(1) AS n#363L, sum((running#362L % 1000003)) AS checksum#364L, max(running#362L) AS top#365L], Statistics(sizeInBytes=32.0 B, rowCount=1)
++- Project [running#362L], Statistics(sizeInBytes=14.7 MiB)
+   +- Window [sum(amount#8L) windowspecdefinition(account#7L, seq#6L ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS running#362L], [account#7L], [seq#6L ASC NULLS FIRST], Statistics(sizeInBytes=36.6 MiB)
+      +- Project [amount#8L, account#7L, seq#6L], Statistics(sizeInBytes=29.3 MiB)
+         +- Relation [seq#6L,account#7L,amount#8L,day#9L] parquet, Statistics(sizeInBytes=36.6 MiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[count(1), sum((running#362L % 1000003)), max(running#362L)], output=[n#363L, checksum#364L, top#365L])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=2404]
+      +- HashAggregate(keys=[], functions=[partial_count(1), partial_sum((running#362L % 1000003)), partial_max(running#362L)], output=[count#373L, sum#374L, max#375L])
+         +- Project [running#362L]
+            +- Window [sum(amount#8L) windowspecdefinition(account#7L, seq#6L ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS running#362L], [account#7L], [seq#6L ASC NULLS FIRST]
+               +- Sort [account#7L ASC NULLS FIRST, seq#6L ASC NULLS FIRST], false, 0
+                  +- Exchange hashpartitioning(account#7L, 16), ENSURE_REQUIREMENTS, [plan_id=2398]
+                     +- FileScan parquet [seq#6L,account#7L,amount#8L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../topic_ledger], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<seq:bigint,account:bigint,amount:bigint>
+

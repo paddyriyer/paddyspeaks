@@ -1,0 +1,43 @@
+== Optimized Logical Plan ==
+Aggregate [count(1) AS n#581L, sum((running#580L % 1000003)) AS checksum#582L, max(running#580L) AS top#583L], Statistics(sizeInBytes=32.0 B, rowCount=1)
++- Project [(before#579L + _we0#593L) AS running#580L], Statistics(sizeInBytes=16.5 MiB)
+   +- Window [sum(amount#8L) windowspecdefinition(account#7L, day#9L, seq#6L ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS _we0#593L], [account#7L, day#9L], [seq#6L ASC NULLS FIRST], Statistics(sizeInBytes=57.7 MiB)
+      +- Project [before#579L, amount#8L, account#7L, day#9L, seq#6L], Statistics(sizeInBytes=49.5 MiB)
+         +- Join Inner, ((account#7L = account#585L) AND (day#9L = day#587L)), Statistics(sizeInBytes=65.9 MiB)
+            :- Filter (isnotnull(account#7L) AND isnotnull(day#9L)), Statistics(sizeInBytes=36.6 MiB)
+            :  +- Relation [seq#6L,account#7L,amount#8L,day#9L] parquet, Statistics(sizeInBytes=36.6 MiB)
+            +- Project [account#585L, day#587L, coalesce(_we0#591L, 0) AS before#579L], Statistics(sizeInBytes=29.3 MiB)
+               +- Filter isnotnull(day#587L), Statistics(sizeInBytes=36.6 MiB)
+                  +- Window [sum(s#578L) windowspecdefinition(account#585L, day#587L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), -1)) AS _we0#591L], [account#585L], [day#587L ASC NULLS FIRST], Statistics(sizeInBytes=36.6 MiB)
+                     +- Aggregate [account#585L, day#587L], [account#585L, day#587L, sum(amount#586L) AS s#578L], Statistics(sizeInBytes=29.3 MiB)
+                        +- Project [account#585L, amount#586L, day#587L], Statistics(sizeInBytes=29.3 MiB)
+                           +- Filter isnotnull(account#585L), Statistics(sizeInBytes=36.6 MiB)
+                              +- Relation [seq#584L,account#585L,amount#586L,day#587L] parquet, Statistics(sizeInBytes=36.6 MiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[count(1), sum((running#580L % 1000003)), max(running#580L)], output=[n#581L, checksum#582L, top#583L])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=4394]
+      +- HashAggregate(keys=[], functions=[partial_count(1), partial_sum((running#580L % 1000003)), partial_max(running#580L)], output=[count#599L, sum#600L, max#601L])
+         +- Project [(before#579L + _we0#593L) AS running#580L]
+            +- Window [sum(amount#8L) windowspecdefinition(account#7L, day#9L, seq#6L ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS _we0#593L], [account#7L, day#9L], [seq#6L ASC NULLS FIRST]
+               +- Sort [account#7L ASC NULLS FIRST, day#9L ASC NULLS FIRST, seq#6L ASC NULLS FIRST], false, 0
+                  +- Project [before#579L, amount#8L, account#7L, day#9L, seq#6L]
+                     +- SortMergeJoin [account#7L, day#9L], [account#585L, day#587L], Inner
+                        :- Sort [account#7L ASC NULLS FIRST, day#9L ASC NULLS FIRST], false, 0
+                        :  +- Exchange hashpartitioning(account#7L, day#9L, 16), ENSURE_REQUIREMENTS, [plan_id=4382]
+                        :     +- Filter (isnotnull(account#7L) AND isnotnull(day#9L))
+                        :        +- FileScan parquet [seq#6L,account#7L,amount#8L,day#9L] Batched: true, DataFilters: [isnotnull(account#7L), isnotnull(day#9L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../topic_ledger], PartitionFilters: [], PushedFilters: [IsNotNull(account), IsNotNull(day)], ReadSchema: struct<seq:bigint,account:bigint,amount:bigint,day:bigint>
+                        +- Sort [account#585L ASC NULLS FIRST, day#587L ASC NULLS FIRST], false, 0
+                           +- Exchange hashpartitioning(account#585L, day#587L, 16), ENSURE_REQUIREMENTS, [plan_id=4383]
+                              +- Project [account#585L, day#587L, coalesce(_we0#591L, 0) AS before#579L]
+                                 +- Filter isnotnull(day#587L)
+                                    +- Window [sum(s#578L) windowspecdefinition(account#585L, day#587L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), -1)) AS _we0#591L], [account#585L], [day#587L ASC NULLS FIRST]
+                                       +- Sort [account#585L ASC NULLS FIRST, day#587L ASC NULLS FIRST], false, 0
+                                          +- Exchange hashpartitioning(account#585L, 16), ENSURE_REQUIREMENTS, [plan_id=4375]
+                                             +- HashAggregate(keys=[account#585L, day#587L], functions=[sum(amount#586L)], output=[account#585L, day#587L, s#578L])
+                                                +- Exchange hashpartitioning(account#585L, day#587L, 16), ENSURE_REQUIREMENTS, [plan_id=4372]
+                                                   +- HashAggregate(keys=[account#585L, day#587L], functions=[partial_sum(amount#586L)], output=[account#585L, day#587L, sum#603L])
+                                                      +- Filter isnotnull(account#585L)
+                                                         +- FileScan parquet [account#585L,amount#586L,day#587L] Batched: true, DataFilters: [isnotnull(account#585L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../topic_ledger], PartitionFilters: [], PushedFilters: [IsNotNull(account)], ReadSchema: struct<account:bigint,amount:bigint,day:bigint>
+

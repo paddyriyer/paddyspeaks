@@ -1,0 +1,45 @@
+== Parsed Logical Plan ==
+'Aggregate [unresolvedordinal(1)], ['coalesce('tier, -1) AS tier#90, 'count(1) AS n#91, 'sum('v) AS v#92, 'sum('length('url)) AS u#93]
++- 'SubqueryAlias __auto_generated_subquery_name
+   +- 'Project ['tier, 'v, 'url]
+      +- 'Join UsingJoin(LeftOuter, [member_id])
+         :- 'UnresolvedRelation [visit], [], false
+         +- 'UnresolvedRelation [member], [], false
+
+== Analyzed Logical Plan ==
+tier: bigint, n: bigint, v: bigint, u: bigint
+Aggregate [coalesce(tier#5L, cast(-1 as bigint))], [coalesce(tier#5L, cast(-1 as bigint)) AS tier#90L, count(1) AS n#91L, sum(v#2L) AS v#92L, sum(length(url#3)) AS u#93L]
++- SubqueryAlias __auto_generated_subquery_name
+   +- Project [tier#5L, v#2L, url#3]
+      +- Project [member_id#1L, id#0L, v#2L, url#3, tier#5L]
+         +- Join LeftOuter, (member_id#1L = member_id#4L)
+            :- SubqueryAlias visit
+            :  +- View (`visit`, [id#0L, member_id#1L, v#2L, url#3])
+            :     +- Relation [id#0L,member_id#1L,v#2L,url#3] parquet
+            +- SubqueryAlias member
+               +- View (`member`, [member_id#4L, tier#5L])
+                  +- Relation [member_id#4L,tier#5L] parquet
+
+== Optimized Logical Plan ==
+Aggregate [_groupingexpression#97L], [_groupingexpression#97L AS tier#90L, count(1) AS n#91L, sum(v#2L) AS v#92L, sum(length(url#3)) AS u#93L]
++- Project [v#2L, url#3, coalesce(tier#5L, -1) AS _groupingexpression#97L]
+   +- Join LeftOuter, (member_id#1L = member_id#4L)
+      :- Project [member_id#1L, v#2L, url#3]
+      :  +- Relation [id#0L,member_id#1L,v#2L,url#3] parquet
+      +- Filter isnotnull(member_id#4L)
+         +- Relation [member_id#4L,tier#5L] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[_groupingexpression#97L], functions=[count(1), sum(v#2L), sum(length(url#3))], output=[tier#90L, n#91L, v#92L, u#93L])
+   +- Exchange hashpartitioning(_groupingexpression#97L, 16), ENSURE_REQUIREMENTS, [plan_id=828]
+      +- HashAggregate(keys=[_groupingexpression#97L], functions=[partial_count(1), partial_sum(v#2L), partial_sum(length(url#3))], output=[_groupingexpression#97L, count#101L, sum#102L, sum#103L])
+         +- Project [v#2L, url#3, coalesce(tier#5L, -1) AS _groupingexpression#97L]
+            +- SortMergeJoin [member_id#1L], [member_id#4L], LeftOuter
+               :- Sort [member_id#1L ASC NULLS FIRST], false, 0
+               :  +- Exchange hashpartitioning(member_id#1L, 16), ENSURE_REQUIREMENTS, [plan_id=820]
+               :     +- FileScan parquet [member_id#1L,v#2L,url#3] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../topic_visit], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<member_id:bigint,v:bigint,url:string>
+               +- Sort [member_id#4L ASC NULLS FIRST], false, 0
+                  +- Exchange hashpartitioning(member_id#4L, 16), ENSURE_REQUIREMENTS, [plan_id=821]
+                     +- Filter isnotnull(member_id#4L)
+                        +- FileScan parquet [member_id#4L,tier#5L] Batched: true, DataFilters: [isnotnull(member_id#4L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../topic_member], PartitionFilters: [], PushedFilters: [IsNotNull(member_id)], ReadSchema: struct<member_id:bigint,tier:bigint>

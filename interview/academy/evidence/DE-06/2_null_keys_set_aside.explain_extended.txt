@@ -1,0 +1,72 @@
+== Parsed Logical Plan ==
+'Aggregate [unresolvedordinal(1)], ['coalesce('tier, -1) AS tier#221, 'count(1) AS n#222, 'sum('v) AS v#223, 'sum('length('url)) AS u#224]
++- 'SubqueryAlias __auto_generated_subquery_name
+   +- 'Union false, false
+      :- 'Project ['tier, 'v, 'url]
+      :  +- 'Join UsingJoin(LeftOuter, [member_id])
+      :     :- 'SubqueryAlias __auto_generated_subquery_name
+      :     :  +- 'Project [*]
+      :     :     +- 'Filter isnotnull('member_id)
+      :     :        +- 'UnresolvedRelation [visit], [], false
+      :     +- 'UnresolvedRelation [member], [], false
+      +- 'Project [null AS tier#220, 'v, 'url]
+         +- 'Filter isnull('member_id)
+            +- 'UnresolvedRelation [visit], [], false
+
+== Analyzed Logical Plan ==
+tier: bigint, n: bigint, v: bigint, u: bigint
+Aggregate [coalesce(tier#5L, cast(-1 as bigint))], [coalesce(tier#5L, cast(-1 as bigint)) AS tier#221L, count(1) AS n#222L, sum(v#2L) AS v#223L, sum(length(url#3)) AS u#224L]
++- SubqueryAlias __auto_generated_subquery_name
+   +- Union false, false
+      :- Project [tier#5L, v#2L, url#3]
+      :  +- Project [member_id#1L, id#0L, v#2L, url#3, tier#5L]
+      :     +- Join LeftOuter, (member_id#1L = member_id#4L)
+      :        :- SubqueryAlias __auto_generated_subquery_name
+      :        :  +- Project [id#0L, member_id#1L, v#2L, url#3]
+      :        :     +- Filter isnotnull(member_id#1L)
+      :        :        +- SubqueryAlias visit
+      :        :           +- View (`visit`, [id#0L, member_id#1L, v#2L, url#3])
+      :        :              +- Relation [id#0L,member_id#1L,v#2L,url#3] parquet
+      :        +- SubqueryAlias member
+      :           +- View (`member`, [member_id#4L, tier#5L])
+      :              +- Relation [member_id#4L,tier#5L] parquet
+      +- Project [cast(tier#220 as bigint) AS tier#230L, v#227L, url#228]
+         +- Project [null AS tier#220, v#227L, url#228]
+            +- Filter isnull(member_id#226L)
+               +- SubqueryAlias visit
+                  +- View (`visit`, [id#225L, member_id#226L, v#227L, url#228])
+                     +- Relation [id#225L,member_id#226L,v#227L,url#228] parquet
+
+== Optimized Logical Plan ==
+Aggregate [_groupingexpression#233L], [_groupingexpression#233L AS tier#221L, count(1) AS n#222L, sum(v#2L) AS v#223L, sum(length(url#3)) AS u#224L]
++- Union false, false
+   :- Project [v#2L, url#3, coalesce(tier#5L, -1) AS _groupingexpression#233L]
+   :  +- Join LeftOuter, (member_id#1L = member_id#4L)
+   :     :- Project [member_id#1L, v#2L, url#3]
+   :     :  +- Filter isnotnull(member_id#1L)
+   :     :     +- Relation [id#0L,member_id#1L,v#2L,url#3] parquet
+   :     +- Filter isnotnull(member_id#4L)
+   :        +- Relation [member_id#4L,tier#5L] parquet
+   +- Project [v#227L, url#228, -1 AS _groupingexpression#234L]
+      +- Filter isnull(member_id#226L)
+         +- Relation [id#225L,member_id#226L,v#227L,url#228] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[_groupingexpression#233L], functions=[count(1), sum(v#2L), sum(length(url#3))], output=[tier#221L, n#222L, v#223L, u#224L])
+   +- Exchange hashpartitioning(_groupingexpression#233L, 16), ENSURE_REQUIREMENTS, [plan_id=1860]
+      +- HashAggregate(keys=[_groupingexpression#233L], functions=[partial_count(1), partial_sum(v#2L), partial_sum(length(url#3))], output=[_groupingexpression#233L, count#238L, sum#239L, sum#240L])
+         +- Union
+            :- Project [v#2L, url#3, coalesce(tier#5L, -1) AS _groupingexpression#233L]
+            :  +- SortMergeJoin [member_id#1L], [member_id#4L], LeftOuter
+            :     :- Sort [member_id#1L ASC NULLS FIRST], false, 0
+            :     :  +- Exchange hashpartitioning(member_id#1L, 16), ENSURE_REQUIREMENTS, [plan_id=1851]
+            :     :     +- Filter isnotnull(member_id#1L)
+            :     :        +- FileScan parquet [member_id#1L,v#2L,url#3] Batched: true, DataFilters: [isnotnull(member_id#1L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../topic_visit], PartitionFilters: [], PushedFilters: [IsNotNull(member_id)], ReadSchema: struct<member_id:bigint,v:bigint,url:string>
+            :     +- Sort [member_id#4L ASC NULLS FIRST], false, 0
+            :        +- Exchange hashpartitioning(member_id#4L, 16), ENSURE_REQUIREMENTS, [plan_id=1852]
+            :           +- Filter isnotnull(member_id#4L)
+            :              +- FileScan parquet [member_id#4L,tier#5L] Batched: true, DataFilters: [isnotnull(member_id#4L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../topic_member], PartitionFilters: [], PushedFilters: [IsNotNull(member_id)], ReadSchema: struct<member_id:bigint,tier:bigint>
+            +- Project [v#227L, url#228, -1 AS _groupingexpression#234L]
+               +- Filter isnull(member_id#226L)
+                  +- FileScan parquet [member_id#226L,v#227L,url#228] Batched: true, DataFilters: [isnull(member_id#226L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../topic_visit], PartitionFilters: [], PushedFilters: [IsNull(member_id)], ReadSchema: struct<member_id:bigint,v:bigint,url:string>

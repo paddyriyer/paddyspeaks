@@ -1,0 +1,56 @@
+== Physical Plan ==
+AdaptiveSparkPlan (9)
++- HashAggregate (8)
+   +- Exchange (7)
+      +- HashAggregate (6)
+         +- Project (5)
+            +- Window (4)
+               +- Sort (3)
+                  +- Exchange (2)
+                     +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [3]: [seq#6L, account#7L, amount#8L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../topic_ledger]
+ReadSchema: struct<seq:bigint,account:bigint,amount:bigint>
+
+(2) Exchange
+Input [3]: [seq#6L, account#7L, amount#8L]
+Arguments: hashpartitioning(account#7L, 16), ENSURE_REQUIREMENTS, [plan_id=2332]
+
+(3) Sort
+Input [3]: [seq#6L, account#7L, amount#8L]
+Arguments: [account#7L ASC NULLS FIRST, seq#6L ASC NULLS FIRST], false, 0
+
+(4) Window
+Input [3]: [seq#6L, account#7L, amount#8L]
+Arguments: [sum(amount#8L) windowspecdefinition(account#7L, seq#6L ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS running#334L], [account#7L], [seq#6L ASC NULLS FIRST]
+
+(5) Project
+Output [1]: [running#334L]
+Input [4]: [seq#6L, account#7L, amount#8L, running#334L]
+
+(6) HashAggregate
+Input [1]: [running#334L]
+Keys: []
+Functions [3]: [partial_count(1), partial_sum((running#334L % 1000003)), partial_max(running#334L)]
+Aggregate Attributes [3]: [count#342L, sum#343L, max#344L]
+Results [3]: [count#345L, sum#346L, max#347L]
+
+(7) Exchange
+Input [3]: [count#345L, sum#346L, max#347L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=2338]
+
+(8) HashAggregate
+Input [3]: [count#345L, sum#346L, max#347L]
+Keys: []
+Functions [3]: [count(1), sum((running#334L % 1000003)), max(running#334L)]
+Aggregate Attributes [3]: [count(1)#339L, sum((running#334L % 1000003))#341L, max(running#334L)#340L]
+Results [3]: [count(1)#339L AS n#335L, sum((running#334L % 1000003))#341L AS checksum#336L, max(running#334L)#340L AS top#337L]
+
+(9) AdaptiveSparkPlan
+Output [3]: [n#335L, checksum#336L, top#337L]
+Arguments: isFinalPlan=false
+

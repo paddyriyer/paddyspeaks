@@ -1,0 +1,124 @@
+== Physical Plan ==
+AdaptiveSparkPlan (21)
++- == Final Plan ==
+   ResultQueryStage (13)
+   +- * HashAggregate (12)
+      +- ShuffleQueryStage (11), Statistics(sizeInBytes=128.0 B, rowCount=4)
+         +- Exchange (10)
+            +- * HashAggregate (9)
+               +- * Project (8)
+                  +- Window (7)
+                     +- * Sort (6)
+                        +- AQEShuffleRead (5), coalesced
+                           +- ShuffleQueryStage (4), Statistics(sizeInBytes=183.1 MiB, rowCount=6.00E+6)
+                              +- Exchange (3)
+                                 +- * ColumnarToRow (2)
+                                    +- Scan parquet  (1)
++- == Initial Plan ==
+   HashAggregate (20)
+   +- Exchange (19)
+      +- HashAggregate (18)
+         +- Project (17)
+            +- Window (16)
+               +- Sort (15)
+                  +- Exchange (14)
+                     +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [3]: [seq#6L, account#7L, amount#8L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../topic_ledger]
+ReadSchema: struct<seq:bigint,account:bigint,amount:bigint>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [3]: [seq#6L, account#7L, amount#8L]
+
+(3) Exchange
+Input [3]: [seq#6L, account#7L, amount#8L]
+Arguments: hashpartitioning(account#7L, 16), ENSURE_REQUIREMENTS, [plan_id=2230]
+
+(4) ShuffleQueryStage
+Output [3]: [seq#6L, account#7L, amount#8L]
+Arguments: 0
+
+(5) AQEShuffleRead
+Input [3]: [seq#6L, account#7L, amount#8L]
+Arguments: coalesced
+
+(6) Sort [codegen id : 2]
+Input [3]: [seq#6L, account#7L, amount#8L]
+Arguments: [account#7L ASC NULLS FIRST, seq#6L ASC NULLS FIRST], false, 0
+
+(7) Window
+Input [3]: [seq#6L, account#7L, amount#8L]
+Arguments: [sum(amount#8L) windowspecdefinition(account#7L, seq#6L ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS running#310L], [account#7L], [seq#6L ASC NULLS FIRST]
+
+(8) Project [codegen id : 3]
+Output [1]: [running#310L]
+Input [4]: [seq#6L, account#7L, amount#8L, running#310L]
+
+(9) HashAggregate [codegen id : 3]
+Input [1]: [running#310L]
+Keys: []
+Functions [3]: [partial_count(1), partial_sum((running#310L % 1000003)), partial_max(running#310L)]
+Aggregate Attributes [3]: [count#318L, sum#319L, max#320L]
+Results [3]: [count#321L, sum#322L, max#323L]
+
+(10) Exchange
+Input [3]: [count#321L, sum#322L, max#323L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=2285]
+
+(11) ShuffleQueryStage
+Output [3]: [count#321L, sum#322L, max#323L]
+Arguments: 1
+
+(12) HashAggregate [codegen id : 4]
+Input [3]: [count#321L, sum#322L, max#323L]
+Keys: []
+Functions [3]: [count(1), sum((running#310L % 1000003)), max(running#310L)]
+Aggregate Attributes [3]: [count(1)#315L, sum((running#310L % 1000003))#317L, max(running#310L)#316L]
+Results [3]: [count(1)#315L AS n#311L, sum((running#310L % 1000003))#317L AS checksum#312L, max(running#310L)#316L AS top#313L]
+
+(13) ResultQueryStage
+Output [3]: [n#311L, checksum#312L, top#313L]
+Arguments: 2
+
+(14) Exchange
+Input [3]: [seq#6L, account#7L, amount#8L]
+Arguments: hashpartitioning(account#7L, 16), ENSURE_REQUIREMENTS, [plan_id=2205]
+
+(15) Sort
+Input [3]: [seq#6L, account#7L, amount#8L]
+Arguments: [account#7L ASC NULLS FIRST, seq#6L ASC NULLS FIRST], false, 0
+
+(16) Window
+Input [3]: [seq#6L, account#7L, amount#8L]
+Arguments: [sum(amount#8L) windowspecdefinition(account#7L, seq#6L ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS running#310L], [account#7L], [seq#6L ASC NULLS FIRST]
+
+(17) Project
+Output [1]: [running#310L]
+Input [4]: [seq#6L, account#7L, amount#8L, running#310L]
+
+(18) HashAggregate
+Input [1]: [running#310L]
+Keys: []
+Functions [3]: [partial_count(1), partial_sum((running#310L % 1000003)), partial_max(running#310L)]
+Aggregate Attributes [3]: [count#318L, sum#319L, max#320L]
+Results [3]: [count#321L, sum#322L, max#323L]
+
+(19) Exchange
+Input [3]: [count#321L, sum#322L, max#323L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=2211]
+
+(20) HashAggregate
+Input [3]: [count#321L, sum#322L, max#323L]
+Keys: []
+Functions [3]: [count(1), sum((running#310L % 1000003)), max(running#310L)]
+Aggregate Attributes [3]: [count(1)#315L, sum((running#310L % 1000003))#317L, max(running#310L)#316L]
+Results [3]: [count(1)#315L AS n#311L, sum((running#310L % 1000003))#317L AS checksum#312L, max(running#310L)#316L AS top#313L]
+
+(21) AdaptiveSparkPlan
+Output [3]: [n#311L, checksum#312L, top#313L]
+Arguments: isFinalPlan=true
+

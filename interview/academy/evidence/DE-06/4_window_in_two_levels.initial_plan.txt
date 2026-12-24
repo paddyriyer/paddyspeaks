@@ -1,0 +1,148 @@
+== Physical Plan ==
+AdaptiveSparkPlan (25)
++- HashAggregate (24)
+   +- Exchange (23)
+      +- HashAggregate (22)
+         +- Project (21)
+            +- Window (20)
+               +- Sort (19)
+                  +- Project (18)
+                     +- SortMergeJoin Inner (17)
+                        :- Sort (4)
+                        :  +- Exchange (3)
+                        :     +- Filter (2)
+                        :        +- Scan parquet  (1)
+                        +- Sort (16)
+                           +- Exchange (15)
+                              +- Project (14)
+                                 +- Filter (13)
+                                    +- Window (12)
+                                       +- Sort (11)
+                                          +- Exchange (10)
+                                             +- HashAggregate (9)
+                                                +- Exchange (8)
+                                                   +- HashAggregate (7)
+                                                      +- Filter (6)
+                                                         +- Scan parquet  (5)
+
+
+(1) Scan parquet 
+Output [4]: [seq#6L, account#7L, amount#8L, day#9L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../topic_ledger]
+PushedFilters: [IsNotNull(account), IsNotNull(day)]
+ReadSchema: struct<seq:bigint,account:bigint,amount:bigint,day:bigint>
+
+(2) Filter
+Input [4]: [seq#6L, account#7L, amount#8L, day#9L]
+Condition : (isnotnull(account#7L) AND isnotnull(day#9L))
+
+(3) Exchange
+Input [4]: [seq#6L, account#7L, amount#8L, day#9L]
+Arguments: hashpartitioning(account#7L, day#9L, 16), ENSURE_REQUIREMENTS, [plan_id=4192]
+
+(4) Sort
+Input [4]: [seq#6L, account#7L, amount#8L, day#9L]
+Arguments: [account#7L ASC NULLS FIRST, day#9L ASC NULLS FIRST], false, 0
+
+(5) Scan parquet 
+Output [3]: [account#533L, amount#534L, day#535L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../topic_ledger]
+PushedFilters: [IsNotNull(account)]
+ReadSchema: struct<account:bigint,amount:bigint,day:bigint>
+
+(6) Filter
+Input [3]: [account#533L, amount#534L, day#535L]
+Condition : isnotnull(account#533L)
+
+(7) HashAggregate
+Input [3]: [account#533L, amount#534L, day#535L]
+Keys [2]: [account#533L, day#535L]
+Functions [1]: [partial_sum(amount#534L)]
+Aggregate Attributes [1]: [sum#550L]
+Results [3]: [account#533L, day#535L, sum#551L]
+
+(8) Exchange
+Input [3]: [account#533L, day#535L, sum#551L]
+Arguments: hashpartitioning(account#533L, day#535L, 16), ENSURE_REQUIREMENTS, [plan_id=4182]
+
+(9) HashAggregate
+Input [3]: [account#533L, day#535L, sum#551L]
+Keys [2]: [account#533L, day#535L]
+Functions [1]: [sum(amount#534L)]
+Aggregate Attributes [1]: [sum(amount#534L)#536L]
+Results [3]: [account#533L, day#535L, sum(amount#534L)#536L AS s#526L]
+
+(10) Exchange
+Input [3]: [account#533L, day#535L, s#526L]
+Arguments: hashpartitioning(account#533L, 16), ENSURE_REQUIREMENTS, [plan_id=4185]
+
+(11) Sort
+Input [3]: [account#533L, day#535L, s#526L]
+Arguments: [account#533L ASC NULLS FIRST, day#535L ASC NULLS FIRST], false, 0
+
+(12) Window
+Input [3]: [account#533L, day#535L, s#526L]
+Arguments: [sum(s#526L) windowspecdefinition(account#533L, day#535L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), -1)) AS _we0#539L], [account#533L], [day#535L ASC NULLS FIRST]
+
+(13) Filter
+Input [4]: [account#533L, day#535L, s#526L, _we0#539L]
+Condition : isnotnull(day#535L)
+
+(14) Project
+Output [3]: [account#533L, day#535L, coalesce(_we0#539L, 0) AS before#527L]
+Input [4]: [account#533L, day#535L, s#526L, _we0#539L]
+
+(15) Exchange
+Input [3]: [account#533L, day#535L, before#527L]
+Arguments: hashpartitioning(account#533L, day#535L, 16), ENSURE_REQUIREMENTS, [plan_id=4193]
+
+(16) Sort
+Input [3]: [account#533L, day#535L, before#527L]
+Arguments: [account#533L ASC NULLS FIRST, day#535L ASC NULLS FIRST], false, 0
+
+(17) SortMergeJoin
+Left keys [2]: [account#7L, day#9L]
+Right keys [2]: [account#533L, day#535L]
+Join type: Inner
+Join condition: None
+
+(18) Project
+Output [5]: [before#527L, amount#8L, account#7L, day#9L, seq#6L]
+Input [7]: [seq#6L, account#7L, amount#8L, day#9L, account#533L, day#535L, before#527L]
+
+(19) Sort
+Input [5]: [before#527L, amount#8L, account#7L, day#9L, seq#6L]
+Arguments: [account#7L ASC NULLS FIRST, day#9L ASC NULLS FIRST, seq#6L ASC NULLS FIRST], false, 0
+
+(20) Window
+Input [5]: [before#527L, amount#8L, account#7L, day#9L, seq#6L]
+Arguments: [sum(amount#8L) windowspecdefinition(account#7L, day#9L, seq#6L ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS _we0#541L], [account#7L, day#9L], [seq#6L ASC NULLS FIRST]
+
+(21) Project
+Output [1]: [(before#527L + _we0#541L) AS running#528L]
+Input [6]: [before#527L, amount#8L, account#7L, day#9L, seq#6L, _we0#541L]
+
+(22) HashAggregate
+Input [1]: [running#528L]
+Keys: []
+Functions [3]: [partial_count(1), partial_sum((running#528L % 1000003)), partial_max(running#528L)]
+Aggregate Attributes [3]: [count#544L, sum#545L, max#546L]
+Results [3]: [count#547L, sum#548L, max#549L]
+
+(23) Exchange
+Input [3]: [count#547L, sum#548L, max#549L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=4204]
+
+(24) HashAggregate
+Input [3]: [count#547L, sum#548L, max#549L]
+Keys: []
+Functions [3]: [count(1), sum((running#528L % 1000003)), max(running#528L)]
+Aggregate Attributes [3]: [count(1)#537L, sum((running#528L % 1000003))#543L, max(running#528L)#542L]
+Results [3]: [count(1)#537L AS n#529L, sum((running#528L % 1000003))#543L AS checksum#530L, max(running#528L)#542L AS top#531L]
+
+(25) AdaptiveSparkPlan
+Output [3]: [n#529L, checksum#530L, top#531L]
+Arguments: isFinalPlan=false
+

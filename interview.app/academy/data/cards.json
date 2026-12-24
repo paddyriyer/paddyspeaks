@@ -511,6 +511,363 @@
   "a": "When the source can supply the complete partition. It's simpler, and repeating it is safe."
  },
  {
+  "id": "SQL-08-01",
+  "module": "SQL-08",
+  "type": "Definition",
+  "q": "What are the two steps of gaps and islands?",
+  "a": "Mark each row that starts a new group, then take a running sum of the marks as the group number."
+ },
+ {
+  "id": "SQL-08-02",
+  "module": "SQL-08",
+  "type": "Trap",
+  "q": "Merging overlapping intervals with lag(ended). What breaks it?",
+  "a": "An interval contained in an earlier, longer one. Compare with the maximum end of all earlier rows."
+ },
+ {
+  "id": "SQL-08-03",
+  "module": "SQL-08",
+  "type": "Syntax",
+  "q": "Which frame gives the latest end before the current row?",
+  "a": "max(ended) over (… rows between unbounded preceding and 1 preceding)."
+ },
+ {
+  "id": "SQL-08-04",
+  "module": "SQL-08",
+  "type": "Scenario",
+  "q": "A daily job counts sessions per day partition. Which sessions are wrong?",
+  "a": "Those that cross midnight. They are cut in two and counted twice."
+ },
+ {
+  "id": "SQL-08-05",
+  "module": "SQL-08",
+  "type": "Correctness",
+  "q": "Two clicks have the same timestamp. What does the window need?",
+  "a": "A unique column as second sort key, otherwise the result can change between runs."
+ },
+ {
+  "id": "SQL-08-06",
+  "module": "SQL-08",
+  "type": "Technique",
+  "q": "How do you find runs of consecutive dates with duplicates?",
+  "a": "Subtract dense_rank from the date and group by the result. row_number breaks on repeated dates."
+ },
+ {
+  "id": "SQL-08-07",
+  "module": "SQL-08",
+  "type": "Trade-off",
+  "q": "Why is a running session number a bad key?",
+  "a": "One late click shifts all later numbers. Hash the user and the first click instead."
+ },
+ {
+  "id": "SQL-08-08",
+  "module": "SQL-08",
+  "type": "Technique",
+  "q": "How do you find the highest number of intervals active at once?",
+  "a": "+1 at each start, −1 at each end, running sum over time, then the maximum."
+ },
+ {
+  "id": "SQL-08-09",
+  "module": "SQL-08",
+  "type": "Data quality",
+  "q": "How can you check merged downtime independently?",
+  "a": "Count the single minutes that lie inside any interval. The totals must be equal."
+ },
+ {
+  "id": "SQL-08-10",
+  "module": "SQL-08",
+  "type": "Performance",
+  "q": "Which data makes a sessionization job slow?",
+  "a": "One user with a huge number of events, such as a bot. A window cannot split a key over tasks."
+ },
+ {
+  "id": "SQL-10-01",
+  "module": "SQL-10",
+  "type": "Definition",
+  "q": "What does an as-of join return?",
+  "a": "For each left row, the one right row with the latest time at or before the left row's time."
+ },
+ {
+  "id": "SQL-10-02",
+  "module": "SQL-10",
+  "type": "Correctness",
+  "q": "What is the simplest test for an as-of left join?",
+  "a": "The output has exactly as many rows as the left table."
+ },
+ {
+  "id": "SQL-10-03",
+  "module": "SQL-10",
+  "type": "Trap",
+  "q": "Why is BETWEEN wrong for validity intervals?",
+  "a": "It includes both ends. A time exactly at a change matches the old and the new row."
+ },
+ {
+  "id": "SQL-10-04",
+  "module": "SQL-10",
+  "type": "Trap",
+  "q": "Joining rates on the calendar date gives which two errors?",
+  "a": "Several rates on one day multiply rows, and days without a new rate find none."
+ },
+ {
+  "id": "SQL-10-05",
+  "module": "SQL-10",
+  "type": "Definition",
+  "q": "valid_from or published_at: what is the difference?",
+  "a": "When the fact applies, and when we learned it. Late publications make them differ."
+ },
+ {
+  "id": "SQL-10-06",
+  "module": "SQL-10",
+  "type": "Scenario",
+  "q": "Which clock do you use for training features?",
+  "a": "The time the value became available. Otherwise the model sees the future."
+ },
+ {
+  "id": "SQL-10-07",
+  "module": "SQL-10",
+  "type": "Syntax",
+  "q": "How do you write an as-of join without ASOF?",
+  "a": "Join on key and valid_from <= time, then keep row_number() = 1 ordered by valid_from descending."
+ },
+ {
+  "id": "SQL-10-08",
+  "module": "SQL-10",
+  "type": "Performance",
+  "q": "Why can an as-of join explode?",
+  "a": "The inequality matches every earlier row within a key. With few keys that is nearly a cross join."
+ },
+ {
+  "id": "SQL-10-09",
+  "module": "SQL-10",
+  "type": "Technique",
+  "q": "Name a way to do an as-of join without a join.",
+  "a": "Union both tables, sort by key and time with the reference rows first, and carry the last value forward."
+ },
+ {
+  "id": "SQL-10-10",
+  "module": "SQL-10",
+  "type": "Data quality",
+  "q": "The latest rate is six days old. What should the query do?",
+  "a": "Apply an agreed maximum age and return a status such as too old, instead of using it silently."
+ },
+ {
+  "id": "SQL-11-01",
+  "module": "SQL-11",
+  "type": "Mechanism",
+  "q": "Why can't a plain MERGE load a Type 2 change?",
+  "a": "It takes one action per source row, but a change needs two: close the old row and insert the new one."
+ },
+ {
+  "id": "SQL-11-02",
+  "module": "SQL-11",
+  "type": "Technique",
+  "q": "How do you make one MERGE do both?",
+  "a": "Put each changed row in the source twice: once with its key, which closes, and once with a NULL key, which inserts."
+ },
+ {
+  "id": "SQL-11-03",
+  "module": "SQL-11",
+  "type": "Correctness",
+  "q": "Which four checks belong after every Type 2 load?",
+  "a": "No overlaps, no gaps, at most one current row per key, no empty intervals."
+ },
+ {
+  "id": "SQL-11-04",
+  "module": "SQL-11",
+  "type": "Trap",
+  "q": "A change message has the same values as the current row. What should happen?",
+  "a": "Nothing. A new version would add rows without meaning."
+ },
+ {
+  "id": "SQL-11-05",
+  "module": "SQL-11",
+  "type": "Syntax",
+  "q": "How do you compare tracked columns that can be NULL?",
+  "a": "With IS DISTINCT FROM. A plain <> returns unknown when one side is NULL."
+ },
+ {
+  "id": "SQL-11-06",
+  "module": "SQL-11",
+  "type": "Scenario",
+  "q": "A change arrives dated three weeks ago. What must the load do?",
+  "a": "Split an interval in the middle. Rebuild that key from all its changes."
+ },
+ {
+  "id": "SQL-11-07",
+  "module": "SQL-11",
+  "type": "Recovery",
+  "q": "After a late correction, which facts need work?",
+  "a": "Facts of that key dated inside the changed interval. Their surrogate key must be looked up again."
+ },
+ {
+  "id": "SQL-11-08",
+  "module": "SQL-11",
+  "type": "Data quality",
+  "q": "A daily snapshot has half its usual rows. Load it?",
+  "a": "No. Missing rows look like deletes. Check completeness before comparing."
+ },
+ {
+  "id": "SQL-11-09",
+  "module": "SQL-11",
+  "type": "Modeling",
+  "q": "Which attributes should not be Type 2?",
+  "a": "Those where history changes no report, and those that change daily."
+ },
+ {
+  "id": "SQL-11-10",
+  "module": "SQL-11",
+  "type": "Definition",
+  "q": "What does a half-open interval prevent?",
+  "a": "A moment at a boundary matching two versions. The end of one row is the start of the next."
+ },
+ {
+  "id": "SQL-16-01",
+  "module": "SQL-16",
+  "type": "Definition",
+  "q": "What are the three steps of an optimistic commit?",
+  "a": "Read a snapshot, write new files, then try to become the next version. The loser checks for conflicts."
+ },
+ {
+  "id": "SQL-16-02",
+  "module": "SQL-16",
+  "type": "Mechanism",
+  "q": "Two jobs update different rows. Why can one fail?",
+  "a": "The rows are in the same data file, and an update replaces the whole file."
+ },
+ {
+  "id": "SQL-16-03",
+  "module": "SQL-16",
+  "type": "Scenario",
+  "q": "Two jobs only append. Conflict?",
+  "a": "No. A plain append does not depend on existing data."
+ },
+ {
+  "id": "SQL-16-04",
+  "module": "SQL-16",
+  "type": "Definition",
+  "q": "What is write skew?",
+  "a": "Two jobs read the same data and write different rows. Each result is wrong because of the other, and no row was overwritten."
+ },
+ {
+  "id": "SQL-16-05",
+  "module": "SQL-16",
+  "type": "Trap",
+  "q": "INSERT … SELECT sum() from the same table, twice at once. What did Delta and Iceberg do?",
+  "a": "With default settings Delta refused the slower one. Iceberg committed both."
+ },
+ {
+  "id": "SQL-16-06",
+  "module": "SQL-16",
+  "type": "Recovery",
+  "q": "A commit fails with a conflict. What do you retry?",
+  "a": "The whole job from the read, not just the commit. Its input has changed."
+ },
+ {
+  "id": "SQL-16-07",
+  "module": "SQL-16",
+  "type": "Performance",
+  "q": "Why name the partition in the condition of a MERGE?",
+  "a": "It limits what the job reads, so jobs on other partitions do not conflict, and fewer files are opened."
+ },
+ {
+  "id": "SQL-16-08",
+  "module": "SQL-16",
+  "type": "Correctness",
+  "q": "A retried withdrawal makes the balance negative. Whose fault?",
+  "a": "The statement's. ACID does not know the rule. Put balance >= amount in the condition and check the row count."
+ },
+ {
+  "id": "SQL-16-09",
+  "module": "SQL-16",
+  "type": "Trap",
+  "q": "Two insert-only merges on the same key run at once on Iceberg. Result in our run?",
+  "a": "Both committed, and the key existed twice. With an update branch, the second was refused."
+ },
+ {
+  "id": "SQL-16-10",
+  "module": "SQL-16",
+  "type": "Operations",
+  "q": "Compaction keeps losing against a stream. Fix?",
+  "a": "Compact only partitions the stream no longer writes, or in small groups."
+ },
+ {
+  "id": "SQL-16-11",
+  "module": "SQL-16",
+  "type": "Trade-off",
+  "q": "When is a lock better than optimistic concurrency?",
+  "a": "When conflicts are frequent or jobs are long, since the loser has already done all its work."
+ },
+ {
+  "id": "SQL-19-01",
+  "module": "SQL-19",
+  "type": "Definition",
+  "q": "In an incremental load, what do load time and event time tell you?",
+  "a": "Load time finds what changed. Event time says which partition it belongs to."
+ },
+ {
+  "id": "SQL-19-02",
+  "module": "SQL-19",
+  "type": "Trap",
+  "q": "where sold_on > max(sold_on) in the target. What is lost?",
+  "a": "Every late row and every correction for days already loaded, forever."
+ },
+ {
+  "id": "SQL-19-03",
+  "module": "SQL-19",
+  "type": "Trap",
+  "q": "You add the sum of newly loaded rows to the old totals. What breaks?",
+  "a": "Corrections. The new version is added to the old amount instead of replacing it."
+ },
+ {
+  "id": "SQL-19-04",
+  "module": "SQL-19",
+  "type": "Technique",
+  "q": "What is the safe unit of incremental work?",
+  "a": "The affected partition, rebuilt completely from the latest versions."
+ },
+ {
+  "id": "SQL-19-05",
+  "module": "SQL-19",
+  "type": "Correctness",
+  "q": "Why read with an overlap before the mark?",
+  "a": "Rows with the same timestamp or from slow transactions can become visible after the mark was taken."
+ },
+ {
+  "id": "SQL-19-06",
+  "module": "SQL-19",
+  "type": "Scenario",
+  "q": "A sale moves from 3 to 4 March. Which days do you rebuild?",
+  "a": "Both. Take all versions of the changed id and every day they mention."
+ },
+ {
+  "id": "SQL-19-07",
+  "module": "SQL-19",
+  "type": "Recovery",
+  "q": "Where do you store the high-water mark?",
+  "a": "In the target, in the same transaction as the data, so that they can't disagree after a crash."
+ },
+ {
+  "id": "SQL-19-08",
+  "module": "SQL-19",
+  "type": "Data quality",
+  "q": "How do you know that an incremental table is still right?",
+  "a": "Compare it regularly with a full refresh, in both directions."
+ },
+ {
+  "id": "SQL-19-09",
+  "module": "SQL-19",
+  "type": "Trade-off",
+  "q": "When is a full refresh cheaper?",
+  "a": "When late data touches most partitions, or the table is small."
+ },
+ {
+  "id": "SQL-19-10",
+  "module": "SQL-19",
+  "type": "Mechanism",
+  "q": "Which source change can't an incremental load see?",
+  "a": "A physical delete. It needs a delete event, a flag or a comparison of keys."
+ },
+ {
   "id": "PY-11-01",
   "module": "PY-11",
   "type": "Mechanism",
@@ -1006,6 +1363,356 @@
   "type": "Diagnosis",
   "q": "Which plan operators reveal Python UDFs?",
   "a": "ArrowEvalPython or BatchEvalPython. If one appears twice for the same function, it is evaluated twice."
+ },
+ {
+  "id": "PY-06-01",
+  "module": "PY-06",
+  "type": "Trap",
+  "q": "re.sub(r\"[^0-9.]\", \"\", \"(45.00)\") returns what, and why is it bad?",
+  "a": "45.00. The brackets meant negative, so a refund becomes a sale."
+ },
+ {
+  "id": "PY-06-02",
+  "module": "PY-06",
+  "type": "Technique",
+  "q": "match, search or fullmatch for validating a value?",
+  "a": "fullmatch. The whole text must have the allowed form."
+ },
+ {
+  "id": "PY-06-03",
+  "module": "PY-06",
+  "type": "Correctness",
+  "q": "Is 1,234 a thousand?",
+  "a": "It depends on the country. The contract must state the decimal mark; code can't decide it."
+ },
+ {
+  "id": "PY-06-04",
+  "module": "PY-06",
+  "type": "Trap",
+  "q": "Why is line.split(\",\") not a CSV parser?",
+  "a": "Quoted fields may contain commas, quotes and line breaks."
+ },
+ {
+  "id": "PY-06-05",
+  "module": "PY-06",
+  "type": "Diagnosis",
+  "q": "The first column exists but lookups by its name fail. Likely cause?",
+  "a": "A byte order mark at the start of the file. Read with utf-8-sig."
+ },
+ {
+  "id": "PY-06-06",
+  "module": "PY-06",
+  "type": "Performance",
+  "q": "What makes a regular expression take exponential time?",
+  "a": "A repeat inside a repeat over the same characters, when the text finally does not match."
+ },
+ {
+  "id": "PY-06-07",
+  "module": "PY-06",
+  "type": "Design",
+  "q": "When do you stop the file and when only the row?",
+  "a": "Stop the file when the header or format is wrong. Quarantine the row when only that row is bad."
+ },
+ {
+  "id": "PY-06-08",
+  "module": "PY-06",
+  "type": "Trap",
+  "q": "Decimal(\"NaN\") does not raise. Why does that matter?",
+  "a": "One NaN turns the whole sum into NaN. Reject non-finite values explicitly."
+ },
+ {
+  "id": "PY-06-09",
+  "module": "PY-06",
+  "type": "Recovery",
+  "q": "What must a quarantine record contain?",
+  "a": "Raw text, file, line number, reason and parser version, so that it can be replayed."
+ },
+ {
+  "id": "PY-06-10",
+  "module": "PY-06",
+  "type": "Operations",
+  "q": "The rejection rate jumps from 0.1% to 3%. First thought?",
+  "a": "The source changed its format. Stop before publishing and look at the top reasons."
+ },
+ {
+  "id": "PY-08-01",
+  "module": "PY-08",
+  "type": "Trap",
+  "q": "Why can't you store Python's hash() of a string as a key?",
+  "a": "It is randomised per process. After a restart the same string has a different hash."
+ },
+ {
+  "id": "PY-08-02",
+  "module": "PY-08",
+  "type": "Trap",
+  "q": "What is wrong with hashing a + b?",
+  "a": "The border is lost: \"1\" + \"23\" equals \"12\" + \"3\". Use a separator that can't occur, or canonical JSON."
+ },
+ {
+  "id": "PY-08-03",
+  "module": "PY-08",
+  "type": "Correctness",
+  "q": "Two events have equal content. Duplicate?",
+  "a": "Not necessarily. They may be two real events. Only an id from the source can tell."
+ },
+ {
+  "id": "PY-08-04",
+  "module": "PY-08",
+  "type": "Design",
+  "q": "When must a producer create the event id?",
+  "a": "Before the first attempt to send, and reuse it for every retry."
+ },
+ {
+  "id": "PY-08-05",
+  "module": "PY-08",
+  "type": "Data quality",
+  "q": "The same id arrives with different content. What do you do?",
+  "a": "Report a conflict. Dropping it may lose a correction."
+ },
+ {
+  "id": "PY-08-06",
+  "module": "PY-08",
+  "type": "Definition",
+  "q": "Which repeats does topic, partition and offset protect against?",
+  "a": "Our own rereads. Not a producer that sends the event twice."
+ },
+ {
+  "id": "PY-08-07",
+  "module": "PY-08",
+  "type": "Performance",
+  "q": "Is a 32-bit hash enough for a key?",
+  "a": "No. With 100,000 rows a collision is already more likely than not."
+ },
+ {
+  "id": "PY-08-08",
+  "module": "PY-08",
+  "type": "Recovery",
+  "q": "Where should the set of seen ids live?",
+  "a": "As a unique key in the target, in the same transaction as the row."
+ },
+ {
+  "id": "PY-08-09",
+  "module": "PY-08",
+  "type": "Trap",
+  "q": "Is a hashed e-mail address anonymous?",
+  "a": "No. Known addresses can be hashed and compared. Use a keyed hash, and treat it as personal data."
+ },
+ {
+  "id": "PY-08-10",
+  "module": "PY-08",
+  "type": "Performance",
+  "q": "Why can random UUIDs hurt a large table?",
+  "a": "Neighbouring rows spread over all files, so file statistics can't skip anything."
+ },
+ {
+  "id": "PY-15-01",
+  "module": "PY-15",
+  "type": "Definition",
+  "q": "What does line coverage tell you?",
+  "a": "Which lines ran. Not whether any result was checked."
+ },
+ {
+  "id": "PY-15-02",
+  "module": "PY-15",
+  "type": "Trap",
+  "q": "A plain Mock receives a call with a misspelled method. What happens?",
+  "a": "Nothing. It accepts everything. Use create_autospec, or a fake."
+ },
+ {
+  "id": "PY-15-03",
+  "module": "PY-15",
+  "type": "Definition",
+  "q": "What is mutation testing?",
+  "a": "Putting small bugs into the code on purpose and checking that a test fails for each."
+ },
+ {
+  "id": "PY-15-04",
+  "module": "PY-15",
+  "type": "Design",
+  "q": "Mock or fake for a data store?",
+  "a": "A fake that keeps state. Then the test can check what is stored, not which calls were made."
+ },
+ {
+  "id": "PY-15-05",
+  "module": "PY-15",
+  "type": "Scenario",
+  "q": "Which three situations does every resumable loader need in its tests?",
+  "a": "A normal run with edge values, a restart from a stored cursor, and a crash in the middle."
+ },
+ {
+  "id": "PY-15-06",
+  "module": "PY-15",
+  "type": "Technique",
+  "q": "How do you test code that uses the current time?",
+  "a": "Pass the clock in as a parameter."
+ },
+ {
+  "id": "PY-15-07",
+  "module": "PY-15",
+  "type": "Trap",
+  "q": "Is SQLite a good test for PostgreSQL queries?",
+  "a": "No. Types, NULL order, conflict handling and isolation differ. Use the real engine in a container."
+ },
+ {
+  "id": "PY-15-08",
+  "module": "PY-15",
+  "type": "Diagnosis",
+  "q": "A test fails in one of fifty runs. Usual causes?",
+  "a": "Missing order by, sets, time, shared state, or a real race."
+ },
+ {
+  "id": "PY-15-09",
+  "module": "PY-15",
+  "type": "Technique",
+  "q": "How do you make a Spark job testable?",
+  "a": "Put the logic in functions from DataFrame to DataFrame, apart from reading and writing."
+ },
+ {
+  "id": "PY-15-10",
+  "module": "PY-15",
+  "type": "Data quality",
+  "q": "Tests pass and production data is wrong. What was missing?",
+  "a": "Checks on the real data after each run: keys, totals, freshness, NULL shares."
+ },
+ {
+  "id": "PY-20-01",
+  "module": "PY-20",
+  "type": "Trap",
+  "q": "A producer changes amount from dollars to cents. Which schema check notices?",
+  "a": "None that compares names and types. The contract needs the unit, or a check must look at the values."
+ },
+ {
+  "id": "PY-20-02",
+  "module": "PY-20",
+  "type": "Definition",
+  "q": "Backward or forward compatible: old readers can read new data?",
+  "a": "Forward. Backward means new readers can read old data."
+ },
+ {
+  "id": "PY-20-03",
+  "module": "PY-20",
+  "type": "Scenario",
+  "q": "A required id becomes optional. How does that lose revenue?",
+  "a": "Rows with an empty id disappear in the next inner join, without an error."
+ },
+ {
+  "id": "PY-20-04",
+  "module": "PY-20",
+  "type": "Technique",
+  "q": "How do you change the meaning of a column safely?",
+  "a": "Add a new column, fill both, move the readers, then remove the old one."
+ },
+ {
+  "id": "PY-20-05",
+  "module": "PY-20",
+  "type": "Data quality",
+  "q": "Which simple run-time check finds a change of unit?",
+  "a": "Compare the median with its usual value."
+ },
+ {
+  "id": "PY-20-06",
+  "module": "PY-20",
+  "type": "Design",
+  "q": "Should an unknown extra field stop the load?",
+  "a": "No. Ignore and report it, otherwise nobody can ever add a field."
+ },
+ {
+  "id": "PY-20-07",
+  "module": "PY-20",
+  "type": "Trap",
+  "q": "Why can automatic schema merging be dangerous?",
+  "a": "A misspelled column becomes a new column, and the right one turns NULL."
+ },
+ {
+  "id": "PY-20-08",
+  "module": "PY-20",
+  "type": "Correctness",
+  "q": "A new status value arrives that no rule covers. What should a report do?",
+  "a": "Show it as its own unknown category, so the total still agrees, and alert."
+ },
+ {
+  "id": "PY-20-09",
+  "module": "PY-20",
+  "type": "Definition",
+  "q": "What does a data contract contain beyond types?",
+  "a": "Unit, allowed values, emptiness, grain, freshness, an owner and a notice period."
+ },
+ {
+  "id": "PY-20-10",
+  "module": "PY-20",
+  "type": "Recovery",
+  "q": "The unit changed at an unknown time yesterday. How do you repair?",
+  "a": "Find the exact border with the producer, correct only rows after it, rebuild dependents and reconcile."
+ },
+ {
+  "id": "PY-21-01",
+  "module": "PY-21",
+  "type": "Mechanism",
+  "q": "A row before your offset is deleted while you read. What happens?",
+  "a": "Later rows move up by one, and the first row of the next page is skipped."
+ },
+ {
+  "id": "PY-21-02",
+  "module": "PY-21",
+  "type": "Trap",
+  "q": "Why isn't updated_at alone a good cursor?",
+  "a": "It isn't unique. Rows with the same time are lost when a page ends between them."
+ },
+ {
+  "id": "PY-21-03",
+  "module": "PY-21",
+  "type": "Definition",
+  "q": "Which properties must a cursor key have?",
+  "a": "Sorted like the pages, unique, and returned with full precision."
+ },
+ {
+  "id": "PY-21-04",
+  "module": "PY-21",
+  "type": "Scenario",
+  "q": "The API has only updated_after. How do you avoid gaps?",
+  "a": "Use >= the last time, or start slightly earlier, and write by key."
+ },
+ {
+  "id": "PY-21-05",
+  "module": "PY-21",
+  "type": "Recovery",
+  "q": "2% of rows are missing after a month of paging. How do you find them?",
+  "a": "Compare all ids and update times with the source, not just counts."
+ },
+ {
+  "id": "PY-21-06",
+  "module": "PY-21",
+  "type": "Data quality",
+  "q": "Which changes does no incremental read by time show?",
+  "a": "Physical deletes. Ask for deleted ids or compare keys."
+ },
+ {
+  "id": "PY-21-07",
+  "module": "PY-21",
+  "type": "Technique",
+  "q": "What forms can Retry-After have?",
+  "a": "A number of seconds or an HTTP date. Follow it before your own backoff."
+ },
+ {
+  "id": "PY-21-08",
+  "module": "PY-21",
+  "type": "Mechanism",
+  "q": "Why add a random part to the waiting time?",
+  "a": "Otherwise all clients that failed together come back together."
+ },
+ {
+  "id": "PY-21-09",
+  "module": "PY-21",
+  "type": "Performance",
+  "q": "Why do high offsets get slower?",
+  "a": "The server reads and discards all rows before the offset."
+ },
+ {
+  "id": "PY-21-10",
+  "module": "PY-21",
+  "type": "Design",
+  "q": "How can cursor reading be parallel?",
+  "a": "Split the key range, one cursor per range, with one shared rate limiter."
  },
  {
   "id": "SP-03-01",
@@ -1727,6 +2434,356 @@
   "type": "Correctness",
   "q": "Is foreachBatch exactly once?",
   "a": "Not alone. A batch may be repeated after a failure. Make the write idempotent with the batch id or window key."
+ },
+ {
+  "id": "DE-06-01",
+  "module": "DE-06",
+  "type": "Mechanism",
+  "q": "Where do rows with a NULL key go in a left join?",
+  "a": "All to one partition. They are kept, shuffled and sorted, and can never match."
+ },
+ {
+  "id": "DE-06-02",
+  "module": "DE-06",
+  "type": "Technique",
+  "q": "What is the cleanest fix for NULL keys in an outer join?",
+  "a": "Join only rows with a key, and add the others with UNION ALL."
+ },
+ {
+  "id": "DE-06-03",
+  "module": "DE-06",
+  "type": "Trap",
+  "q": "The plan says skew=true and tasks are even. Is the job efficient?",
+  "a": "Not necessarily. The useless rows were still shuffled. Balance is not less work."
+ },
+ {
+  "id": "DE-06-04",
+  "module": "DE-06",
+  "type": "Definition",
+  "q": "Which operations does adaptive skew handling split?",
+  "a": "Sort-merge and shuffled hash joins. Not windows and not aggregations."
+ },
+ {
+  "id": "DE-06-05",
+  "module": "DE-06",
+  "type": "Mechanism",
+  "q": "Why can't a window be split over tasks for one key?",
+  "a": "The frame needs the rows of that key together and in order."
+ },
+ {
+  "id": "DE-06-06",
+  "module": "DE-06",
+  "type": "Technique",
+  "q": "How do you split a running sum for a hot key?",
+  "a": "Total per day, a small window for the opening balance, and a detailed window within each day."
+ },
+ {
+  "id": "DE-06-07",
+  "module": "DE-06",
+  "type": "Trade-off",
+  "q": "When is the two-level window worth it?",
+  "a": "When the hot task dominates the stage, spills or fails. It needs about double the work."
+ },
+ {
+  "id": "DE-06-08",
+  "module": "DE-06",
+  "type": "Mechanism",
+  "q": "Why does count(distinct) survive a hot group in Spark?",
+  "a": "It first groups by the key and the value together, which spreads the hot key."
+ },
+ {
+  "id": "DE-06-09",
+  "module": "DE-06",
+  "type": "Trap",
+  "q": "Default keys like -1 on both sides of a join. What happens?",
+  "a": "They match each other and multiply rows. That is worse than NULL."
+ },
+ {
+  "id": "DE-06-10",
+  "module": "DE-06",
+  "type": "Operations",
+  "q": "How do you treat hot keys that change daily?",
+  "a": "Find them by count or sample in a first step, keep them in a small table, and record the largest share."
+ },
+ {
+  "id": "DE-11-01",
+  "module": "DE-11",
+  "type": "Definition",
+  "q": "What does a table format add to Parquet files?",
+  "a": "A reliable list of which files belong to the table now, changed atomically."
+ },
+ {
+  "id": "DE-11-02",
+  "module": "DE-11",
+  "type": "Mechanism",
+  "q": "One row of a million is deleted with copy-on-write. What is written?",
+  "a": "The complete file again, without that row."
+ },
+ {
+  "id": "DE-11-03",
+  "module": "DE-11",
+  "type": "Mechanism",
+  "q": "And with merge-on-read?",
+  "a": "A small deletion vector or delete file. Readers skip the row until compaction."
+ },
+ {
+  "id": "DE-11-04",
+  "module": "DE-11",
+  "type": "Trap",
+  "q": "After DELETE commits, is the data gone from storage?",
+  "a": "No. Old files stay for time travel until the retention passes and cleanup runs."
+ },
+ {
+  "id": "DE-11-05",
+  "module": "DE-11",
+  "type": "Trap",
+  "q": "The same rows are 40% smaller in another format. What do you check first?",
+  "a": "The compression codec. The defaults differ."
+ },
+ {
+  "id": "DE-11-06",
+  "module": "DE-11",
+  "type": "Mechanism",
+  "q": "Why is renaming a column free in these formats?",
+  "a": "Columns are identified by an id in the metadata. No data file changes."
+ },
+ {
+  "id": "DE-11-07",
+  "module": "DE-11",
+  "type": "Comparison",
+  "q": "Where is the current file list in Delta and in Iceberg?",
+  "a": "Delta: numbered log files next to the data. Iceberg: metadata and manifest files, found through a catalog pointer."
+ },
+ {
+  "id": "DE-11-08",
+  "module": "DE-11",
+  "type": "Diagnosis",
+  "q": "A merge-on-read table slows down every week. Cause?",
+  "a": "Delete files and small files pile up. Compact on a schedule or limit."
+ },
+ {
+  "id": "DE-11-09",
+  "module": "DE-11",
+  "type": "Recovery",
+  "q": "Files of a table were deleted directly in the bucket. What now?",
+  "a": "Restore them from object versions or reload the affected partitions. Forbid direct deletes."
+ },
+ {
+  "id": "DE-11-10",
+  "module": "DE-11",
+  "type": "Design",
+  "q": "What is the first question when choosing a format?",
+  "a": "Which engines must write to it, and through which catalog."
+ },
+ {
+  "id": "DE-12-01",
+  "module": "DE-12",
+  "type": "Mechanism",
+  "q": "What does a table need to skip a file for a filter?",
+  "a": "A minimum and maximum of that column that exclude the value. So the range in each file must be narrow."
+ },
+ {
+  "id": "DE-12-02",
+  "module": "DE-12",
+  "type": "Trap",
+  "q": "Does compaction alone improve file skipping?",
+  "a": "No. Files get larger, their ranges stay wide. It helps full scans and metadata."
+ },
+ {
+  "id": "DE-12-03",
+  "module": "DE-12",
+  "type": "Comparison",
+  "q": "Sort by A, then B. Which filter benefits?",
+  "a": "A filter on A. A filter on B alone still reads nearly everything."
+ },
+ {
+  "id": "DE-12-04",
+  "module": "DE-12",
+  "type": "Mechanism",
+  "q": "What does Z-order do for two columns?",
+  "a": "It interleaves them, so each file covers a small range of both."
+ },
+ {
+  "id": "DE-12-05",
+  "module": "DE-12",
+  "type": "Trade-off",
+  "q": "Why not cluster by eight columns?",
+  "a": "Every extra column widens the ranges of all others, until nothing is skipped well."
+ },
+ {
+  "id": "DE-12-06",
+  "module": "DE-12",
+  "type": "Definition",
+  "q": "Three limits of Delta liquid clustering?",
+  "a": "Up to four columns, and no combination with partitions or with Z-order."
+ },
+ {
+  "id": "DE-12-07",
+  "module": "DE-12",
+  "type": "Scenario",
+  "q": "Partition a table by customer_id with 100,000 values?",
+  "a": "No. It creates a huge number of folders and tiny files. Cluster by it."
+ },
+ {
+  "id": "DE-12-08",
+  "module": "DE-12",
+  "type": "Trap",
+  "q": "A filter on upper(code) reads all files although code is clustered. Why?",
+  "a": "Statistics describe the column, not the function's result."
+ },
+ {
+  "id": "DE-12-09",
+  "module": "DE-12",
+  "type": "Diagnosis",
+  "q": "Which two numbers show whether a layout works?",
+  "a": "Files read and files in the table, for the real queries."
+ },
+ {
+  "id": "DE-12-10",
+  "module": "DE-12",
+  "type": "Performance",
+  "q": "When is clustering not worth it?",
+  "a": "When the table is written more than it is read with selective filters, since each write causes more rewriting."
+ },
+ {
+  "id": "DE-15-01",
+  "module": "DE-15",
+  "type": "Definition",
+  "q": "What order does Kafka guarantee?",
+  "a": "Within one partition only. Messages with the same key go to the same partition."
+ },
+ {
+  "id": "DE-15-02",
+  "module": "DE-15",
+  "type": "Scenario",
+  "q": "4 partitions, 6 consumers in one group. What do numbers 5 and 6 do?",
+  "a": "Nothing. They wait as a reserve."
+ },
+ {
+  "id": "DE-15-03",
+  "module": "DE-15",
+  "type": "Trap",
+  "q": "What breaks when you add partitions to a keyed topic?",
+  "a": "Many keys move to another partition, so old and new events of one key are no longer in order."
+ },
+ {
+  "id": "DE-15-04",
+  "module": "DE-15",
+  "type": "Correctness",
+  "q": "Commit the offset, then work. What does a crash cause?",
+  "a": "A lost message: at most once."
+ },
+ {
+  "id": "DE-15-05",
+  "module": "DE-15",
+  "type": "Correctness",
+  "q": "Work, then commit the offset. What does a crash cause?",
+  "a": "A repeated message: at least once. Make the write idempotent."
+ },
+ {
+  "id": "DE-15-06",
+  "module": "DE-15",
+  "type": "Trap",
+  "q": "A Java service and a Python service send the same key. Same partition?",
+  "a": "Not by default. The Java client uses murmur2, librdkafka clients use CRC32."
+ },
+ {
+  "id": "DE-15-07",
+  "module": "DE-15",
+  "type": "Operations",
+  "q": "Which lag do you alert on?",
+  "a": "Lag in time compared with the retention. Messages are deleted whether they were read or not."
+ },
+ {
+  "id": "DE-15-08",
+  "module": "DE-15",
+  "type": "Diagnosis",
+  "q": "A group rebalances again and again. First suspect?",
+  "a": "Handling takes longer than max.poll.interval.ms, so members are removed."
+ },
+ {
+  "id": "DE-15-09",
+  "module": "DE-15",
+  "type": "Recovery",
+  "q": "A poison message blocks a partition. What do you do?",
+  "a": "After a few tries, move it to a dead-letter topic with error and position, and continue."
+ },
+ {
+  "id": "DE-15-10",
+  "module": "DE-15",
+  "type": "Design",
+  "q": "How do you choose the number of partitions?",
+  "a": "Peak throughput divided by the measured rate per consumer, plus room for growth and catching up."
+ },
+ {
+  "id": "DE-17-01",
+  "module": "DE-17",
+  "type": "Definition",
+  "q": "What does exactly once really mean?",
+  "a": "The effect happens once. Messages may still be delivered more than once."
+ },
+ {
+  "id": "DE-17-02",
+  "module": "DE-17",
+  "type": "Mechanism",
+  "q": "What does a Kafka transaction combine?",
+  "a": "Messages to several partitions and the consumer's offsets, in one commit."
+ },
+ {
+  "id": "DE-17-03",
+  "module": "DE-17",
+  "type": "Trap",
+  "q": "A consumer reads a transactional topic with default settings. Problem?",
+  "a": "It also sees aborted messages. Set isolation.level=read_committed."
+ },
+ {
+  "id": "DE-17-04",
+  "module": "DE-17",
+  "type": "Trap",
+  "q": "What does enable.idempotence protect against?",
+  "a": "Duplicates from the producer's own retries. Not against an application that sends twice."
+ },
+ {
+  "id": "DE-17-05",
+  "module": "DE-17",
+  "type": "Scenario",
+  "q": "Row saved in the database, crash before the offset commit. Result of a plain insert?",
+  "a": "The message is read again and the row is there twice."
+ },
+ {
+  "id": "DE-17-06",
+  "module": "DE-17",
+  "type": "Technique",
+  "q": "Two ways to fix Kafka to a database?",
+  "a": "Upsert on a stable event id, or store the offset in the database in the same transaction."
+ },
+ {
+  "id": "DE-17-07",
+  "module": "DE-17",
+  "type": "Trap",
+  "q": "Is an upsert that adds 10 to a total idempotent?",
+  "a": "No. Each repeat adds again. Store single events, or the last offset next to the total."
+ },
+ {
+  "id": "DE-17-08",
+  "module": "DE-17",
+  "type": "Architecture",
+  "q": "How do you send an e-mail effectively once?",
+  "a": "Save the intention in the same transaction as the data, and send it from there with an idempotency key."
+ },
+ {
+  "id": "DE-17-09",
+  "module": "DE-17",
+  "type": "Definition",
+  "q": "What is fencing?",
+  "a": "Refusing an old process that still runs, by a number that increases with each new owner."
+ },
+ {
+  "id": "DE-17-10",
+  "module": "DE-17",
+  "type": "Data quality",
+  "q": "How do you prove that a crash test passed?",
+  "a": "Compare source and target by id. Equal totals can hide one missing and one doubled row."
  },
  {
   "id": "SQL-24-01",
