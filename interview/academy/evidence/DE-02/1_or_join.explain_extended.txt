@@ -1,0 +1,42 @@
+== Parsed Logical Plan ==
+'Project ['count(1) AS n#55, 'sum((('lead_id * 7) + 'person_id)) AS checksum#56]
++- 'SubqueryAlias __auto_generated_subquery_name
+   +- 'Project ['lead_id, 'person_id]
+      +- 'Join Inner, (('l.email = 'p.email) OR ('l.phone = 'p.phone))
+         :- 'SubqueryAlias l
+         :  +- 'UnresolvedRelation [lead], [], false
+         +- 'SubqueryAlias p
+            +- 'UnresolvedRelation [person], [], false
+
+== Analyzed Logical Plan ==
+n: bigint, checksum: bigint
+Aggregate [count(1) AS n#55L, sum(((lead_id#4L * cast(7 as bigint)) + person_id#11L)) AS checksum#56L]
++- SubqueryAlias __auto_generated_subquery_name
+   +- Project [lead_id#4L, person_id#11L]
+      +- Join Inner, ((email#5 = email#12) OR (phone#6 = phone#13))
+         :- SubqueryAlias l
+         :  +- SubqueryAlias lead
+         :     +- View (`lead`, [lead_id#4L, email#5, phone#6])
+         :        +- Relation [lead_id#4L,email#5,phone#6] parquet
+         +- SubqueryAlias p
+            +- SubqueryAlias person
+               +- View (`person`, [person_id#11L, email#12, phone#13])
+                  +- Relation [person_id#11L,email#12,phone#13] parquet
+
+== Optimized Logical Plan ==
+Aggregate [count(1) AS n#55L, sum(((lead_id#4L * 7) + person_id#11L)) AS checksum#56L]
++- Project [lead_id#4L, person_id#11L]
+   +- Join Inner, ((email#5 = email#12) OR (phone#6 = phone#13))
+      :- Relation [lead_id#4L,email#5,phone#6] parquet
+      +- Relation [person_id#11L,email#12,phone#13] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[count(1), sum(((lead_id#4L * 7) + person_id#11L))], output=[n#55L, checksum#56L])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=433]
+      +- HashAggregate(keys=[], functions=[partial_count(1), partial_sum(((lead_id#4L * 7) + person_id#11L))], output=[count#61L, sum#62L])
+         +- Project [lead_id#4L, person_id#11L]
+            +- BroadcastNestedLoopJoin BuildLeft, Inner, ((email#5 = email#12) OR (phone#6 = phone#13))
+               :- BroadcastExchange IdentityBroadcastMode, [plan_id=428]
+               :  +- FileScan parquet [lead_id#4L,email#5,phone#6] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../topic_lead], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<lead_id:bigint,email:string,phone:string>
+               +- FileScan parquet [person_id#11L,email#12,phone#13] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../topic_person], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<person_id:bigint,email:string,phone:string>

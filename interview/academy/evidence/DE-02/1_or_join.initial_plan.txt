@@ -1,0 +1,58 @@
+== Physical Plan ==
+AdaptiveSparkPlan (9)
++- HashAggregate (8)
+   +- Exchange (7)
+      +- HashAggregate (6)
+         +- Project (5)
+            +- BroadcastNestedLoopJoin Inner BuildLeft (4)
+               :- BroadcastExchange (2)
+               :  +- Scan parquet  (1)
+               +- Scan parquet  (3)
+
+
+(1) Scan parquet 
+Output [3]: [lead_id#4L, email#5, phone#6]
+Batched: true
+Location: InMemoryFileIndex [file:/.../topic_lead]
+ReadSchema: struct<lead_id:bigint,email:string,phone:string>
+
+(2) BroadcastExchange
+Input [3]: [lead_id#4L, email#5, phone#6]
+Arguments: IdentityBroadcastMode, [plan_id=398]
+
+(3) Scan parquet 
+Output [3]: [person_id#11L, email#12, phone#13]
+Batched: true
+Location: InMemoryFileIndex [file:/.../topic_person]
+ReadSchema: struct<person_id:bigint,email:string,phone:string>
+
+(4) BroadcastNestedLoopJoin
+Join type: Inner
+Join condition: ((email#5 = email#12) OR (phone#6 = phone#13))
+
+(5) Project
+Output [2]: [lead_id#4L, person_id#11L]
+Input [6]: [lead_id#4L, email#5, phone#6, person_id#11L, email#12, phone#13]
+
+(6) HashAggregate
+Input [2]: [lead_id#4L, person_id#11L]
+Keys: []
+Functions [2]: [partial_count(1), partial_sum(((lead_id#4L * 7) + person_id#11L))]
+Aggregate Attributes [2]: [count#51L, sum#52L]
+Results [2]: [count#53L, sum#54L]
+
+(7) Exchange
+Input [2]: [count#53L, sum#54L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=403]
+
+(8) HashAggregate
+Input [2]: [count#53L, sum#54L]
+Keys: []
+Functions [2]: [count(1), sum(((lead_id#4L * 7) + person_id#11L))]
+Aggregate Attributes [2]: [count(1)#49L, sum(((lead_id#4L * 7) + person_id#11L))#50L]
+Results [2]: [count(1)#49L AS n#47L, sum(((lead_id#4L * 7) + person_id#11L))#50L AS checksum#48L]
+
+(9) AdaptiveSparkPlan
+Output [2]: [n#47L, checksum#48L]
+Arguments: isFinalPlan=false
+

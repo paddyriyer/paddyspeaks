@@ -161,6 +161,356 @@
   "a": "After each join, COUNT(*) = COUNT(DISTINCT grain key), plus an anti-join for lost keys."
  },
  {
+  "id": "SQL-02-01",
+  "module": "SQL-02",
+  "type": "Trap",
+  "q": "A NOT IN subquery returns one NULL. What does the outer query return?",
+  "a": "No rows. Each comparison with NULL is unknown, so the condition is never true."
+ },
+ {
+  "id": "SQL-02-02",
+  "module": "SQL-02",
+  "type": "Code",
+  "q": "Every customer with their count of paid orders: where does status = 'paid' go?",
+  "a": "In the ON clause of the left join. In WHERE it removes customers without a match."
+ },
+ {
+  "id": "SQL-02-03",
+  "module": "SQL-02",
+  "type": "Definition",
+  "q": "TRUE OR unknown? FALSE AND unknown?",
+  "a": "True, and false. The known value decides. FALSE OR unknown and TRUE AND unknown stay unknown."
+ },
+ {
+  "id": "SQL-02-04",
+  "module": "SQL-02",
+  "type": "Trap",
+  "q": "After a left join, count(*) or count(right_key)?",
+  "a": "The key. count(*) gives 1 for a customer without orders."
+ },
+ {
+  "id": "SQL-02-05",
+  "module": "SQL-02",
+  "type": "Code",
+  "q": "Which predicate finds region not West, including missing regions?",
+  "a": "region IS DISTINCT FROM 'West'. With <> the NULL rows are lost."
+ },
+ {
+  "id": "SQL-02-06",
+  "module": "SQL-02",
+  "type": "Definition",
+  "q": "Does a CHECK constraint reject NULL?",
+  "a": "No. Unknown passes a CHECK. Add NOT NULL."
+ },
+ {
+  "id": "SQL-02-07",
+  "module": "SQL-02",
+  "type": "Correctness",
+  "q": "What is SUM over zero rows?",
+  "a": "NULL, not 0, while COUNT gives 0. Use coalesce only if zero is truly meant."
+ },
+ {
+  "id": "SQL-02-08",
+  "module": "SQL-02",
+  "type": "Trade-off",
+  "q": "avg(x) or avg(coalesce(x, 0))?",
+  "a": "The first averages known values, the second all rows. Ask what a missing value means before you choose."
+ },
+ {
+  "id": "SQL-02-09",
+  "module": "SQL-02",
+  "type": "Definition",
+  "q": "Why can't WHERE filter on row_number()?",
+  "a": "Window functions are evaluated after WHERE, GROUP BY and HAVING. Use a subquery, or QUALIFY where supported."
+ },
+ {
+  "id": "SQL-02-10",
+  "module": "SQL-02",
+  "type": "Performance",
+  "q": "Why can NOT IN be slower than NOT EXISTS?",
+  "a": "On nullable columns the engine must respect the NULL rule, which can prevent a normal hash anti-join."
+ },
+ {
+  "id": "SQL-04-01",
+  "module": "SQL-04",
+  "type": "Definition",
+  "q": "What's the default frame with an ORDER BY?",
+  "a": "RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW. It includes all ties of the current row."
+ },
+ {
+  "id": "SQL-04-02",
+  "module": "SQL-04",
+  "type": "Trap",
+  "q": "A running total jumps by two sales on a tied date. Why?",
+  "a": "The default RANGE frame includes both ties. Use ROWS and a unique tie-breaker."
+ },
+ {
+  "id": "SQL-04-03",
+  "module": "SQL-04",
+  "type": "Trap",
+  "q": "ROWS 6 PRECEDING for a rolling week: when is it wrong?",
+  "a": "When a day is missing or has several rows. It counts rows, not days."
+ },
+ {
+  "id": "SQL-04-04",
+  "module": "SQL-04",
+  "type": "Code",
+  "q": "Seven calendar days ending today, as a RANGE frame?",
+  "a": "RANGE BETWEEN INTERVAL 6 DAY PRECEDING AND CURRENT ROW. Seven preceding would be eight days."
+ },
+ {
+  "id": "SQL-04-05",
+  "module": "SQL-04",
+  "type": "Trap",
+  "q": "LAST_VALUE returns the current row. Fix?",
+  "a": "Extend the frame to UNBOUNDED FOLLOWING, or use FIRST_VALUE with the order reversed."
+ },
+ {
+  "id": "SQL-04-06",
+  "module": "SQL-04",
+  "type": "Definition",
+  "q": "Revenues 900, 700, 700, 500: rank and dense_rank of the last?",
+  "a": "rank 4, dense_rank 3."
+ },
+ {
+  "id": "SQL-04-07",
+  "module": "SQL-04",
+  "type": "Correctness",
+  "q": "Which rows does a rolling RANGE window not return?",
+  "a": "Days without data. Join to a calendar if empty days must appear."
+ },
+ {
+  "id": "SQL-04-08",
+  "module": "SQL-04",
+  "type": "Performance",
+  "q": "What does PARTITION BY cost in Spark?",
+  "a": "A shuffle on those columns and a sort in each partition. Matching windows can share them."
+ },
+ {
+  "id": "SQL-04-09",
+  "module": "SQL-04",
+  "type": "Trade-off",
+  "q": "Why is a rolling distinct count hard?",
+  "a": "Distinct counts can't be added or subtracted across days. Use a range join, or mergeable sketches with a known error."
+ },
+ {
+  "id": "SQL-04-10",
+  "module": "SQL-04",
+  "type": "Recovery",
+  "q": "A windowed result changes between reruns on the same data. First suspicion?",
+  "a": "ORDER BY has ties. Add a unique column."
+ },
+ {
+  "id": "SQL-05-01",
+  "module": "SQL-05",
+  "type": "Trap",
+  "q": "What's wrong with max(city), max(phone), max(updated_at) per customer?",
+  "a": "It mixes versions into a row that never existed, and brings back values that were set to NULL."
+ },
+ {
+  "id": "SQL-05-02",
+  "module": "SQL-05",
+  "type": "Trap",
+  "q": "Joining to max(updated_at) returns two rows for one customer. Why?",
+  "a": "Two versions share the timestamp. Use row_number with a unique tie-breaker."
+ },
+ {
+  "id": "SQL-05-03",
+  "module": "SQL-05",
+  "type": "Correctness",
+  "q": "Why not order by load time?",
+  "a": "Late or replayed old versions arrive last and would win."
+ },
+ {
+  "id": "SQL-05-04",
+  "module": "SQL-05",
+  "type": "Definition",
+  "q": "What is a total order, and why do you need it?",
+  "a": "No two different rows compare as equal. Without it, a rerun may keep a different row."
+ },
+ {
+  "id": "SQL-05-05",
+  "module": "SQL-05",
+  "type": "Correctness",
+  "q": "Filter deletes before or after ranking?",
+  "a": "After. Before, the previous version becomes the latest and the deleted record returns."
+ },
+ {
+  "id": "SQL-05-06",
+  "module": "SQL-05",
+  "type": "Definition",
+  "q": "Name three things people call a duplicate.",
+  "a": "The same event redelivered, several versions of one entity, and two similar entities. Only the first two are deduplication."
+ },
+ {
+  "id": "SQL-05-07",
+  "module": "SQL-05",
+  "type": "Code",
+  "q": "An aggregate alternative to row_number for the latest row?",
+  "a": "max_by(struct of all columns, struct of ordering columns). It keeps a whole row."
+ },
+ {
+  "id": "SQL-05-08",
+  "module": "SQL-05",
+  "type": "Architecture",
+  "q": "Two systems both hold the customer. Whose version is latest?",
+  "a": "Their sequences aren't comparable. Define which system owns each attribute, then combine."
+ },
+ {
+  "id": "SQL-05-09",
+  "module": "SQL-05",
+  "type": "Trade-off",
+  "q": "What do you risk by deduplicating only the last seven days?",
+  "a": "Later duplicates pass. Set the window from the measured arrival delay and audit the rest."
+ },
+ {
+  "id": "SQL-05-10",
+  "module": "SQL-05",
+  "type": "Diagnosis",
+  "q": "Why count ties that your query already resolves?",
+  "a": "The output always looks clean. A rising number of ties shows a problem in the source."
+ },
+ {
+  "id": "SQL-09-01",
+  "module": "SQL-09",
+  "type": "Trap",
+  "q": "Distinct users per step are 5, 4, 4. Is conversion 80%?",
+  "a": "Not proven. Buyers may not be viewers. Follow each user through the steps in order."
+ },
+ {
+  "id": "SQL-09-02",
+  "module": "SQL-09",
+  "type": "Definition",
+  "q": "What is right censoring in a cohort chart?",
+  "a": "The period hasn't finished or begun for young cohorts. Those cells are unknown, not zero."
+ },
+ {
+  "id": "SQL-09-03",
+  "module": "SQL-09",
+  "type": "Trap",
+  "q": "Why does the latest day always convert worst?",
+  "a": "Its users haven't had the full window. Show complete cohorts, or use the same short window for all."
+ },
+ {
+  "id": "SQL-09-04",
+  "module": "SQL-09",
+  "type": "Correctness",
+  "q": "What must be true of numerator and denominator in a conversion rate?",
+  "a": "The numerator is a subset of the denominator. Otherwise the rate can exceed 100%."
+ },
+ {
+  "id": "SQL-09-05",
+  "module": "SQL-09",
+  "type": "Code",
+  "q": "How do you show a cohort month with no active users?",
+  "a": "Build a grid of cohorts and possible months, then left join activity. Missing activity gives 0; impossible months aren't in the grid."
+ },
+ {
+  "id": "SQL-09-06",
+  "module": "SQL-09",
+  "type": "Diagnosis",
+  "q": "Conversion falls overall but rises in every segment. How?",
+  "a": "The mix moved toward a low-converting segment: Simpson's paradox."
+ },
+ {
+  "id": "SQL-09-07",
+  "module": "SQL-09",
+  "type": "Performance",
+  "q": "Cheaper than joining events to themselves per step?",
+  "a": "One pass per user over sorted events, carrying the last valid step forward."
+ },
+ {
+  "id": "SQL-09-08",
+  "module": "SQL-09",
+  "type": "Trade-off",
+  "q": "Report a conversion by view date or by purchase date?",
+  "a": "View date keeps cohorts intact and changes later. Purchase date matches revenue but mixes cohorts."
+ },
+ {
+  "id": "SQL-09-09",
+  "module": "SQL-09",
+  "type": "Correctness",
+  "q": "Two invariants for a funnel test?",
+  "a": "No step is larger than the previous one, and every counted buyer is among the viewers."
+ },
+ {
+  "id": "SQL-09-10",
+  "module": "SQL-09",
+  "type": "Scenario",
+  "q": "A user buys without a view. Drop them?",
+  "a": "Not silently. They aren't part of this funnel, but report the direct purchases separately."
+ },
+ {
+  "id": "SQL-18-01",
+  "module": "SQL-18",
+  "type": "Definition",
+  "q": "What does MERGE guarantee, and what not?",
+  "a": "It's atomic. It doesn't guarantee one source row per key, newer data or a harmless second run."
+ },
+ {
+  "id": "SQL-18-02",
+  "module": "SQL-18",
+  "type": "Trap",
+  "q": "A batch holds versions 2 and 3 of one key. What may happen?",
+  "a": "Many engines raise an error; some pick one silently. Reduce to one row per key first."
+ },
+ {
+  "id": "SQL-18-03",
+  "module": "SQL-18",
+  "type": "Code",
+  "q": "Which condition makes a MERGE safe against replay?",
+  "a": "WHEN MATCHED AND s.version > t.version."
+ },
+ {
+  "id": "SQL-18-04",
+  "module": "SQL-18",
+  "type": "Correctness",
+  "q": "A delete arrives for a key you've never seen. Ignore it?",
+  "a": "No. Store a tombstone, or a late insert with a lower version will create the deleted record."
+ },
+ {
+  "id": "SQL-18-05",
+  "module": "SQL-18",
+  "type": "Trap",
+  "q": "Is \"status differs\" a version guard?",
+  "a": "No. An old value also differs, so the row can go back in time."
+ },
+ {
+  "id": "SQL-18-06",
+  "module": "SQL-18",
+  "type": "Trade-off",
+  "q": "Copy-on-write or merge-on-read?",
+  "a": "Copy-on-write rewrites files: slow writes, fast reads. Merge-on-read writes small changes: fast writes, slower reads until compaction."
+ },
+ {
+  "id": "SQL-18-07",
+  "module": "SQL-18",
+  "type": "Performance",
+  "q": "A 1% change rewrites half the table. Why?",
+  "a": "The changed keys are spread over many files. Cluster by key, use merge-on-read, or batch changes."
+ },
+ {
+  "id": "SQL-18-08",
+  "module": "SQL-18",
+  "type": "Correctness",
+  "q": "How do you test idempotency?",
+  "a": "Run the batch twice, and apply batches in random order. The final table must be equal."
+ },
+ {
+  "id": "SQL-18-09",
+  "module": "SQL-18",
+  "type": "Trap",
+  "q": "The partition date is in ON, and an order's date changes. Result?",
+  "a": "The old row isn't found and a duplicate is inserted. Use a stable key, or also search the old partition."
+ },
+ {
+  "id": "SQL-18-10",
+  "module": "SQL-18",
+  "type": "Architecture",
+  "q": "When is overwriting a partition better than MERGE?",
+  "a": "When the source can supply the complete partition. It's simpler, and repeating it is safe."
+ },
+ {
   "id": "PY-11-01",
   "module": "PY-11",
   "type": "Mechanism",
@@ -306,6 +656,356 @@
   "type": "Recovery",
   "q": "A bad batch was applied yesterday. How do you repair it?",
   "a": "Pause, restore or time-travel the affected keys to the version before, replay from that checkpoint, then reconcile by key."
+ },
+ {
+  "id": "PY-01-01",
+  "module": "PY-01",
+  "type": "Definition",
+  "q": "What does the GIL prevent?",
+  "a": "Two threads executing Python bytecode at the same time in one process. Waiting threads release it."
+ },
+ {
+  "id": "PY-01-02",
+  "module": "PY-01",
+  "type": "Diagnosis",
+  "q": "Threads speed up downloads but not parsing. Why?",
+  "a": "Downloads wait without the GIL. Pure Python parsing holds it, so threads take turns."
+ },
+ {
+  "id": "PY-01-03",
+  "module": "PY-01",
+  "type": "Trap",
+  "q": "Is count += 1 safe because of the GIL?",
+  "a": "No. It is read, add, write, and a switch between them loses an update."
+ },
+ {
+  "id": "PY-01-04",
+  "module": "PY-01",
+  "type": "Code",
+  "q": "The simplest correct way to count across workers?",
+  "a": "Each worker returns its own count and the parent adds them. No shared state."
+ },
+ {
+  "id": "PY-01-05",
+  "module": "PY-01",
+  "type": "Performance",
+  "q": "Why pass file paths and not contents to a process pool?",
+  "a": "Arguments are serialised and copied between processes."
+ },
+ {
+  "id": "PY-01-06",
+  "module": "PY-01",
+  "type": "Scenario",
+  "q": "50 requests a second at 0.4 s latency: how much concurrency?",
+  "a": "About 20, by Little's law (rate × latency)."
+ },
+ {
+  "id": "PY-01-07",
+  "module": "PY-01",
+  "type": "Trade-off",
+  "q": "Before adding processes for CSV parsing, what do you try?",
+  "a": "A native parser such as Arrow. It works outside the GIL and is usually much faster than Python code."
+ },
+ {
+  "id": "PY-01-08",
+  "module": "PY-01",
+  "type": "Recovery",
+  "q": "A pool worker is killed by the operating system. What follows?",
+  "a": "BrokenProcessPool, and unfinished tasks are lost. Make tasks repeatable and record completion per task."
+ },
+ {
+  "id": "PY-01-09",
+  "module": "PY-01",
+  "type": "Definition",
+  "q": "Is free-threaded Python the default?",
+  "a": "No. It's a separate build, officially supported from 3.14. Extensions must support it."
+ },
+ {
+  "id": "PY-01-10",
+  "module": "PY-01",
+  "type": "Trap",
+  "q": "Does asyncio speed up calculation?",
+  "a": "No. It runs in one thread, and a long calculation blocks every other coroutine."
+ },
+ {
+  "id": "PY-04-01",
+  "module": "PY-04",
+  "type": "Trap",
+  "q": "You count a generator, then loop over it. What does the loop see?",
+  "a": "Nothing. The count consumed it. Count while processing."
+ },
+ {
+  "id": "PY-04-02",
+  "module": "PY-04",
+  "type": "Definition",
+  "q": "What determines memory use in a chunked pipeline?",
+  "a": "The chunk size and anything you keep between chunks, not the file size."
+ },
+ {
+  "id": "PY-04-03",
+  "module": "PY-04",
+  "type": "Trap",
+  "q": "Hand-written chunking loses up to 999 rows. How?",
+  "a": "The last, incomplete chunk is never written. itertools.batched returns it."
+ },
+ {
+  "id": "PY-04-04",
+  "module": "PY-04",
+  "type": "Diagnosis",
+  "q": "An exception appears far from the line that created the generator. Why?",
+  "a": "Generators run when consumed, so errors surface there. Keep the line number with the record."
+ },
+ {
+  "id": "PY-04-05",
+  "module": "PY-04",
+  "type": "Trap",
+  "q": "A function opens a file in a with block and returns a generator expression over it. Result?",
+  "a": "The file is closed before it's read. Make the function itself a generator, or open the file in the caller."
+ },
+ {
+  "id": "PY-04-06",
+  "module": "PY-04",
+  "type": "Trade-off",
+  "q": "Why not write row by row?",
+  "a": "One round trip or tiny file per row. Chunks spread the fixed cost and limit what a failure repeats."
+ },
+ {
+  "id": "PY-04-07",
+  "module": "PY-04",
+  "type": "Performance",
+  "q": "When does itertools.tee use a lot of memory?",
+  "a": "When one consumer runs ahead. It buffers everything the other hasn't read."
+ },
+ {
+  "id": "PY-04-08",
+  "module": "PY-04",
+  "type": "Code",
+  "q": "Sort a file larger than memory?",
+  "a": "Sort chunks to disk and merge them with heapq.merge, or use an engine that spills."
+ },
+ {
+  "id": "PY-04-09",
+  "module": "PY-04",
+  "type": "Diagnosis",
+  "q": "A streaming job's memory grows for hours. Usual suspects?",
+  "a": "A set of seen ids, a growing error list or an unlimited cache."
+ },
+ {
+  "id": "PY-04-10",
+  "module": "PY-04",
+  "type": "Correctness",
+  "q": "Which equation do you check after the load?",
+  "a": "Rows read = rows written + rows rejected. And zero rows shouldn't pass silently."
+ },
+ {
+  "id": "PY-09-01",
+  "module": "PY-09",
+  "type": "Trap",
+  "q": "Why is start + 24 hours wrong for the end of a local day?",
+  "a": "Days with a clock change last 23 or 25 hours. Compute the next local midnight and convert it."
+ },
+ {
+  "id": "PY-09-02",
+  "module": "PY-09",
+  "type": "Definition",
+  "q": "Offset or zone name: which do you store for future events?",
+  "a": "The zone name with local time. An offset doesn't know when the rules change."
+ },
+ {
+  "id": "PY-09-03",
+  "module": "PY-09",
+  "type": "Correctness",
+  "q": "2026-11-01 01:30 in New York: which instant is it?",
+  "a": "Unknown. It occurs twice. Ask for the offset, or apply an agreed, recorded rule."
+ },
+ {
+  "id": "PY-09-04",
+  "module": "PY-09",
+  "type": "Trap",
+  "q": "What's wrong with Decimal(0.1)?",
+  "a": "It copies the float's binary error. Use Decimal(\"0.1\")."
+ },
+ {
+  "id": "PY-09-05",
+  "module": "PY-09",
+  "type": "Code",
+  "q": "Split $100.00 into three.",
+  "a": "33.34, 33.33, 33.33. Work in cents and give out the remainder by a fixed rule, so the parts equal the total."
+ },
+ {
+  "id": "PY-09-06",
+  "module": "PY-09",
+  "type": "Definition",
+  "q": "What does Python do with round(Decimal(\"0.125\"), 2)?",
+  "a": "0.12. Halves go to the even digit. Name the rounding rule if the business needs another."
+ },
+ {
+  "id": "PY-09-07",
+  "module": "PY-09",
+  "type": "Trap",
+  "q": "BETWEEN day AND day 23:59:59: what's lost?",
+  "a": "The last second's fraction. Use >= start and < next start."
+ },
+ {
+  "id": "PY-09-08",
+  "module": "PY-09",
+  "type": "Diagnosis",
+  "q": "The same Spark query gives different daily totals on two clusters.",
+  "a": "The session time zones differ. Set spark.sql.session.timeZone explicitly."
+ },
+ {
+  "id": "PY-09-09",
+  "module": "PY-09",
+  "type": "Scenario",
+  "q": "An hourly chart shows zero sales at 02:00 one day in March. Outage?",
+  "a": "Perhaps not. That local hour may not exist because of the clock change."
+ },
+ {
+  "id": "PY-09-10",
+  "module": "PY-09",
+  "type": "Trade-off",
+  "q": "Round per line or on the total?",
+  "a": "They can differ by cents. Follow the tax rule and use one method everywhere."
+ },
+ {
+  "id": "PY-17-01",
+  "module": "PY-17",
+  "type": "Trap",
+  "q": "Does a semaphore solve gather() over ten million ids?",
+  "a": "No. It limits requests, but all ten million coroutines still exist in memory."
+ },
+ {
+  "id": "PY-17-02",
+  "module": "PY-17",
+  "type": "Definition",
+  "q": "What is backpressure?",
+  "a": "A slow consumer makes the producer wait, for example through a bounded queue, so memory stays constant."
+ },
+ {
+  "id": "PY-17-03",
+  "module": "PY-17",
+  "type": "Correctness",
+  "q": "Ids 7, 8 and 9 are done and 6 is running. What's the checkpoint?",
+  "a": "6 is the next one needed. Only the unbroken run below it is safe."
+ },
+ {
+  "id": "PY-17-04",
+  "module": "PY-17",
+  "type": "Definition",
+  "q": "gather() or TaskGroup when one task fails?",
+  "a": "gather raises, and the others keep running. TaskGroup cancels them and waits."
+ },
+ {
+  "id": "PY-17-05",
+  "module": "PY-17",
+  "type": "Scenario",
+  "q": "8 workers, 200 ms per call: requests per second?",
+  "a": "At most 40."
+ },
+ {
+  "id": "PY-17-06",
+  "module": "PY-17",
+  "type": "Trap",
+  "q": "requests.get inside a coroutine: effect?",
+  "a": "It blocks the event loop, so nothing runs concurrently. Use an async client or to_thread."
+ },
+ {
+  "id": "PY-17-07",
+  "module": "PY-17",
+  "type": "Recovery",
+  "q": "One id never answers and holds up the checkpoint.",
+  "a": "Time out, store it for a later retry, and mark it as handled. Then the checkpoint can advance."
+ },
+ {
+  "id": "PY-17-08",
+  "module": "PY-17",
+  "type": "Architecture",
+  "q": "One worker gets a 429. Who should slow down?",
+  "a": "All of them. The quota is shared, so the rate limiter must be too."
+ },
+ {
+  "id": "PY-17-09",
+  "module": "PY-17",
+  "type": "Recovery",
+  "q": "What do you do on SIGTERM?",
+  "a": "Stop reading, finish the queue within a deadline, save the checkpoint, then exit."
+ },
+ {
+  "id": "PY-17-10",
+  "module": "PY-17",
+  "type": "Correctness",
+  "q": "Why must the write be idempotent here?",
+  "a": "After a restart, ids above the checkpoint may be fetched and written again."
+ },
+ {
+  "id": "PY-23-01",
+  "module": "PY-23",
+  "type": "Definition",
+  "q": "Does F.lower(\"s\") run in Python?",
+  "a": "No. PySpark builds a plan, and the JVM executes it. Python runs only for UDFs and driver code."
+ },
+ {
+  "id": "PY-23-02",
+  "module": "PY-23",
+  "type": "Performance",
+  "q": "Order by speed: Python UDF, pandas UDF, built-in.",
+  "a": "Usually built-in, then pandas UDF, then Python UDF. Measure your own case."
+ },
+ {
+  "id": "PY-23-03",
+  "module": "PY-23",
+  "type": "Trap",
+  "q": "A UDF declared int returns i / 2. Result?",
+  "a": "No error. Spark 4.3 with Arrow truncated the values; without Arrow, every value was NULL."
+ },
+ {
+  "id": "PY-23-04",
+  "module": "PY-23",
+  "type": "Correctness",
+  "q": "What does a Python UDF receive for SQL NULL?",
+  "a": "None. Handle it, or the task fails."
+ },
+ {
+  "id": "PY-23-05",
+  "module": "PY-23",
+  "type": "Performance",
+  "q": "Besides transfer, what does a UDF cost?",
+  "a": "It's opaque: no pushdown, no simplification, no size estimate."
+ },
+ {
+  "id": "PY-23-06",
+  "module": "PY-23",
+  "type": "Diagnosis",
+  "q": "Executor killed for memory although the heap is fine, and the job uses pandas UDFs.",
+  "a": "Python workers use memory outside the heap. Reduce the Arrow batch size or concurrent tasks, or raise the overhead memory."
+ },
+ {
+  "id": "PY-23-07",
+  "module": "PY-23",
+  "type": "Code",
+  "q": "How do you load a large model once per task?",
+  "a": "An iterator pandas UDF or mapInPandas: load before the loop, then score each batch."
+ },
+ {
+  "id": "PY-23-08",
+  "module": "PY-23",
+  "type": "Trap",
+  "q": "Is a Scala UDF as good as a built-in?",
+  "a": "No. It avoids the transfer to Python, but the optimiser still can't see inside."
+ },
+ {
+  "id": "PY-23-09",
+  "module": "PY-23",
+  "type": "Architecture",
+  "q": "Why not call an API from a UDF?",
+  "a": "Tasks may run more than once, and concurrency is hard to limit. Call it from a controlled client and join the results."
+ },
+ {
+  "id": "PY-23-10",
+  "module": "PY-23",
+  "type": "Diagnosis",
+  "q": "Which plan operators reveal Python UDFs?",
+  "a": "ArrowEvalPython or BatchEvalPython. If one appears twice for the same function, it is evaluated twice."
  },
  {
   "id": "SP-03-01",
@@ -677,6 +1377,356 @@
   "type": "Failure",
   "q": "Why persist the range-partitioned data before counting and ranking?",
   "a": "Boundaries come from sampling. Two evaluations over changing input can disagree and make the offsets wrong."
+ },
+ {
+  "id": "DE-02-01",
+  "module": "DE-02",
+  "type": "Diagnosis",
+  "q": "What does BroadcastNestedLoopJoin tell you?",
+  "a": "Every pair is compared, usually because the join has no equality condition. Check for OR, ranges or a missing key."
+ },
+ {
+  "id": "DE-02-02",
+  "module": "DE-02",
+  "type": "Code",
+  "q": "Rewrite a join on email = email OR phone = phone.",
+  "a": "Two equality joins with UNION, selecting the unique ids so that pairs found twice are removed."
+ },
+ {
+  "id": "DE-02-03",
+  "module": "DE-02",
+  "type": "Trap",
+  "q": "No shuffle in the plan: is the join cheap?",
+  "a": "Not necessarily. A nested loop over broadcast data can do billions of comparisons without a shuffle."
+ },
+ {
+  "id": "DE-02-04",
+  "module": "DE-02",
+  "type": "Definition",
+  "q": "What does Exchange mean in a Spark plan?",
+  "a": "Data is redistributed by a shuffle or broadcast. It's a stage boundary."
+ },
+ {
+  "id": "DE-02-05",
+  "module": "DE-02",
+  "type": "Definition",
+  "q": "Why can the final plan differ from EXPLAIN?",
+  "a": "Adaptive execution changes joins and partitions after measuring real shuffle sizes."
+ },
+ {
+  "id": "DE-02-06",
+  "module": "DE-02",
+  "type": "Correctness",
+  "q": "UNION or UNION ALL when splitting an OR join?",
+  "a": "UNION, because a pair may match both conditions. Make sure the selected columns identify a pair."
+ },
+ {
+  "id": "DE-02-07",
+  "module": "DE-02",
+  "type": "Diagnosis",
+  "q": "Where do you begin to read a physical plan?",
+  "a": "At the scans at the bottom: partitions, filters, columns, rows. Then every exchange, then joins."
+ },
+ {
+  "id": "DE-02-08",
+  "module": "DE-02",
+  "type": "Trap",
+  "q": "Join on e-mail where many rows hold \"n/a\". Result?",
+  "a": "All n/a rows on one side match all on the other. Filter placeholders first."
+ },
+ {
+  "id": "DE-02-09",
+  "module": "DE-02",
+  "type": "Correctness",
+  "q": "How do you prove that two queries are equivalent on data?",
+  "a": "Same count and a checksum over keys, or EXCEPT ALL in both directions. A count alone can match by chance."
+ },
+ {
+  "id": "DE-02-10",
+  "module": "DE-02",
+  "type": "Definition",
+  "q": "What can't you see in a plan?",
+  "a": "Skew, GC, waiting and spill. These are in the stage and task metrics."
+ },
+ {
+  "id": "DE-05-01",
+  "module": "DE-05",
+  "type": "Definition",
+  "q": "What does each equality join move?",
+  "a": "Sort-merge and shuffled hash move both sides. Broadcast hash copies only the small side."
+ },
+ {
+  "id": "DE-05-02",
+  "module": "DE-05",
+  "type": "Trap",
+  "q": "A dimension is 1 MB of Parquet. Its size as a broadcast?",
+  "a": "Possibly tens of MB. Decoded rows and the hash table are much larger than encoded files. Read it in the final plan."
+ },
+ {
+  "id": "DE-05-03",
+  "module": "DE-05",
+  "type": "Correctness",
+  "q": "Which side of a left outer join can be broadcast?",
+  "a": "The right side. The left side must be preserved, and no executor could know alone whether a row matched."
+ },
+ {
+  "id": "DE-05-04",
+  "module": "DE-05",
+  "type": "Performance",
+  "q": "Why does a broadcast avoid skew?",
+  "a": "The large side isn't repartitioned by key, so a hot key stays spread over its input partitions."
+ },
+ {
+  "id": "DE-05-05",
+  "module": "DE-05",
+  "type": "Trade-off",
+  "q": "Why does Spark prefer sort-merge to shuffled hash by default?",
+  "a": "Sorting can spill to disk. A hash table that's too large can fail the task."
+ },
+ {
+  "id": "DE-05-06",
+  "module": "DE-05",
+  "type": "Trap",
+  "q": "What does a broadcast hint skip?",
+  "a": "The size threshold. A table that has grown is still collected to the driver and copied everywhere."
+ },
+ {
+  "id": "DE-05-07",
+  "module": "DE-05",
+  "type": "Definition",
+  "q": "What can AQE no longer save when it switches to a broadcast?",
+  "a": "The shuffle already written. It avoids the sort and some reads."
+ },
+ {
+  "id": "DE-05-08",
+  "module": "DE-05",
+  "type": "Scenario",
+  "q": "A broadcast side grows 20% a month. When has it doubled?",
+  "a": "After about four months. Use a threshold and an alert, not a fixed hint."
+ },
+ {
+  "id": "DE-05-09",
+  "module": "DE-05",
+  "type": "Diagnosis",
+  "q": "Broadcast timeout after 300 seconds. First look?",
+  "a": "At the stage that computes the small side. It's often an expensive query, not a slow network."
+ },
+ {
+  "id": "DE-05-10",
+  "module": "DE-05",
+  "type": "Architecture",
+  "q": "Two 5 TB tables are joined hourly on one key. Structural fix?",
+  "a": "Lay both out the same way on that key, or process only changes, so the shuffle disappears."
+ },
+ {
+  "id": "DE-07-01",
+  "module": "DE-07",
+  "type": "Trap",
+  "q": "coalesce(1) after an expensive map: what happens?",
+  "a": "The map runs in one task as well, because there's no stage boundary. repartition(1) keeps it parallel."
+ },
+ {
+  "id": "DE-07-02",
+  "module": "DE-07",
+  "type": "Definition",
+  "q": "Can coalesce increase the number of partitions?",
+  "a": "No. It only combines. Use repartition."
+ },
+ {
+  "id": "DE-07-03",
+  "module": "DE-07",
+  "type": "Performance",
+  "q": "When is coalesce the better choice?",
+  "a": "When the earlier work in the stage is cheap, for example reducing 200 small partitions to 50 after a strong filter."
+ },
+ {
+  "id": "DE-07-04",
+  "module": "DE-07",
+  "type": "Diagnosis",
+  "q": "Elapsed time equals total task time on a large cluster. Meaning?",
+  "a": "One task did the work. Look for coalesce(1), a window without partitions or an input that can't be split."
+ },
+ {
+  "id": "DE-07-05",
+  "module": "DE-07",
+  "type": "Scenario",
+  "q": "200 tasks write a table partitioned by 365 days. Worst-case files?",
+  "a": "73,000: each task writes one file per day it holds."
+ },
+ {
+  "id": "DE-07-06",
+  "module": "DE-07",
+  "type": "Code",
+  "q": "One file per day without tiny files?",
+  "a": "repartition(\"day\") before write.partitionBy(\"day\"). Split large days with a second key."
+ },
+ {
+  "id": "DE-07-07",
+  "module": "DE-07",
+  "type": "Definition",
+  "q": "Name three meanings of partition in Spark.",
+  "a": "Input partition, shuffle partition and storage directory."
+ },
+ {
+  "id": "DE-07-08",
+  "module": "DE-07",
+  "type": "Scenario",
+  "q": "Partitions for a 1 TB shuffle at 128 MB each?",
+  "a": "About 8,000. Let AQE combine small ones, and check for spill."
+ },
+ {
+  "id": "DE-07-09",
+  "module": "DE-07",
+  "type": "Trade-off",
+  "q": "Is \"avoid shuffles\" a good rule?",
+  "a": "As a default. But a shuffle also separates stages, which can give an expensive step its parallelism back."
+ },
+ {
+  "id": "DE-07-10",
+  "module": "DE-07",
+  "type": "Trap",
+  "q": "repartition by a random number before a write: what's the risk?",
+  "a": "If a stage is recomputed, rows may move to other partitions. Use a hash of a stable key."
+ },
+ {
+  "id": "DE-08-01",
+  "module": "DE-08",
+  "type": "Definition",
+  "q": "What happens on the second action without a cache?",
+  "a": "The whole plan runs again from the source, apart from shuffle files that can be reused."
+ },
+ {
+  "id": "DE-08-02",
+  "module": "DE-08",
+  "type": "Trade-off",
+  "q": "When is caching worth it?",
+  "a": "When the result is used at least twice, is expensive and fits. Otherwise it only costs memory and conversion."
+ },
+ {
+  "id": "DE-08-03",
+  "module": "DE-08",
+  "type": "Trap",
+  "q": "Does cache() run anything?",
+  "a": "No. It's lazy. The first action fills it, and only for the partitions that action reads."
+ },
+ {
+  "id": "DE-08-04",
+  "module": "DE-08",
+  "type": "Correctness",
+  "q": "Does a cache guarantee stable random values?",
+  "a": "No. Lost or evicted blocks are recomputed with new values. Write them to a table, or derive them from the data."
+ },
+ {
+  "id": "DE-08-05",
+  "module": "DE-08",
+  "type": "Definition",
+  "q": "checkpoint versus cache?",
+  "a": "checkpoint writes to reliable storage and cuts the lineage. cache keeps the lineage, for recomputing."
+ },
+ {
+  "id": "DE-08-06",
+  "module": "DE-08",
+  "type": "Diagnosis",
+  "q": "How do you see that a cache was used?",
+  "a": "InMemoryTableScan in the plan, and the share cached in the Storage tab."
+ },
+ {
+  "id": "DE-08-07",
+  "module": "DE-08",
+  "type": "Trap",
+  "q": "Why can caching a raw table scan make a query slower?",
+  "a": "Everything is read into the cache, and later filters can't skip files or partitions any more."
+ },
+ {
+  "id": "DE-08-08",
+  "module": "DE-08",
+  "type": "Performance",
+  "q": "An iterative job gets slower with every step. Why?",
+  "a": "The plan keeps growing. Cut it with a checkpoint, or by writing and reading back."
+ },
+ {
+  "id": "DE-08-09",
+  "module": "DE-08",
+  "type": "Architecture",
+  "q": "Three jobs need the same expensive result. Cache?",
+  "a": "No. Write a table. A cache belongs to one application."
+ },
+ {
+  "id": "DE-08-10",
+  "module": "DE-08",
+  "type": "Recovery",
+  "q": "The source changes during a cached job. What may you get?",
+  "a": "A mix of old cached and new recomputed partitions. Read a fixed table version."
+ },
+ {
+  "id": "DE-16-01",
+  "module": "DE-16",
+  "type": "Definition",
+  "q": "How is Spark's watermark calculated?",
+  "a": "Newest event time seen minus the allowed delay. It applies from the next micro-batch and never goes back."
+ },
+ {
+  "id": "DE-16-02",
+  "module": "DE-16",
+  "type": "Trap",
+  "q": "An event is older than the watermark. Is it always dropped from a windowed count?",
+  "a": "No. It counts if its window ends after the watermark."
+ },
+ {
+  "id": "DE-16-03",
+  "module": "DE-16",
+  "type": "Scenario",
+  "q": "Watermark 10:11, event 10:07, 10-minute windows. Counted?",
+  "a": "No. Its window ended at 10:10, before the watermark."
+ },
+ {
+  "id": "DE-16-04",
+  "module": "DE-16",
+  "type": "Diagnosis",
+  "q": "A stream test never outputs its last window. Why?",
+  "a": "No later event moves the watermark past the window's end. Send one more, newer event."
+ },
+ {
+  "id": "DE-16-05",
+  "module": "DE-16",
+  "type": "Recovery",
+  "q": "A device sends an event dated next year. Effect?",
+  "a": "The watermark jumps, and normal events are dropped as late. Reject future timestamps before the watermark."
+ },
+ {
+  "id": "DE-16-06",
+  "module": "DE-16",
+  "type": "Trade-off",
+  "q": "What does a longer allowed delay cost?",
+  "a": "Later final results in append mode, and more state. It gains completeness."
+ },
+ {
+  "id": "DE-16-07",
+  "module": "DE-16",
+  "type": "Diagnosis",
+  "q": "Which metric shows silently lost late events?",
+  "a": "numRowsDroppedByWatermark in the query progress. Alert on it."
+ },
+ {
+  "id": "DE-16-08",
+  "module": "DE-16",
+  "type": "Definition",
+  "q": "What two things does a watermark make possible?",
+  "a": "Declaring a window final, and deleting its state."
+ },
+ {
+  "id": "DE-16-09",
+  "module": "DE-16",
+  "type": "Architecture",
+  "q": "How do you get final numbers if late events are dropped?",
+  "a": "Keep the raw events and recompute the affected windows in batch, with the same definition."
+ },
+ {
+  "id": "DE-16-10",
+  "module": "DE-16",
+  "type": "Correctness",
+  "q": "Is foreachBatch exactly once?",
+  "a": "Not alone. A batch may be repeated after a failure. Make the write idempotent with the batch id or window key."
  },
  {
   "id": "SQL-24-01",

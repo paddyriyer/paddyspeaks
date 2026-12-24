@@ -1,0 +1,139 @@
+== Physical Plan ==
+AdaptiveSparkPlan (22)
++- HashAggregate (21)
+   +- Exchange (20)
+      +- HashAggregate (19)
+         +- HashAggregate (18)
+            +- Exchange (17)
+               +- HashAggregate (16)
+                  +- Union (15)
+                     :- Project (7)
+                     :  +- BroadcastHashJoin Inner BuildLeft (6)
+                     :     :- BroadcastExchange (3)
+                     :     :  +- Filter (2)
+                     :     :     +- Scan parquet  (1)
+                     :     +- Filter (5)
+                     :        +- Scan parquet  (4)
+                     +- Project (14)
+                        +- BroadcastHashJoin Inner BuildLeft (13)
+                           :- BroadcastExchange (10)
+                           :  +- Filter (9)
+                           :     +- Scan parquet  (8)
+                           +- Filter (12)
+                              +- Scan parquet  (11)
+
+
+(1) Scan parquet 
+Output [2]: [lead_id#4L, email#5]
+Batched: true
+Location: InMemoryFileIndex [file:/.../topic_lead]
+PushedFilters: [IsNotNull(email)]
+ReadSchema: struct<lead_id:bigint,email:string>
+
+(2) Filter
+Input [2]: [lead_id#4L, email#5]
+Condition : isnotnull(email#5)
+
+(3) BroadcastExchange
+Input [2]: [lead_id#4L, email#5]
+Arguments: HashedRelationBroadcastMode(List(input[1, string, false]),false), [plan_id=1701]
+
+(4) Scan parquet 
+Output [2]: [person_id#11L, email#12]
+Batched: true
+Location: InMemoryFileIndex [file:/.../topic_person]
+PushedFilters: [IsNotNull(email)]
+ReadSchema: struct<person_id:bigint,email:string>
+
+(5) Filter
+Input [2]: [person_id#11L, email#12]
+Condition : isnotnull(email#12)
+
+(6) BroadcastHashJoin
+Left keys [1]: [email#5]
+Right keys [1]: [email#12]
+Join type: Inner
+Join condition: None
+
+(7) Project
+Output [2]: [lead_id#4L, person_id#11L]
+Input [4]: [lead_id#4L, email#5, person_id#11L, email#12]
+
+(8) Scan parquet 
+Output [2]: [lead_id#127L, phone#129]
+Batched: true
+Location: InMemoryFileIndex [file:/.../topic_lead]
+PushedFilters: [IsNotNull(phone)]
+ReadSchema: struct<lead_id:bigint,phone:string>
+
+(9) Filter
+Input [2]: [lead_id#127L, phone#129]
+Condition : isnotnull(phone#129)
+
+(10) BroadcastExchange
+Input [2]: [lead_id#127L, phone#129]
+Arguments: HashedRelationBroadcastMode(List(input[1, string, false]),false), [plan_id=1704]
+
+(11) Scan parquet 
+Output [2]: [person_id#130L, phone#132]
+Batched: true
+Location: InMemoryFileIndex [file:/.../topic_person]
+PushedFilters: [IsNotNull(phone)]
+ReadSchema: struct<person_id:bigint,phone:string>
+
+(12) Filter
+Input [2]: [person_id#130L, phone#132]
+Condition : isnotnull(phone#132)
+
+(13) BroadcastHashJoin
+Left keys [1]: [phone#129]
+Right keys [1]: [phone#132]
+Join type: Inner
+Join condition: None
+
+(14) Project
+Output [2]: [lead_id#127L, person_id#130L]
+Input [4]: [lead_id#127L, phone#129, person_id#130L, phone#132]
+
+(15) Union
+
+(16) HashAggregate
+Input [2]: [lead_id#4L, person_id#11L]
+Keys [2]: [lead_id#4L, person_id#11L]
+Functions: []
+Aggregate Attributes: []
+Results [2]: [lead_id#4L, person_id#11L]
+
+(17) Exchange
+Input [2]: [lead_id#4L, person_id#11L]
+Arguments: hashpartitioning(lead_id#4L, person_id#11L, 8), ENSURE_REQUIREMENTS, [plan_id=1710]
+
+(18) HashAggregate
+Input [2]: [lead_id#4L, person_id#11L]
+Keys [2]: [lead_id#4L, person_id#11L]
+Functions: []
+Aggregate Attributes: []
+Results [2]: [lead_id#4L, person_id#11L]
+
+(19) HashAggregate
+Input [2]: [lead_id#4L, person_id#11L]
+Keys: []
+Functions [2]: [partial_count(1), partial_sum(((lead_id#4L * 7) + person_id#11L))]
+Aggregate Attributes [2]: [count#135L, sum#136L]
+Results [2]: [count#137L, sum#138L]
+
+(20) Exchange
+Input [2]: [count#137L, sum#138L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1714]
+
+(21) HashAggregate
+Input [2]: [count#137L, sum#138L]
+Keys: []
+Functions [2]: [count(1), sum(((lead_id#4L * 7) + person_id#11L))]
+Aggregate Attributes [2]: [count(1)#133L, sum(((lead_id#4L * 7) + person_id#11L))#134L]
+Results [2]: [count(1)#133L AS n#125L, sum(((lead_id#4L * 7) + person_id#11L))#134L AS checksum#126L]
+
+(22) AdaptiveSparkPlan
+Output [2]: [n#125L, checksum#126L]
+Arguments: isFinalPlan=false
+

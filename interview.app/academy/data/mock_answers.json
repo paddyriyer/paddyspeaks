@@ -98,7 +98,7 @@
     "strong": "<p>\"The subquery finds one date for the entire table, so any product without a row on that date vanishes, and the total is too low without an error. I'd rank rows per product by date, on or before 31 March, and take the first. I'd also return the age of each value, because carrying forward a three-month-old count isn't the same as knowing it.\"</p>",
     "revise": [
      "CASE-05",
-     "DM-01"
+     "SQL-05"
     ],
     "probe": "<p>How do you distinguish \"no stock\" from \"no data\"?</p>",
     "probe_answer": "<p>Zero must be stored as a row with zero. A missing row means unknown. Report the age of the last known value and flag products that are older than the agreed limit.</p>",
@@ -169,7 +169,8 @@
     ],
     "strong": "<p>\"The filter was handed to the Parquet reader, but every row came out, so no row group was skipped; the statistics may be missing or unusable, as with INT96 timestamps. More important, there's no partition filter: the table is partitioned by date and we filter by timestamp, and Spark doesn't know they're related. I'd add the date predicate, keep the timestamp as the business rule, and check that both use the same time zone.\"</p>",
     "revise": [
-     "SP-03"
+     "SP-03",
+     "DE-02"
     ],
     "probe": "<p>Which numbers would you compare before and after to prove your fix?</p>",
     "probe_answer": "<p>Partitions and files read, input bytes, rows out of the scan, and an identical result. Runtime comes last, because other work may dominate it.</p>",
@@ -204,7 +205,8 @@
     "strong": "<p>\"I'd first ask whether anyone has checked the number. A million lines became 4.04 million rows, so each line is counted about four times: twice by shipments, twice by refunds, and one percent by a second dimension version. Tuning this delivers a wrong total sooner. I'd aggregate both to the line, repair the overlap, and assert that rows equal distinct lines. Then we talk about speed.\"</p>",
     "revise": [
      "SP-04",
-     "SQL-03"
+     "SQL-03",
+     "DE-02"
     ],
     "probe": "<p>Would a broadcast join change the result?</p>",
     "probe_answer": "<p>No. It avoids a shuffle. The matching pairs are the same, so the number is wrong sooner.</p>",
@@ -240,7 +242,8 @@
     ],
     "strong": "<p>\"Every call has a timeout. 429 and 5xx are retried with exponential backoff and full jitter, and never before Retry-After. A 401 gets one token refresh and then stops, because repeating a bad credential can lock the account. Other 4xx errors mean my request is wrong. There's a maximum number of attempts and a deadline for the whole run, so a slow partner can't push this job into the next one.\"</p>",
     "revise": [
-     "PY-11"
+     "PY-11",
+     "PY-17"
     ],
     "probe": "<p>Why add randomness to the wait?</p>",
     "probe_answer": "<p>Clients that failed together would otherwise return together and overload the service again. Jitter spreads them out.</p>",
@@ -458,7 +461,8 @@
     ],
     "strong": "<p>\"The strategy decides how matching rows are found, not which ones match. Removing the filter lets a customer match each of their historical versions, so lines multiply. We can settle it in ten minutes: restore the filter and keep the broadcast, then the reverse, and compare row counts. The lesson for the review is that two changes went out together, with a check on speed and none on the total.\"</p>",
     "revise": [
-     "SP-04"
+     "SP-04",
+     "DE-05"
     ],
     "probe": "<p>Which metric in the query's own plan would have shown this on the first day?</p>",
     "probe_answer": "<p>Output rows of the join node, compared with its input. A dimension lookup must not increase the number of fact rows.</p>",

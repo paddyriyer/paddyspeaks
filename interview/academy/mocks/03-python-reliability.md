@@ -24,7 +24,7 @@ Not blindly. The server may have done the work and lost only the reply. Send an 
 ### Strong
 "Every call has a timeout. 429 and 5xx are retried with exponential backoff and full jitter, and never before Retry-After. A 401 gets one token refresh and then stops, because repeating a bad credential can lock the account. Other 4xx errors mean my request is wrong. There's a maximum number of attempts and a deadline for the whole run, so a slow partner can't push this job into the next one."
 ### Revise
-PY-11
+PY-11, PY-17
 
 ## Q: Data quality and recovery
 You write a batch to the target and then save the checkpoint. I kill the process between the two. What happens on restart? Now swap the order.

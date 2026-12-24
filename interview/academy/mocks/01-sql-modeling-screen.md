@@ -66,7 +66,7 @@ Bound the search: filter partitions to the agreed staleness limit, such as 35 da
 ### Strong
 "The subquery finds one date for the entire table, so any product without a row on that date vanishes, and the total is too low without an error. I'd rank rows per product by date, on or before 31 March, and take the first. I'd also return the age of each value, because carrying forward a three-month-old count isn't the same as knowing it."
 ### Revise
-CASE-05, DM-01
+CASE-05, SQL-05
 
 ## Q: Dimensional modeling and architecture
 Design the tables for an online course platform: enrolments, lesson views and certificates. The product manager also wants to know who **didn't** finish. Name each fact, its grain, and what kind of fact it is.

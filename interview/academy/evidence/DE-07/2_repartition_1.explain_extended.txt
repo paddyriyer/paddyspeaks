@@ -1,0 +1,35 @@
+== Parsed Logical Plan ==
+'Aggregate [unresolvedalias('count(*)), unresolvedalias('sum('n)), unresolvedalias('sum('id))]
++- MapInArrow <lambda>(day#3L, n#214, id#2L)#215, [day#216L, n#217, id#218L], false
+   +- Repartition 1, true
+      +- Project [day#3L, length(sha2(cast(concat_ws(-, sha2(cast(cast(concat(cast(id#2L as string), cast(0 as string)) as string) as binary), 512), sha2(cast(cast(concat(cast(id#2L as string), cast(1 as string)) as string) as binary), 512), sha2(cast(cast(concat(cast(id#2L as string), cast(2 as string)) as string) as binary), 512), sha2(cast(cast(concat(cast(id#2L as string), cast(3 as string)) as string) as binary), 512), sha2(cast(cast(concat(cast(id#2L as string), cast(4 as string)) as string) as binary), 512), sha2(cast(cast(concat(cast(id#2L as string), cast(5 as string)) as string) as binary), 512)) as binary), 512)) AS n#214, id#2L]
+         +- SubqueryAlias wide
+            +- View (`wide`, [id#2L, day#3L])
+               +- Relation [id#2L,day#3L] parquet
+
+== Analyzed Logical Plan ==
+count(1): bigint, sum(n): bigint, sum(id): bigint
+Aggregate [count(1) AS count(1)#223L, sum(n#217) AS sum(n)#226L, sum(id#218L) AS sum(id)#227L]
++- MapInArrow <lambda>(day#3L, n#214, id#2L)#215, [day#216L, n#217, id#218L], false
+   +- Repartition 1, true
+      +- Project [day#3L, length(sha2(cast(concat_ws(-, sha2(cast(cast(concat(cast(id#2L as string), cast(0 as string)) as string) as binary), 512), sha2(cast(cast(concat(cast(id#2L as string), cast(1 as string)) as string) as binary), 512), sha2(cast(cast(concat(cast(id#2L as string), cast(2 as string)) as string) as binary), 512), sha2(cast(cast(concat(cast(id#2L as string), cast(3 as string)) as string) as binary), 512), sha2(cast(cast(concat(cast(id#2L as string), cast(4 as string)) as string) as binary), 512), sha2(cast(cast(concat(cast(id#2L as string), cast(5 as string)) as string) as binary), 512)) as binary), 512)) AS n#214, id#2L]
+         +- SubqueryAlias wide
+            +- View (`wide`, [id#2L, day#3L])
+               +- Relation [id#2L,day#3L] parquet
+
+== Optimized Logical Plan ==
+Aggregate [count(1) AS count(1)#223L, sum(n#217) AS sum(n)#226L, sum(id#218L) AS sum(id)#227L]
++- Project [n#217, id#218L]
+   +- MapInArrow <lambda>(day#3L, n#214, id#2L)#215, [day#216L, n#217, id#218L], false
+      +- Repartition 1, true
+         +- Project [day#3L, length(sha2(cast(concat_ws(-, sha2(cast(concat(cast(id#2L as string), 0) as binary), 512), sha2(cast(concat(cast(id#2L as string), 1) as binary), 512), sha2(cast(concat(cast(id#2L as string), 2) as binary), 512), sha2(cast(concat(cast(id#2L as string), 3) as binary), 512), sha2(cast(concat(cast(id#2L as string), 4) as binary), 512), sha2(cast(concat(cast(id#2L as string), 5) as binary), 512)) as binary), 512)) AS n#214, id#2L]
+            +- Relation [id#2L,day#3L] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[count(1), sum(n#217), sum(id#218L)], output=[count(1)#223L, sum(n)#226L, sum(id)#227L])
+   +- Project [n#217, id#218L]
+      +- MapInArrow <lambda>(day#3L, n#214, id#2L)#215, [day#216L, n#217, id#218L], false
+         +- Exchange SinglePartition, REPARTITION_BY_NUM, [plan_id=538]
+            +- Project [day#3L, length(sha2(cast(concat_ws(-, sha2(cast(concat(cast(id#2L as string), 0) as binary), 512), sha2(cast(concat(cast(id#2L as string), 1) as binary), 512), sha2(cast(concat(cast(id#2L as string), 2) as binary), 512), sha2(cast(concat(cast(id#2L as string), 3) as binary), 512), sha2(cast(concat(cast(id#2L as string), 4) as binary), 512), sha2(cast(concat(cast(id#2L as string), 5) as binary), 512)) as binary), 512)) AS n#214, id#2L]
+               +- FileScan parquet [id#2L,day#3L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../topic_wide], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<id:bigint,day:bigint>

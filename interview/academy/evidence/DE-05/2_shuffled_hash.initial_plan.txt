@@ -1,0 +1,77 @@
+== Physical Plan ==
+AdaptiveSparkPlan (12)
++- HashAggregate (11)
+   +- Exchange (10)
+      +- HashAggregate (9)
+         +- Project (8)
+            +- ShuffledHashJoin Inner BuildRight (7)
+               :- Exchange (3)
+               :  +- Filter (2)
+               :     +- Scan parquet  (1)
+               +- Exchange (6)
+                  +- Filter (5)
+                     +- Scan parquet  (4)
+
+
+(1) Scan parquet 
+Output [2]: [k#166L, v#167L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../topic_fact]
+PushedFilters: [IsNotNull(k)]
+ReadSchema: struct<k:bigint,v:bigint>
+
+(2) Filter
+Input [2]: [k#166L, v#167L]
+Condition : isnotnull(k#166L)
+
+(3) Exchange
+Input [2]: [k#166L, v#167L]
+Arguments: hashpartitioning(k#166L, 8), ENSURE_REQUIREMENTS, [plan_id=2789]
+
+(4) Scan parquet 
+Output [2]: [k#168L, g#169L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../topic_dim]
+PushedFilters: [IsNotNull(k)]
+ReadSchema: struct<k:bigint,g:bigint>
+
+(5) Filter
+Input [2]: [k#168L, g#169L]
+Condition : isnotnull(k#168L)
+
+(6) Exchange
+Input [2]: [k#168L, g#169L]
+Arguments: hashpartitioning(k#168L, 8), ENSURE_REQUIREMENTS, [plan_id=2790]
+
+(7) ShuffledHashJoin
+Left keys [1]: [k#166L]
+Right keys [1]: [k#168L]
+Join type: Inner
+Join condition: None
+
+(8) Project
+Output [2]: [v#167L, g#169L]
+Input [4]: [k#166L, v#167L, k#168L, g#169L]
+
+(9) HashAggregate
+Input [2]: [v#167L, g#169L]
+Keys [1]: [g#169L]
+Functions [1]: [partial_sum(v#167L)]
+Aggregate Attributes [1]: [sum#233L]
+Results [2]: [g#169L, sum#234L]
+
+(10) Exchange
+Input [2]: [g#169L, sum#234L]
+Arguments: hashpartitioning(g#169L, 8), ENSURE_REQUIREMENTS, [plan_id=2795]
+
+(11) HashAggregate
+Input [2]: [g#169L, sum#234L]
+Keys [1]: [g#169L]
+Functions [1]: [sum(v#167L)]
+Aggregate Attributes [1]: [sum(v#167L)#232L]
+Results [2]: [g#169L, sum(v#167L)#232L AS s#231L]
+
+(12) AdaptiveSparkPlan
+Output [2]: [g#169L, s#231L]
+Arguments: isFinalPlan=false
+

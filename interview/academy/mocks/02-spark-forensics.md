@@ -53,7 +53,7 @@ Not necessarily. Only the scan shrinks. Planning, scheduling and aggregation rem
 ### Strong
 "The filter was handed to the Parquet reader, but every row came out, so no row group was skipped; the statistics may be missing or unusable, as with INT96 timestamps. More important, there's no partition filter: the table is partitioned by date and we filter by timestamp, and Spark doesn't know they're related. I'd add the date predicate, keep the timestamp as the business rule, and check that both use the same time zone."
 ### Revise
-SP-03
+SP-03, DE-02
 
 ## Q: Execution-plan interpretation and performance
 Different job. All 200 tasks take about the same time and all spill to disk. The team wants to double the executor memory. Your opinion?
@@ -95,7 +95,7 @@ The wrong query isn't a baseline. Now we can tune: maintain the per-line totals 
 ### Strong
 "I'd first ask whether anyone has checked the number. A million lines became 4.04 million rows, so each line is counted about four times: twice by shipments, twice by refunds, and one percent by a second dimension version. Tuning this delivers a wrong total sooner. I'd aggregate both to the line, repair the overlap, and assert that rows equal distinct lines. Then we talk about speed."
 ### Revise
-SP-04, SQL-03
+SP-04, SQL-03, DE-02
 
 ## Q: Execution-plan interpretation and performance
 `row_number() over (order by revenue desc)` over 3 billion rows runs in one task. Someone adds `partition by region` and it becomes fast. Do you approve the change?

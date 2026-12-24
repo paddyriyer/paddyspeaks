@@ -1,0 +1,45 @@
+== Optimized Logical Plan ==
+Aggregate [count(1) AS n#153L, sum(((lead_id#4L * 7) + person_id#11L)) AS checksum#154L], Statistics(sizeInBytes=24.0 B, rowCount=1)
++- Aggregate [lead_id#4L, person_id#11L], [lead_id#4L, person_id#11L], Statistics(sizeInBytes=66.3 GiB)
+   +- Union false, false, Statistics(sizeInBytes=66.3 GiB)
+      :- Project [lead_id#4L, person_id#11L], Statistics(sizeInBytes=33.2 GiB)
+      :  +- Join Inner, (email#5 = email#12), Statistics(sizeInBytes=88.4 GiB)
+      :     :- Project [lead_id#4L, email#5], Statistics(sizeInBytes=189.3 KiB)
+      :     :  +- Filter isnotnull(email#5), Statistics(sizeInBytes=294.4 KiB)
+      :     :     +- Relation [lead_id#4L,email#5,phone#6] parquet, Statistics(sizeInBytes=294.4 KiB)
+      :     +- Project [person_id#11L, email#12], Statistics(sizeInBytes=478.3 KiB)
+      :        +- Filter isnotnull(email#12), Statistics(sizeInBytes=744.0 KiB)
+      :           +- Relation [person_id#11L,email#12,phone#13] parquet, Statistics(sizeInBytes=744.0 KiB)
+      +- Project [lead_id#155L, person_id#158L], Statistics(sizeInBytes=33.2 GiB)
+         +- Join Inner, (phone#157 = phone#160), Statistics(sizeInBytes=88.4 GiB)
+            :- Project [lead_id#155L, phone#157], Statistics(sizeInBytes=189.3 KiB)
+            :  +- Filter isnotnull(phone#157), Statistics(sizeInBytes=294.4 KiB)
+            :     +- Relation [lead_id#155L,email#156,phone#157] parquet, Statistics(sizeInBytes=294.4 KiB)
+            +- Project [person_id#158L, phone#160], Statistics(sizeInBytes=478.3 KiB)
+               +- Filter isnotnull(phone#160), Statistics(sizeInBytes=744.0 KiB)
+                  +- Relation [person_id#158L,email#159,phone#160] parquet, Statistics(sizeInBytes=744.0 KiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[count(1), sum(((lead_id#4L * 7) + person_id#11L))], output=[n#153L, checksum#154L])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1898]
+      +- HashAggregate(keys=[], functions=[partial_count(1), partial_sum(((lead_id#4L * 7) + person_id#11L))], output=[count#165L, sum#166L])
+         +- HashAggregate(keys=[lead_id#4L, person_id#11L], functions=[], output=[lead_id#4L, person_id#11L])
+            +- Exchange hashpartitioning(lead_id#4L, person_id#11L, 8), ENSURE_REQUIREMENTS, [plan_id=1894]
+               +- HashAggregate(keys=[lead_id#4L, person_id#11L], functions=[], output=[lead_id#4L, person_id#11L])
+                  +- Union
+                     :- Project [lead_id#4L, person_id#11L]
+                     :  +- BroadcastHashJoin [email#5], [email#12], Inner, BuildLeft, false, false
+                     :     :- BroadcastExchange HashedRelationBroadcastMode(List(input[1, string, false]),false), [plan_id=1885]
+                     :     :  +- Filter isnotnull(email#5)
+                     :     :     +- FileScan parquet [lead_id#4L,email#5] Batched: true, DataFilters: [isnotnull(email#5)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../topic_lead], PartitionFilters: [], PushedFilters: [IsNotNull(email)], ReadSchema: struct<lead_id:bigint,email:string>
+                     :     +- Filter isnotnull(email#12)
+                     :        +- FileScan parquet [person_id#11L,email#12] Batched: true, DataFilters: [isnotnull(email#12)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../topic_person], PartitionFilters: [], PushedFilters: [IsNotNull(email)], ReadSchema: struct<person_id:bigint,email:string>
+                     +- Project [lead_id#155L, person_id#158L]
+                        +- BroadcastHashJoin [phone#157], [phone#160], Inner, BuildLeft, false, false
+                           :- BroadcastExchange HashedRelationBroadcastMode(List(input[1, string, false]),false), [plan_id=1888]
+                           :  +- Filter isnotnull(phone#157)
+                           :     +- FileScan parquet [lead_id#155L,phone#157] Batched: true, DataFilters: [isnotnull(phone#157)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../topic_lead], PartitionFilters: [], PushedFilters: [IsNotNull(phone)], ReadSchema: struct<lead_id:bigint,phone:string>
+                           +- Filter isnotnull(phone#160)
+                              +- FileScan parquet [person_id#158L,phone#160] Batched: true, DataFilters: [isnotnull(phone#160)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../topic_person], PartitionFilters: [], PushedFilters: [IsNotNull(phone)], ReadSchema: struct<person_id:bigint,phone:string>
+

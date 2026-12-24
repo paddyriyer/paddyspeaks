@@ -1,0 +1,89 @@
+== Parsed Logical Plan ==
+'Project ['count(1) AS n#139, 'sum((('lead_id * 7) + 'person_id)) AS checksum#140]
++- 'SubqueryAlias __auto_generated_subquery_name
+   +- 'Distinct
+      +- 'Union false, false
+         :- 'Project ['lead_id, 'person_id]
+         :  +- 'Join Inner, ('l.email = 'p.email)
+         :     :- 'SubqueryAlias l
+         :     :  +- 'UnresolvedRelation [lead], [], false
+         :     +- 'SubqueryAlias p
+         :        +- 'UnresolvedRelation [person], [], false
+         +- 'Project ['lead_id, 'person_id]
+            +- 'Join Inner, ('l.phone = 'p.phone)
+               :- 'SubqueryAlias l
+               :  +- 'UnresolvedRelation [lead], [], false
+               +- 'SubqueryAlias p
+                  +- 'UnresolvedRelation [person], [], false
+
+== Analyzed Logical Plan ==
+n: bigint, checksum: bigint
+Aggregate [count(1) AS n#139L, sum(((lead_id#4L * cast(7 as bigint)) + person_id#11L)) AS checksum#140L]
++- SubqueryAlias __auto_generated_subquery_name
+   +- Distinct
+      +- Union false, false
+         :- Project [lead_id#4L, person_id#11L]
+         :  +- Join Inner, (email#5 = email#12)
+         :     :- SubqueryAlias l
+         :     :  +- SubqueryAlias lead
+         :     :     +- View (`lead`, [lead_id#4L, email#5, phone#6])
+         :     :        +- Relation [lead_id#4L,email#5,phone#6] parquet
+         :     +- SubqueryAlias p
+         :        +- SubqueryAlias person
+         :           +- View (`person`, [person_id#11L, email#12, phone#13])
+         :              +- Relation [person_id#11L,email#12,phone#13] parquet
+         +- Project [lead_id#141L, person_id#144L]
+            +- Join Inner, (phone#143 = phone#146)
+               :- SubqueryAlias l
+               :  +- SubqueryAlias lead
+               :     +- View (`lead`, [lead_id#141L, email#142, phone#143])
+               :        +- Relation [lead_id#141L,email#142,phone#143] parquet
+               +- SubqueryAlias p
+                  +- SubqueryAlias person
+                     +- View (`person`, [person_id#144L, email#145, phone#146])
+                        +- Relation [person_id#144L,email#145,phone#146] parquet
+
+== Optimized Logical Plan ==
+Aggregate [count(1) AS n#139L, sum(((lead_id#4L * 7) + person_id#11L)) AS checksum#140L]
++- Aggregate [lead_id#4L, person_id#11L], [lead_id#4L, person_id#11L]
+   +- Union false, false
+      :- Project [lead_id#4L, person_id#11L]
+      :  +- Join Inner, (email#5 = email#12)
+      :     :- Project [lead_id#4L, email#5]
+      :     :  +- Filter isnotnull(email#5)
+      :     :     +- Relation [lead_id#4L,email#5,phone#6] parquet
+      :     +- Project [person_id#11L, email#12]
+      :        +- Filter isnotnull(email#12)
+      :           +- Relation [person_id#11L,email#12,phone#13] parquet
+      +- Project [lead_id#141L, person_id#144L]
+         +- Join Inner, (phone#143 = phone#146)
+            :- Project [lead_id#141L, phone#143]
+            :  +- Filter isnotnull(phone#143)
+            :     +- Relation [lead_id#141L,email#142,phone#143] parquet
+            +- Project [person_id#144L, phone#146]
+               +- Filter isnotnull(phone#146)
+                  +- Relation [person_id#144L,email#145,phone#146] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[count(1), sum(((lead_id#4L * 7) + person_id#11L))], output=[n#139L, checksum#140L])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1806]
+      +- HashAggregate(keys=[], functions=[partial_count(1), partial_sum(((lead_id#4L * 7) + person_id#11L))], output=[count#151L, sum#152L])
+         +- HashAggregate(keys=[lead_id#4L, person_id#11L], functions=[], output=[lead_id#4L, person_id#11L])
+            +- Exchange hashpartitioning(lead_id#4L, person_id#11L, 8), ENSURE_REQUIREMENTS, [plan_id=1802]
+               +- HashAggregate(keys=[lead_id#4L, person_id#11L], functions=[], output=[lead_id#4L, person_id#11L])
+                  +- Union
+                     :- Project [lead_id#4L, person_id#11L]
+                     :  +- BroadcastHashJoin [email#5], [email#12], Inner, BuildLeft, false, false
+                     :     :- BroadcastExchange HashedRelationBroadcastMode(List(input[1, string, false]),false), [plan_id=1793]
+                     :     :  +- Filter isnotnull(email#5)
+                     :     :     +- FileScan parquet [lead_id#4L,email#5] Batched: true, DataFilters: [isnotnull(email#5)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../topic_lead], PartitionFilters: [], PushedFilters: [IsNotNull(email)], ReadSchema: struct<lead_id:bigint,email:string>
+                     :     +- Filter isnotnull(email#12)
+                     :        +- FileScan parquet [person_id#11L,email#12] Batched: true, DataFilters: [isnotnull(email#12)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../topic_person], PartitionFilters: [], PushedFilters: [IsNotNull(email)], ReadSchema: struct<person_id:bigint,email:string>
+                     +- Project [lead_id#141L, person_id#144L]
+                        +- BroadcastHashJoin [phone#143], [phone#146], Inner, BuildLeft, false, false
+                           :- BroadcastExchange HashedRelationBroadcastMode(List(input[1, string, false]),false), [plan_id=1796]
+                           :  +- Filter isnotnull(phone#143)
+                           :     +- FileScan parquet [lead_id#141L,phone#143] Batched: true, DataFilters: [isnotnull(phone#143)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../topic_lead], PartitionFilters: [], PushedFilters: [IsNotNull(phone)], ReadSchema: struct<lead_id:bigint,phone:string>
+                           +- Filter isnotnull(phone#146)
+                              +- FileScan parquet [person_id#144L,phone#146] Batched: true, DataFilters: [isnotnull(phone#146)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../topic_person], PartitionFilters: [], PushedFilters: [IsNotNull(phone)], ReadSchema: struct<person_id:bigint,phone:string>
