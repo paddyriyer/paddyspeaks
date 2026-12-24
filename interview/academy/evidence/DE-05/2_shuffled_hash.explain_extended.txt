@@ -1,0 +1,42 @@
+== Parsed Logical Plan ==
+'UnresolvedHint SHUFFLE_HASH, ['dim]
++- 'Aggregate ['g], ['g, 'sum('v) AS s#235]
+   +- 'Join UsingJoin(Inner, [k])
+      :- 'UnresolvedRelation [fact], [], false
+      +- 'UnresolvedRelation [dim], [], false
+
+== Analyzed Logical Plan ==
+g: bigint, s: bigint
+Aggregate [g#169L], [g#169L, sum(v#167L) AS s#235L]
++- Project [k#166L, v#167L, g#169L]
+   +- Join Inner, (k#166L = k#168L)
+      :- SubqueryAlias fact
+      :  +- View (`fact`, [k#166L, v#167L])
+      :     +- Relation [k#166L,v#167L] parquet
+      +- ResolvedHint (strategy=shuffle_hash)
+         +- SubqueryAlias dim
+            +- View (`dim`, [k#168L, g#169L])
+               +- Relation [k#168L,g#169L] parquet
+
+== Optimized Logical Plan ==
+Aggregate [g#169L], [g#169L, sum(v#167L) AS s#235L]
++- Project [v#167L, g#169L]
+   +- Join Inner, (k#166L = k#168L), rightHint=(strategy=shuffle_hash)
+      :- Filter isnotnull(k#166L)
+      :  +- Relation [k#166L,v#167L] parquet
+      +- Filter isnotnull(k#168L)
+         +- Relation [k#168L,g#169L] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[g#169L], functions=[sum(v#167L)], output=[g#169L, s#235L])
+   +- Exchange hashpartitioning(g#169L, 8), ENSURE_REQUIREMENTS, [plan_id=2841]
+      +- HashAggregate(keys=[g#169L], functions=[partial_sum(v#167L)], output=[g#169L, sum#238L])
+         +- Project [v#167L, g#169L]
+            +- ShuffledHashJoin [k#166L], [k#168L], Inner, BuildRight
+               :- Exchange hashpartitioning(k#166L, 8), ENSURE_REQUIREMENTS, [plan_id=2835]
+               :  +- Filter isnotnull(k#166L)
+               :     +- FileScan parquet [k#166L,v#167L] Batched: true, DataFilters: [isnotnull(k#166L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../topic_fact], PartitionFilters: [], PushedFilters: [IsNotNull(k)], ReadSchema: struct<k:bigint,v:bigint>
+               +- Exchange hashpartitioning(k#168L, 8), ENSURE_REQUIREMENTS, [plan_id=2836]
+                  +- Filter isnotnull(k#168L)
+                     +- FileScan parquet [k#168L,g#169L] Batched: true, DataFilters: [isnotnull(k#168L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../topic_dim], PartitionFilters: [], PushedFilters: [IsNotNull(k)], ReadSchema: struct<k:bigint,g:bigint>

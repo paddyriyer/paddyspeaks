@@ -80,12 +80,21 @@ class Deck:
             s, y = self.slide(t), top
             if notes: s.notes_slide.notes_text_frame.text = notes
         W = CW / 914400
-        for kind, v in blocks(text):
+        items = list(blocks(text)); tall = lambda v: self.lines(v, W, 18) * .31 + .12
+        def tail(i):
+            """Height of what follows, if it is only a little text: it must not end up alone on a slide."""
+            rest = []
+            for kind, v in items[i + 1:]:
+                if kind == "h": break
+                if kind not in ("p", "li"): return 0
+                rest.append(tall(v))
+            return sum(rest) if sum(rest) < .9 else 0
+        for i, (kind, v) in enumerate(items):
             if kind == "h": head = v; s = None; continue
             if s is None: new(head)
             if kind in ("p", "li"):
-                h = self.lines(v, W, 18) * .31 + .12
-                if y + h > limit: new(head + " (continued)")
+                h = tall(v)
+                if y + h > limit or (y > top and y + h + tail(i) > limit): new(head + " (continued)")
                 self.txt(s, v, MX, Inches(y), CW, Inches(h), 18); y += h
             elif kind == "code":
                 size = 14 if max(map(len, v)) <= 94 and len(v) <= 20 else 11

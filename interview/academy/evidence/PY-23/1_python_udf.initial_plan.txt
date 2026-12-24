@@ -1,0 +1,61 @@
+== Physical Plan ==
+AdaptiveSparkPlan (10)
++- HashAggregate (9)
+   +- Exchange (8)
+      +- HashAggregate (7)
+         +- Project (6)
+            +- ArrowEvalPython (5)
+               +- Project (4)
+                  +- Filter (3)
+                     +- ArrowEvalPython (2)
+                        +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [1]: [s#1]
+Batched: true
+Location: InMemoryFileIndex [file:/.../topic_txt]
+ReadSchema: struct<s:string>
+
+(2) ArrowEvalPython
+Input [1]: [s#1]
+Arguments: [row_udf(s#1)#2], [pythonUDF0#54], 101
+
+(3) Filter
+Input [2]: [s#1, pythonUDF0#54]
+Condition : pythonUDF0#54 LIKE %_77
+
+(4) Project
+Output [1]: [s#1]
+Input [2]: [s#1, pythonUDF0#54]
+
+(5) ArrowEvalPython
+Input [1]: [s#1]
+Arguments: [row_udf(s#1)#2], [pythonUDF0#55], 101
+
+(6) Project
+Output [1]: [pythonUDF0#55 AS k#50]
+Input [2]: [s#1, pythonUDF0#55]
+
+(7) HashAggregate
+Input [1]: [k#50]
+Keys [1]: [k#50]
+Functions [1]: [partial_count(1)]
+Aggregate Attributes [1]: [count#56L]
+Results [2]: [k#50, count#57L]
+
+(8) Exchange
+Input [2]: [k#50, count#57L]
+Arguments: hashpartitioning(k#50, 8), ENSURE_REQUIREMENTS, [plan_id=525]
+
+(9) HashAggregate
+Input [2]: [k#50, count#57L]
+Keys [1]: [k#50]
+Functions [1]: [count(1)]
+Aggregate Attributes [1]: [count(1)#53L]
+Results [2]: [k#50, count(1)#53L AS count#51L]
+
+(10) AdaptiveSparkPlan
+Output [2]: [k#50, count#51L]
+Arguments: isFinalPlan=false
+

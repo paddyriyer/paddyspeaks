@@ -1,0 +1,152 @@
+== Physical Plan ==
+AdaptiveSparkPlan (25)
++- == Final Plan ==
+   ResultQueryStage (16)
+   +- * HashAggregate (15)
+      +- AQEShuffleRead (14), coalesced
+         +- ShuffleQueryStage (13), Statistics(sizeInBytes=4.7 KiB, rowCount=200)
+            +- Exchange (12)
+               +- * HashAggregate (11)
+                  +- * Project (10)
+                     +- * BroadcastHashJoin Inner BuildRight (9)
+                        :- * Filter (3)
+                        :  +- * ColumnarToRow (2)
+                        :     +- Scan parquet  (1)
+                        +- BroadcastQueryStage (8), Statistics(sizeInBytes=66.3 MiB, rowCount=3.00E+5)
+                           +- BroadcastExchange (7)
+                              +- * Filter (6)
+                                 +- * ColumnarToRow (5)
+                                    +- Scan parquet  (4)
++- == Initial Plan ==
+   HashAggregate (24)
+   +- Exchange (23)
+      +- HashAggregate (22)
+         +- Project (21)
+            +- BroadcastHashJoin Inner BuildRight (20)
+               :- Filter (17)
+               :  +- Scan parquet  (1)
+               +- BroadcastExchange (19)
+                  +- Filter (18)
+                     +- Scan parquet  (4)
+
+
+(1) Scan parquet 
+Output [2]: [k#166L, v#167L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../topic_fact]
+PushedFilters: [IsNotNull(k)]
+ReadSchema: struct<k:bigint,v:bigint>
+
+(2) ColumnarToRow [codegen id : 2]
+Input [2]: [k#166L, v#167L]
+
+(3) Filter [codegen id : 2]
+Input [2]: [k#166L, v#167L]
+Condition : isnotnull(k#166L)
+
+(4) Scan parquet 
+Output [2]: [k#168L, g#169L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../topic_dim]
+PushedFilters: [IsNotNull(k)]
+ReadSchema: struct<k:bigint,g:bigint>
+
+(5) ColumnarToRow [codegen id : 1]
+Input [2]: [k#168L, g#169L]
+
+(6) Filter [codegen id : 1]
+Input [2]: [k#168L, g#169L]
+Condition : isnotnull(k#168L)
+
+(7) BroadcastExchange
+Input [2]: [k#168L, g#169L]
+Arguments: HashedRelationBroadcastMode(List(input[0, bigint, false]),false), [plan_id=3259]
+
+(8) BroadcastQueryStage
+Output [2]: [k#168L, g#169L]
+Arguments: 0
+
+(9) BroadcastHashJoin [codegen id : 2]
+Left keys [1]: [k#166L]
+Right keys [1]: [k#168L]
+Join type: Inner
+Join condition: None
+
+(10) Project [codegen id : 2]
+Output [2]: [v#167L, g#169L]
+Input [4]: [k#166L, v#167L, k#168L, g#169L]
+
+(11) HashAggregate [codegen id : 2]
+Input [2]: [v#167L, g#169L]
+Keys [1]: [g#169L]
+Functions [1]: [partial_sum(v#167L)]
+Aggregate Attributes [1]: [sum#259L]
+Results [2]: [g#169L, sum#260L]
+
+(12) Exchange
+Input [2]: [g#169L, sum#260L]
+Arguments: hashpartitioning(g#169L, 8), ENSURE_REQUIREMENTS, [plan_id=3319]
+
+(13) ShuffleQueryStage
+Output [2]: [g#169L, sum#260L]
+Arguments: 1
+
+(14) AQEShuffleRead
+Input [2]: [g#169L, sum#260L]
+Arguments: coalesced
+
+(15) HashAggregate [codegen id : 3]
+Input [2]: [g#169L, sum#260L]
+Keys [1]: [g#169L]
+Functions [1]: [sum(v#167L)]
+Aggregate Attributes [1]: [sum(v#167L)#258L]
+Results [2]: [g#169L, sum(v#167L)#258L AS s#257L]
+
+(16) ResultQueryStage
+Output [2]: [g#169L, s#257L]
+Arguments: 2
+
+(17) Filter
+Input [2]: [k#166L, v#167L]
+Condition : isnotnull(k#166L)
+
+(18) Filter
+Input [2]: [k#168L, g#169L]
+Condition : isnotnull(k#168L)
+
+(19) BroadcastExchange
+Input [2]: [k#168L, g#169L]
+Arguments: HashedRelationBroadcastMode(List(input[0, bigint, false]),false), [plan_id=3228]
+
+(20) BroadcastHashJoin
+Left keys [1]: [k#166L]
+Right keys [1]: [k#168L]
+Join type: Inner
+Join condition: None
+
+(21) Project
+Output [2]: [v#167L, g#169L]
+Input [4]: [k#166L, v#167L, k#168L, g#169L]
+
+(22) HashAggregate
+Input [2]: [v#167L, g#169L]
+Keys [1]: [g#169L]
+Functions [1]: [partial_sum(v#167L)]
+Aggregate Attributes [1]: [sum#259L]
+Results [2]: [g#169L, sum#260L]
+
+(23) Exchange
+Input [2]: [g#169L, sum#260L]
+Arguments: hashpartitioning(g#169L, 8), ENSURE_REQUIREMENTS, [plan_id=3233]
+
+(24) HashAggregate
+Input [2]: [g#169L, sum#260L]
+Keys [1]: [g#169L]
+Functions [1]: [sum(v#167L)]
+Aggregate Attributes [1]: [sum(v#167L)#258L]
+Results [2]: [g#169L, sum(v#167L)#258L AS s#257L]
+
+(25) AdaptiveSparkPlan
+Output [2]: [g#169L, s#257L]
+Arguments: isFinalPlan=true
+

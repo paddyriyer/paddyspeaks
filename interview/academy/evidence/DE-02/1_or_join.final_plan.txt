@@ -1,0 +1,121 @@
+== Physical Plan ==
+AdaptiveSparkPlan (20)
++- == Final Plan ==
+   ResultQueryStage (13)
+   +- * HashAggregate (12)
+      +- ShuffleQueryStage (11), Statistics(sizeInBytes=96.0 B, rowCount=4)
+         +- Exchange (10)
+            +- * HashAggregate (9)
+               +- * Project (8)
+                  +- * BroadcastNestedLoopJoin Inner BuildLeft (7)
+                     :- BroadcastQueryStage (4), Statistics(sizeInBytes=937.5 KiB, rowCount=2.00E+4)
+                     :  +- BroadcastExchange (3)
+                     :     +- * ColumnarToRow (2)
+                     :        +- Scan parquet  (1)
+                     +- * ColumnarToRow (6)
+                        +- Scan parquet  (5)
++- == Initial Plan ==
+   HashAggregate (19)
+   +- Exchange (18)
+      +- HashAggregate (17)
+         +- Project (16)
+            +- BroadcastNestedLoopJoin Inner BuildLeft (15)
+               :- BroadcastExchange (14)
+               :  +- Scan parquet  (1)
+               +- Scan parquet  (5)
+
+
+(1) Scan parquet 
+Output [3]: [lead_id#4L, email#5, phone#6]
+Batched: true
+Location: InMemoryFileIndex [file:/.../topic_lead]
+ReadSchema: struct<lead_id:bigint,email:string,phone:string>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [3]: [lead_id#4L, email#5, phone#6]
+
+(3) BroadcastExchange
+Input [3]: [lead_id#4L, email#5, phone#6]
+Arguments: IdentityBroadcastMode, [plan_id=309]
+
+(4) BroadcastQueryStage
+Output [3]: [lead_id#4L, email#5, phone#6]
+Arguments: 0
+
+(5) Scan parquet 
+Output [3]: [person_id#11L, email#12, phone#13]
+Batched: true
+Location: InMemoryFileIndex [file:/.../topic_person]
+ReadSchema: struct<person_id:bigint,email:string,phone:string>
+
+(6) ColumnarToRow
+Input [3]: [person_id#11L, email#12, phone#13]
+
+(7) BroadcastNestedLoopJoin [codegen id : 2]
+Join type: Inner
+Join condition: ((email#5 = email#12) OR (phone#6 = phone#13))
+
+(8) Project [codegen id : 2]
+Output [2]: [lead_id#4L, person_id#11L]
+Input [6]: [lead_id#4L, email#5, phone#6, person_id#11L, email#12, phone#13]
+
+(9) HashAggregate [codegen id : 2]
+Input [2]: [lead_id#4L, person_id#11L]
+Keys: []
+Functions [2]: [partial_count(1), partial_sum(((lead_id#4L * 7) + person_id#11L))]
+Aggregate Attributes [2]: [count#40L, sum#41L]
+Results [2]: [count#42L, sum#43L]
+
+(10) Exchange
+Input [2]: [count#42L, sum#43L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=356]
+
+(11) ShuffleQueryStage
+Output [2]: [count#42L, sum#43L]
+Arguments: 1
+
+(12) HashAggregate [codegen id : 3]
+Input [2]: [count#42L, sum#43L]
+Keys: []
+Functions [2]: [count(1), sum(((lead_id#4L * 7) + person_id#11L))]
+Aggregate Attributes [2]: [count(1)#38L, sum(((lead_id#4L * 7) + person_id#11L))#39L]
+Results [2]: [count(1)#38L AS n#36L, sum(((lead_id#4L * 7) + person_id#11L))#39L AS checksum#37L]
+
+(13) ResultQueryStage
+Output [2]: [n#36L, checksum#37L]
+Arguments: 2
+
+(14) BroadcastExchange
+Input [3]: [lead_id#4L, email#5, phone#6]
+Arguments: IdentityBroadcastMode, [plan_id=287]
+
+(15) BroadcastNestedLoopJoin
+Join type: Inner
+Join condition: ((email#5 = email#12) OR (phone#6 = phone#13))
+
+(16) Project
+Output [2]: [lead_id#4L, person_id#11L]
+Input [6]: [lead_id#4L, email#5, phone#6, person_id#11L, email#12, phone#13]
+
+(17) HashAggregate
+Input [2]: [lead_id#4L, person_id#11L]
+Keys: []
+Functions [2]: [partial_count(1), partial_sum(((lead_id#4L * 7) + person_id#11L))]
+Aggregate Attributes [2]: [count#40L, sum#41L]
+Results [2]: [count#42L, sum#43L]
+
+(18) Exchange
+Input [2]: [count#42L, sum#43L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=292]
+
+(19) HashAggregate
+Input [2]: [count#42L, sum#43L]
+Keys: []
+Functions [2]: [count(1), sum(((lead_id#4L * 7) + person_id#11L))]
+Aggregate Attributes [2]: [count(1)#38L, sum(((lead_id#4L * 7) + person_id#11L))#39L]
+Results [2]: [count(1)#38L AS n#36L, sum(((lead_id#4L * 7) + person_id#11L))#39L AS checksum#37L]
+
+(20) AdaptiveSparkPlan
+Output [2]: [n#36L, checksum#37L]
+Arguments: isFinalPlan=true
+

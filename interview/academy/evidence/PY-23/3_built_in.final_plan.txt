@@ -1,0 +1,99 @@
+== Physical Plan ==
+AdaptiveSparkPlan (16)
++- == Final Plan ==
+   ResultQueryStage (10)
+   +- * HashAggregate (9)
+      +- AQEShuffleRead (8), coalesced
+         +- ShuffleQueryStage (7), Statistics(sizeInBytes=7.5 KiB, rowCount=200)
+            +- Exchange (6)
+               +- * HashAggregate (5)
+                  +- * Project (4)
+                     +- * Filter (3)
+                        +- * ColumnarToRow (2)
+                           +- Scan parquet  (1)
++- == Initial Plan ==
+   HashAggregate (15)
+   +- Exchange (14)
+      +- HashAggregate (13)
+         +- Project (12)
+            +- Filter (11)
+               +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [1]: [s#1]
+Batched: true
+Location: InMemoryFileIndex [file:/.../topic_txt]
+ReadSchema: struct<s:string>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [1]: [s#1]
+
+(3) Filter [codegen id : 1]
+Input [1]: [s#1]
+Condition : replace(lower(trim(s#1, None)), -, _) LIKE %_77
+
+(4) Project [codegen id : 1]
+Output [1]: [replace(lower(trim(s#1, None)), -, _) AS k#134]
+Input [1]: [s#1]
+
+(5) HashAggregate [codegen id : 1]
+Input [1]: [k#134]
+Keys [1]: [k#134]
+Functions [1]: [partial_count(1)]
+Aggregate Attributes [1]: [count#138L]
+Results [2]: [k#134, count#139L]
+
+(6) Exchange
+Input [2]: [k#134, count#139L]
+Arguments: hashpartitioning(k#134, 8), ENSURE_REQUIREMENTS, [plan_id=1123]
+
+(7) ShuffleQueryStage
+Output [2]: [k#134, count#139L]
+Arguments: 0
+
+(8) AQEShuffleRead
+Input [2]: [k#134, count#139L]
+Arguments: coalesced
+
+(9) HashAggregate [codegen id : 2]
+Input [2]: [k#134, count#139L]
+Keys [1]: [k#134]
+Functions [1]: [count(1)]
+Aggregate Attributes [1]: [count(1)#137L]
+Results [2]: [k#134, count(1)#137L AS count#135L]
+
+(10) ResultQueryStage
+Output [2]: [k#134, count#135L]
+Arguments: 1
+
+(11) Filter
+Input [1]: [s#1]
+Condition : replace(lower(trim(s#1, None)), -, _) LIKE %_77
+
+(12) Project
+Output [1]: [replace(lower(trim(s#1, None)), -, _) AS k#134]
+Input [1]: [s#1]
+
+(13) HashAggregate
+Input [1]: [k#134]
+Keys [1]: [k#134]
+Functions [1]: [partial_count(1)]
+Aggregate Attributes [1]: [count#138L]
+Results [2]: [k#134, count#139L]
+
+(14) Exchange
+Input [2]: [k#134, count#139L]
+Arguments: hashpartitioning(k#134, 8), ENSURE_REQUIREMENTS, [plan_id=1099]
+
+(15) HashAggregate
+Input [2]: [k#134, count#139L]
+Keys [1]: [k#134]
+Functions [1]: [count(1)]
+Aggregate Attributes [1]: [count(1)#137L]
+Results [2]: [k#134, count(1)#137L AS count#135L]
+
+(16) AdaptiveSparkPlan
+Output [2]: [k#134, count#135L]
+Arguments: isFinalPlan=true
+

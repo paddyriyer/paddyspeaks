@@ -15,6 +15,7 @@ import importlib.util
 import json
 import re
 import statistics
+import textwrap
 import sys
 from pathlib import Path
 
@@ -45,9 +46,10 @@ def metric(token):
     """SP-01:variant:key"""
     case, variant, key = token.split(":")
     r = runs(case)[variant]
-    st, mb = r["stages"], (lambda b: f"{b / 1048576:.1f}")
+    st, mb = r.get("stages", []), (lambda b: f"{b / 1048576:.1f}")
     total = lambda k: sum(s[k] for s in st)
     if key == "median": return f"{statistics.median(r['seconds']):.2f}"
+    if key == "cached_mb": return f"{r['cached_bytes'] / 1048576:.0f}"
     if key == "task_s": return f"{total('run_ms') / 1000:.1f}"
     if key == "gc_ms": return f"{total('gc_ms'):,}"
     if key in ("shuffle_write", "mem_spill", "disk_spill", "input_bytes"): return mb(total(key))
@@ -67,6 +69,7 @@ def metric(token):
 
 
 SQL_RESULTS = json.loads((HERE / "evidence" / "sql.json").read_text())
+for f in (HERE / "evidence").glob("*/tables.json"): SQL_RESULTS |= json.loads(f.read_text())   # tables written by a lab
 
 
 def sql_block(file, name):
@@ -78,7 +81,7 @@ def sql_block(file, name):
 def sql_table(file, name):
     r = SQL_RESULTS[f"{file}:{name}"]
     num = [all(isinstance(row[i], (int, float)) or row[i] is None for row in r["rows"]) for i in range(len(r["cols"]))]
-    show = lambda v: "–" if v is None else f"{v:,.2f}".removesuffix(".00") if isinstance(v, float) else f"{v:,}" if isinstance(v, int) else v
+    show = lambda v: "–" if v is None else str(v).lower() if isinstance(v, bool) else f"{v:,.2f}".removesuffix(".00") if isinstance(v, float) else f"{v:,}" if isinstance(v, int) else v
     lines = [r["cols"], ["---:" if n else "---" for n in num]] + [[show(v) for v in row] for row in r["rows"]]
     return "\n".join("| " + " | ".join(l) + " |" for l in lines)
 
@@ -96,6 +99,12 @@ def token(t):
     kind, _, rest = t.partition(":")
     if kind == "table": return sql_table(*rest.split(":"))
     if kind == "sql": return f"```sql\n{sql_block(*rest.split(':'))}\n```"
+    if kind == "note":                          # {{note:DE-05:Dimension MB on disk}}
+        case, name = rest.split(":"); v = json.loads((HERE / "evidence" / case / "metrics.json").read_text())["notes"][name]
+        return f"{v:,}" if isinstance(v, (int, float)) else str(v)
+    if kind == "plan":                          # {{plan:DE-02:1_or_join:4:14}}: those lines of the final plan
+        case, run, a, b = rest.split(":")
+        return "```text\n" + textwrap.dedent("\n".join((HERE / "evidence" / case / f"{run}.final_plan.txt").read_text().splitlines()[int(a) - 1:int(b)])) + "\n```"
     if kind == "py": return f"```python\n{py_source(*rest.split(':'))}\n```"
     return metric(t)
 

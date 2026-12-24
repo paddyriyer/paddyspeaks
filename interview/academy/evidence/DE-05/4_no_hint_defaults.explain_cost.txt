@@ -1,0 +1,22 @@
+== Optimized Logical Plan ==
+Aggregate [g#169L], [g#169L, sum(v#167L) AS s#305L], Statistics(sizeInBytes=38.8 TiB)
++- Project [v#167L, g#169L], Statistics(sizeInBytes=38.8 TiB)
+   +- Join Inner, (k#166L = k#168L), Statistics(sizeInBytes=64.7 TiB)
+      :- Filter isnotnull(k#166L), Statistics(sizeInBytes=55.6 MiB)
+      :  +- Relation [k#166L,v#167L] parquet, Statistics(sizeInBytes=55.6 MiB)
+      +- Filter isnotnull(k#168L), Statistics(sizeInBytes=1192.6 KiB)
+         +- Relation [k#168L,g#169L] parquet, Statistics(sizeInBytes=1192.6 KiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[g#169L], functions=[sum(v#167L)], output=[g#169L, s#305L])
+   +- Exchange hashpartitioning(g#169L, 8), ENSURE_REQUIREMENTS, [plan_id=4057]
+      +- HashAggregate(keys=[g#169L], functions=[partial_sum(v#167L)], output=[g#169L, sum#308L])
+         +- Project [v#167L, g#169L]
+            +- BroadcastHashJoin [k#166L], [k#168L], Inner, BuildRight, false, false
+               :- Filter isnotnull(k#166L)
+               :  +- FileScan parquet [k#166L,v#167L] Batched: true, DataFilters: [isnotnull(k#166L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../topic_fact], PartitionFilters: [], PushedFilters: [IsNotNull(k)], ReadSchema: struct<k:bigint,v:bigint>
+               +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, bigint, false]),false), [plan_id=4052]
+                  +- Filter isnotnull(k#168L)
+                     +- FileScan parquet [k#168L,g#169L] Batched: true, DataFilters: [isnotnull(k#168L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../topic_dim], PartitionFilters: [], PushedFilters: [IsNotNull(k)], ReadSchema: struct<k:bigint,g:bigint>
+

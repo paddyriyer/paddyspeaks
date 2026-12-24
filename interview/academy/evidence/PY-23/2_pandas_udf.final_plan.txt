@@ -1,0 +1,121 @@
+== Physical Plan ==
+AdaptiveSparkPlan (20)
++- == Final Plan ==
+   ResultQueryStage (12)
+   +- * HashAggregate (11)
+      +- AQEShuffleRead (10), coalesced
+         +- ShuffleQueryStage (9), Statistics(sizeInBytes=7.5 KiB, rowCount=200)
+            +- Exchange (8)
+               +- * HashAggregate (7)
+                  +- * Project (6)
+                     +- ArrowEvalPython (5)
+                        +- * Project (4)
+                           +- * Filter (3)
+                              +- ArrowEvalPython (2)
+                                 +- Scan parquet  (1)
++- == Initial Plan ==
+   HashAggregate (19)
+   +- Exchange (18)
+      +- HashAggregate (17)
+         +- Project (16)
+            +- ArrowEvalPython (15)
+               +- Project (14)
+                  +- Filter (13)
+                     +- ArrowEvalPython (2)
+                        +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [1]: [s#1]
+Batched: true
+Location: InMemoryFileIndex [file:/.../topic_txt]
+ReadSchema: struct<s:string>
+
+(2) ArrowEvalPython
+Input [1]: [s#1]
+Arguments: [series_udf(s#1)#3], [pythonUDF0#94], 200
+
+(3) Filter [codegen id : 1]
+Input [2]: [s#1, pythonUDF0#94]
+Condition : pythonUDF0#94 LIKE %_77
+
+(4) Project [codegen id : 1]
+Output [1]: [s#1]
+Input [2]: [s#1, pythonUDF0#94]
+
+(5) ArrowEvalPython
+Input [1]: [s#1]
+Arguments: [series_udf(s#1)#3], [pythonUDF0#95], 200
+
+(6) Project [codegen id : 2]
+Output [1]: [pythonUDF0#95 AS k#90]
+Input [2]: [s#1, pythonUDF0#95]
+
+(7) HashAggregate [codegen id : 2]
+Input [1]: [k#90]
+Keys [1]: [k#90]
+Functions [1]: [partial_count(1)]
+Aggregate Attributes [1]: [count#96L]
+Results [2]: [k#90, count#97L]
+
+(8) Exchange
+Input [2]: [k#90, count#97L]
+Arguments: hashpartitioning(k#90, 8), ENSURE_REQUIREMENTS, [plan_id=830]
+
+(9) ShuffleQueryStage
+Output [2]: [k#90, count#97L]
+Arguments: 0
+
+(10) AQEShuffleRead
+Input [2]: [k#90, count#97L]
+Arguments: coalesced
+
+(11) HashAggregate [codegen id : 3]
+Input [2]: [k#90, count#97L]
+Keys [1]: [k#90]
+Functions [1]: [count(1)]
+Aggregate Attributes [1]: [count(1)#93L]
+Results [2]: [k#90, count(1)#93L AS count#91L]
+
+(12) ResultQueryStage
+Output [2]: [k#90, count#91L]
+Arguments: 1
+
+(13) Filter
+Input [2]: [s#1, pythonUDF0#94]
+Condition : pythonUDF0#94 LIKE %_77
+
+(14) Project
+Output [1]: [s#1]
+Input [2]: [s#1, pythonUDF0#94]
+
+(15) ArrowEvalPython
+Input [1]: [s#1]
+Arguments: [series_udf(s#1)#3], [pythonUDF0#95], 200
+
+(16) Project
+Output [1]: [pythonUDF0#95 AS k#90]
+Input [2]: [s#1, pythonUDF0#95]
+
+(17) HashAggregate
+Input [1]: [k#90]
+Keys [1]: [k#90]
+Functions [1]: [partial_count(1)]
+Aggregate Attributes [1]: [count#96L]
+Results [2]: [k#90, count#97L]
+
+(18) Exchange
+Input [2]: [k#90, count#97L]
+Arguments: hashpartitioning(k#90, 8), ENSURE_REQUIREMENTS, [plan_id=802]
+
+(19) HashAggregate
+Input [2]: [k#90, count#97L]
+Keys [1]: [k#90]
+Functions [1]: [count(1)]
+Aggregate Attributes [1]: [count(1)#93L]
+Results [2]: [k#90, count(1)#93L AS count#91L]
+
+(20) AdaptiveSparkPlan
+Output [2]: [k#90, count#91L]
+Arguments: isFinalPlan=true
+

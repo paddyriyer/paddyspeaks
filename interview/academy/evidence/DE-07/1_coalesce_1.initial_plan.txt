@@ -1,0 +1,43 @@
+== Physical Plan ==
+AdaptiveSparkPlan (7)
++- HashAggregate (6)
+   +- Project (5)
+      +- MapInArrow (4)
+         +- Coalesce (3)
+            +- Project (2)
+               +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [2]: [id#2L, day#3L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../topic_wide]
+ReadSchema: struct<id:bigint,day:bigint>
+
+(2) Project
+Output [3]: [day#3L, length(sha2(cast(concat_ws(-, sha2(cast(concat(cast(id#2L as string), 0) as binary), 512), sha2(cast(concat(cast(id#2L as string), 1) as binary), 512), sha2(cast(concat(cast(id#2L as string), 2) as binary), 512), sha2(cast(concat(cast(id#2L as string), 3) as binary), 512), sha2(cast(concat(cast(id#2L as string), 4) as binary), 512), sha2(cast(concat(cast(id#2L as string), 5) as binary), 512)) as binary), 512)) AS n#74, id#2L]
+Input [2]: [id#2L, day#3L]
+
+(3) Coalesce
+Input [3]: [day#3L, n#74, id#2L]
+Arguments: 1
+
+(4) MapInArrow
+Input [3]: [day#3L, n#74, id#2L]
+Arguments: <lambda>(day#3L, n#74, id#2L)#75, [day#76L, n#77, id#78L], false
+
+(5) Project
+Output [2]: [n#77, id#78L]
+Input [3]: [day#76L, n#77, id#78L]
+
+(6) HashAggregate
+Input [2]: [n#77, id#78L]
+Keys: []
+Functions [3]: [count(1), sum(n#77), sum(id#78L)]
+Aggregate Attributes [3]: [count(1)#82L, sum(n#77)#84L, sum(id#78L)#85L]
+Results [3]: [count(1)#82L AS count(1)#83L, sum(n#77)#84L AS sum(n)#86L, sum(id#78L)#85L AS sum(id)#87L]
+
+(7) AdaptiveSparkPlan
+Output [3]: [count(1)#83L, sum(n)#86L, sum(id)#87L]
+Arguments: isFinalPlan=false
+

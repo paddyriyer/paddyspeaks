@@ -66,7 +66,7 @@ The set of rows is the same, but the order isn't guaranteed. If later logic depe
 ### Strong
 "The strategy decides how matching rows are found, not which ones match. Removing the filter lets a customer match each of their historical versions, so lines multiply. We can settle it in ten minutes: restore the filter and keep the broadcast, then the reverse, and compare row counts. The lesson for the review is that two changes went out together, with a check on speed and none on the total."
 ### Revise
-SP-04
+SP-04, DE-05
 
 ## Q: Dimensional modeling and architecture
 The board asks for a guarantee that this can't happen again. What do you promise, and what do you build?

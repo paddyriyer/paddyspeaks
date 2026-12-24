@@ -302,3 +302,195 @@ def case18(m):
     p.text(30, 245, "Result", "grey", 14, bold=True); p.box(90, 226, 460, 30, "20:00 to 21:40 = 100 min", "green"); p.box(round(x(120), 1), 226, 138, 30, "30 min", "green")
     p.text(90, 290, "Stream minutes 175.  With lag() 140.  Viewing minutes 130.", "grey", 15, bold=True)
     return p
+
+
+def rows(p, x, y, widths, data, hues=None, h=30, size=13):
+    """A small table made of boxes; the first row is the header."""
+    for i, row in enumerate(data):
+        cx = x
+        for w, cell in zip(widths, row):
+            p.box(cx, y + i * h, w, h, str(cell), "grey" if i == 0 else (hues or {}).get(i, "blue"), size=size); cx += w
+
+
+def sql02(m):
+    p = Pic(860, 330, "ON decides what matches; WHERE decides what survives")
+    p.text(20, 30, "LEFT JOIN, then WHERE status = 'paid'", "red", 15, bold=True)
+    rows(p, 20, 44, (90, 110, 150), (("customer", "status", "test"), ("1", "paid", "true"), ("2", "NULL", "unknown: removed"), ("3", "paid", "true"), ("4", "NULL", "unknown: removed")), {2: "red", 4: "red"})
+    p.text(470, 30, "LEFT JOIN … ON … AND status = 'paid'", "green", 15, bold=True)
+    rows(p, 470, 44, (90, 110, 150), (("customer", "match", "paid orders"), ("1", "yes", "1"), ("2", "none", "0"), ("3", "yes", "1"), ("4", "none", "0")), {i: "green" for i in range(1, 5)})
+    p.line(20, 220, 840, 220)
+    p.text(20, 252, "id NOT IN (1, 3, NULL)", "red", 15, bold=True); p.text(20, 276, "= id <> 1 and id <> 3 and unknown, so it is never true: no rows, no error.", "grey", 14)
+    p.text(20, 308, "NOT EXISTS looks for a match. NULL never matches, so customers 2 and 4 come back.", "green", 14, bold=True)
+    return p
+
+
+def sql04(m):
+    p = Pic(860, 310, "On 10 March, seven rows reach back to 1 March; seven days do not")
+    x = lambda d: 40 + (d - 1) * 80
+    for d in range(1, 11):
+        v = {1: "100", 2: "80", 5: "20", 10: "60"}.get(d); p.box(x(d), 70, 70, 50, f"{d} March\n{v}" if v else f"{d} March", "blue" if v else "grey", dashed=not v, size=12)
+    p.text(40, 48, "Days without a sale have no row (dashed)", "grey", 13)
+    p.box(x(1), 150, 790, 34, "ROWS 6 PRECEDING: takes all four rows = 260", "red", size=14)
+    p.box(x(4), 200, 550, 34, "RANGE INTERVAL 6 DAY PRECEDING: 4 to 10 March = 80", "green", size=14)
+    p.text(40, 272, "The two versions agree only when every day has exactly one row.", "grey", 14, bold=True)
+    return p
+
+
+def sql05(m):
+    p = Pic(860, 310, "One maximum per column builds a row that never existed")
+    rows(p, 20, 40, (150, 100, 100, 110), (("C1 versions", "city", "phone", "sequence"), ("1 March", "Oslo", "111", "101"), ("5 March", "Bergen", "(removed)", "140")))
+    p.text(20, 28, "What the source said", "grey", 14, bold=True)
+    p.arrow(480, 70, 556, 70, "red"); p.arrow(480, 100, 556, 210, "green")
+    p.text(560, 28, "max() per column", "red", 14, bold=True); rows(p, 560, 40, (140, 140), (("city", "phone"), ("Oslo", "111")), {1: "red"})
+    p.text(560, 122, "Old city, old phone: nobody ever", "red", 13); p.text(560, 140, "had this record on 5 March", "red", 13)
+    p.text(560, 182, "Whole row, highest sequence", "green", 14, bold=True); rows(p, 560, 194, (140, 140), (("city", "phone"), ("Bergen", "(removed)")), {1: "green"})
+    p.text(20, 190, "Order by the source's sequence,", "grey", 14, bold=True); p.text(20, 210, "then a unique column.", "grey", 14, bold=True)
+    p.text(20, 246, "Arrival time lets late, old versions win.", "red", 14); p.text(20, 268, "updated_at alone has ties.", "red", 14)
+    return p
+
+
+def sql09(m):
+    p = Pic(860, 330, "Counted alone, 4 of 5 buy. Followed in order within 7 days, 1 of 5 does")
+    for y, (t, v, h) in zip((40, 176), (("Each step alone", (5, 4, 4), "red"), ("In order, in 7 days", (5, 3, 1), "green"))):
+        p.text(20, y - 8, t, h, 15, bold=True)
+        for i, (s, n) in enumerate(zip(("view", "cart", "buy"), v)): p.box(20, y + i * 34, 70 * n, 30, f"{s}: {n}", h)
+    p.text(430, 50, "Who the first count includes", "grey", 15, bold=True)
+    for i, (u, t) in enumerate((("U3", "cart before the view"), ("U4", "bought 19 days later"), ("U5", "bought without a view"))): p.box(430, 64 + i * 40, 60, 32, u, "orange"); p.text(504, 85 + i * 40, t, "orange", 14)
+    p.text(430, 214, "Cohorts", "grey", 15, bold=True)
+    rows(p, 430, 226, (110, 90, 90, 110), (("signed up", "month 0", "month 1", "month 2"), ("March", "100%", "not yet", "not yet")), {1: "grey"}); p.text(430, 312, "“Not yet” is empty, never zero.", "green", 14, bold=True)
+    return p
+
+
+def sql18(m):
+    p = Pic(860, 330, "One row per key, a version guard and a tombstone make MERGE repeatable")
+    p.text(20, 28, "Batch", "grey", 14, bold=True); p.text(330, 28, "Rule", "grey", 14, bold=True); p.text(640, 28, "Target", "grey", 14, bold=True)
+    for i, (a, b, c, h) in enumerate((("A: versions 2 and 3", "one row per key: keep 3", "A shipped, v3", "green"), ("B: version 4", "4 is not newer than 5: skip", "B paid, v5", "orange"),
+                                      ("C: insert, version 1", "not in target: insert", "C new, v1", "green"), ("D: delete, version 2", "never seen: store a tombstone", "D deleted, v2", "green"))):
+        y = 40 + i * 52; p.box(20, y, 200, 40, a); p.arrow(220, y + 20, 326, y + 20); p.box(330, y, 230, 40, b, h); p.arrow(560, y + 20, 636, y + 20, h); p.box(640, y, 200, 40, c, h)
+    p.line(20, 254, 840, 254)
+    p.text(20, 284, "Later: D's original insert, version 1, arrives. 1 is not newer than 2, so D stays deleted.", "green", 14, bold=True)
+    p.text(20, 310, "Without the tombstone there is nothing to compare with, and the deleted record returns.", "red", 14)
+    return p
+
+
+def py01(m):
+    p = Pic(860, 330, "A waiting thread releases the GIL; a calculating thread keeps it")
+    for y0, title, hue in ((40, "Waiting for the network: overlaps", "green"), (186, "Pure Python calculation: takes turns", "red")):
+        p.text(20, y0 - 10, title, hue, 15, bold=True)
+        for t in range(3): p.text(20, y0 + 22 + t * 36, f"thread {t + 1}", "grey", 13)
+    for t in range(3): p.box(100 + t * 24, 44 + t * 36, 20, 26, "", "orange"); p.box(122 + t * 24, 44 + t * 36, 240, 26, "waiting, lock released", "green", dashed=True, size=12)
+    for k in range(9): t = k % 3; p.box(100 + k * 60, 190 + t * 36, 56, 26, "runs", "red", size=12)
+    p.text(480, 74, "One after another", "grey", 13); p.text(620, 74, f"{m('PY-01:wait_serial:median')} s", "grey", 15, bold=True); p.text(480, 98, "4 threads", "green", 13); p.text(620, 98, f"{m('PY-01:wait_threads:median')} s", "green", 15, bold=True)
+    p.text(680, 200, f"Serial {m('PY-01:cpu_serial:median')} s", "grey", 15, bold=True); p.text(680, 226, f"4 threads {m('PY-01:cpu_threads:median')} s", "red", 15, bold=True); p.text(680, 252, f"4 processes {m('PY-01:cpu_processes:median')} s", "green", 15, bold=True)
+    return p
+
+
+def py04(m):
+    p = Pic(860, 300, "A chain of generators holds one chunk, whatever the file size")
+    p.text(20, 28, "List: everything first, then write", "red", 15, bold=True)
+    p.box(20, 42, 140, 56, "file\n40 GB", "grey"); p.arrow(160, 70, 226, 70, "red"); p.box(230, 42, 360, 56, "all rows in memory", "red"); p.arrow(590, 70, 656, 70, "red"); p.box(660, 42, 180, 56, "write")
+    p.line(20, 126, 840, 126)
+    p.text(20, 154, "Generators: the writer asks for the next chunk", "green", 15, bold=True)
+    p.box(20, 170, 140, 56, "file\n40 GB", "grey"); p.arrow(160, 198, 226, 198, "green"); p.box(230, 170, 130, 56, "parse\n1 row", "green"); p.arrow(360, 198, 416, 198, "green"); p.box(420, 170, 170, 56, "batched\n1,000 rows", "green"); p.arrow(590, 198, 656, 198, "green"); p.box(660, 170, 180, 56, "write")
+    p.text(20, 266, "A generator can be read once. Count while you write, never before.", "orange", 14, bold=True)
+    return p
+
+
+def py09(m):
+    p = Pic(860, 310, "The local day of 8 March 2026 in New York lasts 23 hours")
+    x = lambda h: 60 + h * 28
+    p.text(60, 34, "Hours after local midnight on 8 March", "grey", 13)
+    p.box(x(0), 50, 2 * 28, 44, "0–2", "blue"); p.box(x(2), 50, 21 * 28, 44, "03:00 to 24:00 (clocks jump from 2 to 3)", "blue"); p.box(x(23), 50, 5 * 28, 44, "9 March", "grey")
+    p.arrow(x(23), 140, x(23), 98, "green"); p.text(x(23) - 8, 158, "next local midnight: 23 hours", "green", 14, "end", True)
+    p.arrow(x(24), 200, x(24), 98, "red"); p.text(x(24) - 8, 206, "start + 24 hours: takes an hour of 9 March", "red", 14, "end", True)
+    p.line(60, 226, 840, 226)
+    p.text(60, 256, "$100 / 3", "grey", 15, bold=True)
+    for i, (t, h) in enumerate((("33.34", "orange"), ("33.33", "blue"), ("33.33", "blue"))): p.box(150 + i * 100, 236, 90, 34, t, h)
+    p.text(460, 258, "= 100.00. The spare cent is given out by rule.", "green", 14, bold=True)
+    return p
+
+
+def py17(m):
+    p = Pic(860, 320, "A full queue stops the reader; a gap stops the checkpoint")
+    p.box(20, 40, 150, 60, "reader\n10 million ids"); p.arrow(170, 70, 246, 70, label="put waits"); p.box(250, 40, 180, 60, "queue\nat most 16", "orange")
+    for i in range(3): p.arrow(430, 70, 516, 50 + i * 26 - 4, "blue"); 
+    p.box(520, 34, 130, 72, "8 workers\nfetch, write", "blue"); p.arrow(650, 70, 696, 70); p.box(700, 40, 140, 60, "target\nkeyed by id", "green")
+    p.line(20, 136, 840, 136); p.text(20, 166, "Finished ids", "grey", 15, bold=True)
+    for i in range(10):
+        h = "green" if i < 6 else "red" if i == 6 else "orange"; p.box(20 + i * 70, 180, 62, 40, f"{i}\n{'done' if i != 6 else 'running'}", h, size=12)
+    p.arrow(20 + 6 * 70 - 4, 268, 20 + 6 * 70 - 4, 224, "green"); p.text(20 + 6 * 70 - 14, 274, "safe checkpoint: 6 is next", "green", 14, "end", True)
+    p.arrow(20 + 10 * 70 - 4, 296, 20 + 10 * 70 - 4, 224, "red"); p.text(20 + 10 * 70 - 14, 302, "highest id: would lose 6", "red", 14, "end", True)
+    return p
+
+
+def py23(m):
+    p = Pic(860, 310, "A UDF sends every row to Python and back; a built-in stays in the JVM")
+    for y, (t, mid, h, k) in zip((40, 126, 212), (("Python UDF", "Python process\none value at a time", "red", "1_python_udf"), ("pandas UDF", "Python process\nArrow batches", "orange", "2_pandas_udf"), ("Built-in", "", "green", "3_built_in"))):
+        p.text(20, y + 34, t, h, 15, bold=True); p.box(130, y, 170, 60, "Spark JVM\nscan")
+        if mid: p.arrow(300, y + 20, 366, y + 20, h); p.arrow(370, y + 42, 304, y + 42, h); p.box(370, y, 190, 60, mid, h)
+        else: p.box(370, y, 190, 60, "compiled with the scan\nno transfer", h, dashed=True)
+        p.text(600, y + 36, f"{m(f'PY-23:{k}:median')} s", h, 20, bold=True)
+    p.text(700, 74, "3 million rows,", "grey", 13); p.text(700, 92, "4 local cores", "grey", 13)
+    return p
+
+
+def de02(m):
+    p = Pic(860, 310, "One OR removes the equality key, and the join compares every pair")
+    p.text(20, 28, "email = email OR phone = phone", "red", 15, bold=True)
+    p.box(20, 42, 150, 54, "leads\n20,000"); p.box(20, 104, 150, 54, "people\n60,000"); p.arrow(170, 69, 256, 94, "red"); p.arrow(170, 131, 256, 106, "red")
+    p.box(260, 68, 250, 62, "BroadcastNestedLoopJoin\n1.2 billion comparisons", "red"); p.text(530, 104, f"{m('DE-02:1_or_join:median')} s", "red", 20, bold=True)
+    p.line(20, 178, 840, 178)
+    p.text(20, 206, "Two equality joins, then UNION", "green", 15, bold=True)
+    p.box(20, 220, 210, 34, "join on email", "green"); p.box(20, 262, 210, 34, "join on phone", "green"); p.arrow(230, 237, 316, 252, "green"); p.arrow(230, 279, 316, 264, "green")
+    p.box(320, 230, 190, 56, "UNION\nremoves pairs found twice", "green", size=12); p.text(530, 264, f"{m('DE-02:2_union_of_two_equality_joins:median')} s", "green", 20, bold=True)
+    return p
+
+
+def de05(m):
+    p = Pic(860, 320, "What each join moves, and what it must hold in memory")
+    data = (("Sort-merge", "shuffle both", "sort both; can spill", "blue", "1_sort_merge"), ("Shuffled hash", "shuffle both", "hash table per partition", "orange", "2_shuffled_hash"), ("Broadcast hash", "copy the small side", "hash table per executor", "green", "3_broadcast_hash"))
+    for x, t in ((20, "Join"), (210, "Moves"), (430, "Memory"), (690, "Measured")): p.text(x, 30, t, "grey", 14, bold=True)
+    for i, (a, b, c, h, k) in enumerate(data):
+        y = 44 + i * 66; p.box(20, y, 170, 52, a, h); p.box(210, y, 200, 52, b, h); p.box(430, y, 240, 52, c, h); p.text(690, y + 24, f"{m(f'DE-05:{k}:median')} s", h, 17, bold=True); p.text(690, y + 44, f"{m(f'DE-05:{k}:shuffle_write')} MB shuffled", h, 13)
+    p.text(20, 268, "Same query, same result: 12 million fact rows, 300,000 dimension rows.", "grey", 14)
+    p.text(20, 294, "No equality in the condition? None of these is possible: nested loop.", "red", 14, bold=True)
+    return p
+
+
+def de07(m):
+    p = Pic(860, 330, "coalesce(1) makes the expensive step before it run in one task")
+    p.text(20, 28, "coalesce(1): no shuffle, so one task does everything", "red", 15, bold=True)
+    p.box(20, 42, 130, 90, "many input\npartitions", "grey"); p.arrow(150, 87, 216, 87, "red"); p.box(220, 60, 340, 54, "read + calculate + write\n1 task", "red"); p.text(590, 94, f"{m('DE-07:1_coalesce_1:median')} s", "red", 20, bold=True)
+    p.line(20, 156, 840, 156)
+    p.text(20, 184, "repartition(1): a shuffle separates the two steps", "green", 15, bold=True)
+    p.box(20, 198, 130, 104, "many input\npartitions", "grey")
+    for i in range(4): p.arrow(150, 250, 216, 210 + i * 26, "green"); p.box(220, 198 + i * 27, 170, 23, "calculate", "green", size=12)
+    p.arrow(390, 250, 456, 250, "orange", "shuffle"); p.box(460, 224, 100, 52, "write\n1 task", "green"); p.text(590, 256, f"{m('DE-07:2_repartition_1:median')} s", "green", 20, bold=True)
+    return p
+
+
+def de08(m):
+    p = Pic(860, 320, "A cache pays from the second use; before that it only costs")
+    for x, u, t in ((20, "1_use", "Used once"), (440, "4_uses", "Used four times")):
+        p.text(x, 30, t, "grey", 15, bold=True); a, b = (float(m(f"DE-08:{u}_{k}:median")) for k in ("no_cache", "cache")); s = 250 / max(float(m("DE-08:4_uses_no_cache:median")), 1)
+        p.box(x, 44, max(round(a * s), 6), 40, "", "red" if u == "4_uses" else "green"); p.text(x + max(round(a * s), 6) + 10, 70, f"no cache {a:.2f} s", "grey", 14)
+        p.box(x, 94, max(round(b * s), 6), 40, "", "green" if u == "4_uses" else "red"); p.text(x + max(round(b * s), 6) + 10, 120, f"cache {b:.2f} s", "grey", 14)
+    p.line(20, 164, 840, 164)
+    p.text(20, 194, "Without a cache, every action walks back to the source", "grey", 15, bold=True)
+    p.box(20, 210, 110, 40, "source"); p.arrow(130, 230, 176, 230); p.box(180, 210, 160, 40, "expensive step", "orange")
+    for i in range(3): p.arrow(340, 230, 416, 222 + i * 32, "orange"); p.box(420, 208 + i * 32, 120, 28, f"action {i + 1}", size=12)
+    p.text(570, 222, "A random or time-based column", "red", 14, bold=True); p.text(570, 242, "can differ between actions.", "red", 14); p.text(570, 270, "A cache may be evicted, so it", "red", 14); p.text(570, 290, "doesn't guarantee one version.", "red", 14)
+    return p
+
+
+def de16(m):
+    p = Pic(860, 330, "The watermark follows the newest event, 10 minutes behind")
+    x = lambda mn: 40 + mn * 13
+    for w in range(4): p.box(x(w * 10), 40, 128, 40, f"window 10:{w}0", "green" if w == 0 else "grey", dashed=w > 0)
+    p.box(x(21) - 7, 100, 14, 24, "", "blue"); p.text(x(21) + 12, 117, "e, 10:21: the newest event so far", "blue", 14)
+    p.arrow(x(21) - 8, 112, x(11) + 4, 112, "orange", "10 min"); p.line(x(11), 30, x(11), 246, "orange"); p.text(x(11) + 6, 262, "watermark 10:11", "orange", 14, bold=True)
+    p.box(x(7) - 7, 150, 14, 24, "", "red"); p.text(x(11) + 10, 167, "f, 10:07: its window ended at 10:10, before the watermark. Dropped", "red", 14)
+    p.box(x(14) - 7, 194, 14, 24, "", "green"); p.text(x(14) + 14, 211, "g, 10:14: its window is still open. Counted", "green", 14)
+    p.text(40, 296, "The test is the end of the window, not the time of the event. A window is sent once, after the watermark passes its end.", "grey", 13)
+    p.text(40, 318, "The clock on the wall plays no part: without new events, nothing moves.", "grey", 13)
+    return p

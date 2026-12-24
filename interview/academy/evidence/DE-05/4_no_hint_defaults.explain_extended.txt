@@ -1,0 +1,39 @@
+== Parsed Logical Plan ==
+'Aggregate ['g], ['g, 'sum('v) AS s#301]
++- 'Join UsingJoin(Inner, [k])
+   :- 'UnresolvedRelation [fact], [], false
+   +- 'UnresolvedRelation [dim], [], false
+
+== Analyzed Logical Plan ==
+g: bigint, s: bigint
+Aggregate [g#169L], [g#169L, sum(v#167L) AS s#301L]
++- Project [k#166L, v#167L, g#169L]
+   +- Join Inner, (k#166L = k#168L)
+      :- SubqueryAlias fact
+      :  +- View (`fact`, [k#166L, v#167L])
+      :     +- Relation [k#166L,v#167L] parquet
+      +- SubqueryAlias dim
+         +- View (`dim`, [k#168L, g#169L])
+            +- Relation [k#168L,g#169L] parquet
+
+== Optimized Logical Plan ==
+Aggregate [g#169L], [g#169L, sum(v#167L) AS s#301L]
++- Project [v#167L, g#169L]
+   +- Join Inner, (k#166L = k#168L)
+      :- Filter isnotnull(k#166L)
+      :  +- Relation [k#166L,v#167L] parquet
+      +- Filter isnotnull(k#168L)
+         +- Relation [k#168L,g#169L] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[g#169L], functions=[sum(v#167L)], output=[g#169L, s#301L])
+   +- Exchange hashpartitioning(g#169L, 8), ENSURE_REQUIREMENTS, [plan_id=4013]
+      +- HashAggregate(keys=[g#169L], functions=[partial_sum(v#167L)], output=[g#169L, sum#304L])
+         +- Project [v#167L, g#169L]
+            +- BroadcastHashJoin [k#166L], [k#168L], Inner, BuildRight, false, false
+               :- Filter isnotnull(k#166L)
+               :  +- FileScan parquet [k#166L,v#167L] Batched: true, DataFilters: [isnotnull(k#166L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../topic_fact], PartitionFilters: [], PushedFilters: [IsNotNull(k)], ReadSchema: struct<k:bigint,v:bigint>
+               +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, bigint, false]),false), [plan_id=4008]
+                  +- Filter isnotnull(k#168L)
+                     +- FileScan parquet [k#168L,g#169L] Batched: true, DataFilters: [isnotnull(k#168L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../topic_dim], PartitionFilters: [], PushedFilters: [IsNotNull(k)], ReadSchema: struct<k:bigint,g:bigint>

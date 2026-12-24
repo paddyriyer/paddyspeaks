@@ -1,0 +1,290 @@
+== Physical Plan ==
+AdaptiveSparkPlan (49)
++- == Final Plan ==
+   ResultQueryStage (31)
+   +- * HashAggregate (30)
+      +- ShuffleQueryStage (29), Statistics(sizeInBytes=24.0 B, rowCount=1)
+         +- Exchange (28)
+            +- * HashAggregate (27)
+               +- * HashAggregate (26)
+                  +- AQEShuffleRead (25), coalesced
+                     +- ShuffleQueryStage (24), Statistics(sizeInBytes=937.5 KiB, rowCount=4.00E+4)
+                        +- Exchange (23)
+                           +- * HashAggregate (22)
+                              +- * Union (21)
+                                 :- * Project (10)
+                                 :  +- * BroadcastHashJoin Inner BuildLeft (9)
+                                 :     :- BroadcastQueryStage (5), Statistics(sizeInBytes=33.0 MiB, rowCount=2.00E+4)
+                                 :     :  +- BroadcastExchange (4)
+                                 :     :     +- * Filter (3)
+                                 :     :        +- * ColumnarToRow (2)
+                                 :     :           +- Scan parquet  (1)
+                                 :     +- * Filter (8)
+                                 :        +- * ColumnarToRow (7)
+                                 :           +- Scan parquet  (6)
+                                 +- * Project (20)
+                                    +- * BroadcastHashJoin Inner BuildLeft (19)
+                                       :- BroadcastQueryStage (15), Statistics(sizeInBytes=33.0 MiB, rowCount=2.00E+4)
+                                       :  +- BroadcastExchange (14)
+                                       :     +- * Filter (13)
+                                       :        +- * ColumnarToRow (12)
+                                       :           +- Scan parquet  (11)
+                                       +- * Filter (18)
+                                          +- * ColumnarToRow (17)
+                                             +- Scan parquet  (16)
++- == Initial Plan ==
+   HashAggregate (48)
+   +- Exchange (47)
+      +- HashAggregate (46)
+         +- HashAggregate (45)
+            +- Exchange (44)
+               +- HashAggregate (43)
+                  +- Union (42)
+                     :- Project (36)
+                     :  +- BroadcastHashJoin Inner BuildLeft (35)
+                     :     :- BroadcastExchange (33)
+                     :     :  +- Filter (32)
+                     :     :     +- Scan parquet  (1)
+                     :     +- Filter (34)
+                     :        +- Scan parquet  (6)
+                     +- Project (41)
+                        +- BroadcastHashJoin Inner BuildLeft (40)
+                           :- BroadcastExchange (38)
+                           :  +- Filter (37)
+                           :     +- Scan parquet  (11)
+                           +- Filter (39)
+                              +- Scan parquet  (16)
+
+
+(1) Scan parquet 
+Output [2]: [lead_id#4L, email#5]
+Batched: true
+Location: InMemoryFileIndex [file:/.../topic_lead]
+PushedFilters: [IsNotNull(email)]
+ReadSchema: struct<lead_id:bigint,email:string>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [2]: [lead_id#4L, email#5]
+
+(3) Filter [codegen id : 1]
+Input [2]: [lead_id#4L, email#5]
+Condition : isnotnull(email#5)
+
+(4) BroadcastExchange
+Input [2]: [lead_id#4L, email#5]
+Arguments: HashedRelationBroadcastMode(List(input[1, string, false]),false), [plan_id=1370]
+
+(5) BroadcastQueryStage
+Output [2]: [lead_id#4L, email#5]
+Arguments: 0
+
+(6) Scan parquet 
+Output [2]: [person_id#11L, email#12]
+Batched: true
+Location: InMemoryFileIndex [file:/.../topic_person]
+PushedFilters: [IsNotNull(email)]
+ReadSchema: struct<person_id:bigint,email:string>
+
+(7) ColumnarToRow
+Input [2]: [person_id#11L, email#12]
+
+(8) Filter
+Input [2]: [person_id#11L, email#12]
+Condition : isnotnull(email#12)
+
+(9) BroadcastHashJoin [codegen id : 3]
+Left keys [1]: [email#5]
+Right keys [1]: [email#12]
+Join type: Inner
+Join condition: None
+
+(10) Project [codegen id : 3]
+Output [2]: [lead_id#4L, person_id#11L]
+Input [4]: [lead_id#4L, email#5, person_id#11L, email#12]
+
+(11) Scan parquet 
+Output [2]: [lead_id#109L, phone#111]
+Batched: true
+Location: InMemoryFileIndex [file:/.../topic_lead]
+PushedFilters: [IsNotNull(phone)]
+ReadSchema: struct<lead_id:bigint,phone:string>
+
+(12) ColumnarToRow [codegen id : 2]
+Input [2]: [lead_id#109L, phone#111]
+
+(13) Filter [codegen id : 2]
+Input [2]: [lead_id#109L, phone#111]
+Condition : isnotnull(phone#111)
+
+(14) BroadcastExchange
+Input [2]: [lead_id#109L, phone#111]
+Arguments: HashedRelationBroadcastMode(List(input[1, string, false]),false), [plan_id=1387]
+
+(15) BroadcastQueryStage
+Output [2]: [lead_id#109L, phone#111]
+Arguments: 1
+
+(16) Scan parquet 
+Output [2]: [person_id#112L, phone#114]
+Batched: true
+Location: InMemoryFileIndex [file:/.../topic_person]
+PushedFilters: [IsNotNull(phone)]
+ReadSchema: struct<person_id:bigint,phone:string>
+
+(17) ColumnarToRow
+Input [2]: [person_id#112L, phone#114]
+
+(18) Filter
+Input [2]: [person_id#112L, phone#114]
+Condition : isnotnull(phone#114)
+
+(19) BroadcastHashJoin
+Left keys [1]: [phone#111]
+Right keys [1]: [phone#114]
+Join type: Inner
+Join condition: None
+
+(20) Project
+Output [2]: [lead_id#109L, person_id#112L]
+Input [4]: [lead_id#109L, phone#111, person_id#112L, phone#114]
+
+(21) Union [codegen id : 3]
+
+(22) HashAggregate [codegen id : 3]
+Input [2]: [lead_id#4L, person_id#11L]
+Keys [2]: [lead_id#4L, person_id#11L]
+Functions: []
+Aggregate Attributes: []
+Results [2]: [lead_id#4L, person_id#11L]
+
+(23) Exchange
+Input [2]: [lead_id#4L, person_id#11L]
+Arguments: hashpartitioning(lead_id#4L, person_id#11L, 8), ENSURE_REQUIREMENTS, [plan_id=1558]
+
+(24) ShuffleQueryStage
+Output [2]: [lead_id#4L, person_id#11L]
+Arguments: 2
+
+(25) AQEShuffleRead
+Input [2]: [lead_id#4L, person_id#11L]
+Arguments: coalesced
+
+(26) HashAggregate [codegen id : 4]
+Input [2]: [lead_id#4L, person_id#11L]
+Keys [2]: [lead_id#4L, person_id#11L]
+Functions: []
+Aggregate Attributes: []
+Results [2]: [lead_id#4L, person_id#11L]
+
+(27) HashAggregate [codegen id : 4]
+Input [2]: [lead_id#4L, person_id#11L]
+Keys: []
+Functions [2]: [partial_count(1), partial_sum(((lead_id#4L * 7) + person_id#11L))]
+Aggregate Attributes [2]: [count#117L, sum#118L]
+Results [2]: [count#119L, sum#120L]
+
+(28) Exchange
+Input [2]: [count#119L, sum#120L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1610]
+
+(29) ShuffleQueryStage
+Output [2]: [count#119L, sum#120L]
+Arguments: 3
+
+(30) HashAggregate [codegen id : 5]
+Input [2]: [count#119L, sum#120L]
+Keys: []
+Functions [2]: [count(1), sum(((lead_id#4L * 7) + person_id#11L))]
+Aggregate Attributes [2]: [count(1)#115L, sum(((lead_id#4L * 7) + person_id#11L))#116L]
+Results [2]: [count(1)#115L AS n#107L, sum(((lead_id#4L * 7) + person_id#11L))#116L AS checksum#108L]
+
+(31) ResultQueryStage
+Output [2]: [n#107L, checksum#108L]
+Arguments: 4
+
+(32) Filter
+Input [2]: [lead_id#4L, email#5]
+Condition : isnotnull(email#5)
+
+(33) BroadcastExchange
+Input [2]: [lead_id#4L, email#5]
+Arguments: HashedRelationBroadcastMode(List(input[1, string, false]),false), [plan_id=1314]
+
+(34) Filter
+Input [2]: [person_id#11L, email#12]
+Condition : isnotnull(email#12)
+
+(35) BroadcastHashJoin
+Left keys [1]: [email#5]
+Right keys [1]: [email#12]
+Join type: Inner
+Join condition: None
+
+(36) Project
+Output [2]: [lead_id#4L, person_id#11L]
+Input [4]: [lead_id#4L, email#5, person_id#11L, email#12]
+
+(37) Filter
+Input [2]: [lead_id#109L, phone#111]
+Condition : isnotnull(phone#111)
+
+(38) BroadcastExchange
+Input [2]: [lead_id#109L, phone#111]
+Arguments: HashedRelationBroadcastMode(List(input[1, string, false]),false), [plan_id=1317]
+
+(39) Filter
+Input [2]: [person_id#112L, phone#114]
+Condition : isnotnull(phone#114)
+
+(40) BroadcastHashJoin
+Left keys [1]: [phone#111]
+Right keys [1]: [phone#114]
+Join type: Inner
+Join condition: None
+
+(41) Project
+Output [2]: [lead_id#109L, person_id#112L]
+Input [4]: [lead_id#109L, phone#111, person_id#112L, phone#114]
+
+(42) Union
+
+(43) HashAggregate
+Input [2]: [lead_id#4L, person_id#11L]
+Keys [2]: [lead_id#4L, person_id#11L]
+Functions: []
+Aggregate Attributes: []
+Results [2]: [lead_id#4L, person_id#11L]
+
+(44) Exchange
+Input [2]: [lead_id#4L, person_id#11L]
+Arguments: hashpartitioning(lead_id#4L, person_id#11L, 8), ENSURE_REQUIREMENTS, [plan_id=1323]
+
+(45) HashAggregate
+Input [2]: [lead_id#4L, person_id#11L]
+Keys [2]: [lead_id#4L, person_id#11L]
+Functions: []
+Aggregate Attributes: []
+Results [2]: [lead_id#4L, person_id#11L]
+
+(46) HashAggregate
+Input [2]: [lead_id#4L, person_id#11L]
+Keys: []
+Functions [2]: [partial_count(1), partial_sum(((lead_id#4L * 7) + person_id#11L))]
+Aggregate Attributes [2]: [count#117L, sum#118L]
+Results [2]: [count#119L, sum#120L]
+
+(47) Exchange
+Input [2]: [count#119L, sum#120L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1327]
+
+(48) HashAggregate
+Input [2]: [count#119L, sum#120L]
+Keys: []
+Functions [2]: [count(1), sum(((lead_id#4L * 7) + person_id#11L))]
+Aggregate Attributes [2]: [count(1)#115L, sum(((lead_id#4L * 7) + person_id#11L))#116L]
+Results [2]: [count(1)#115L AS n#107L, sum(((lead_id#4L * 7) + person_id#11L))#116L AS checksum#108L]
+
+(49) AdaptiveSparkPlan
+Output [2]: [n#107L, checksum#108L]
+Arguments: isFinalPlan=true
+

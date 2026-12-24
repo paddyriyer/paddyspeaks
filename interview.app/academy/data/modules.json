@@ -33,6 +33,76 @@
   "deck": "decks/sql-03.pptx"
  },
  {
+  "id": "SQL-02",
+  "title": "NULL logic: the query that returns nothing and reports no error",
+  "area": "Analytical SQL",
+  "minutes": 35,
+  "summary": "One NULL empties a NOT IN. A WHERE undoes a LEFT JOIN. Know when each clause runs and what unknown does to it.",
+  "evidence": "EXECUTED on DuckDB",
+  "labs": [
+   "sql/08_nulls_logic.sql"
+  ],
+  "candidate": "<p><code>customer(customer_id, region)</code> has four customers: 1 and 4 in West, 2 in East, 3 with no region.</p><p><code>orders(order_id, customer_id, status, discount)</code> has four orders. Customer 1 has a paid and a cancelled order, customer 3 has a paid one, and one paid order has no customer at all.</p><ol><li>Marketing wants customers who never ordered. A colleague used <code>customer_id not in (select customer_id from orders)</code>, and it returned no rows. Why?</li><li>Return <em>every</em> customer with the number of paid orders, including zero.</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/sql-02.pptx"
+ },
+ {
+  "id": "SQL-04",
+  "title": "Window frames: seven rows are not seven days",
+  "area": "Analytical SQL",
+  "minutes": 40,
+  "summary": "The default frame includes ties, LAST_VALUE stops at the current row, and a missing date silently stretches a rolling week.",
+  "evidence": "EXECUTED on DuckDB",
+  "labs": [
+   "sql/09_window_frames.sql"
+  ],
+  "candidate": "<p><code>sale(sale_id, sold_on, amount)</code> has five sales: 100 on 1 March, 50 and 30 on 2 March, 20 on 5 March, 60 on 10 March.</p><ol><li>Write a running total per sale. Two sales share a date.</li><li>Write a rolling seven-day total per day. Not every day has a sale.</li><li>A colleague's <code>last_value(...)</code> returns the current row each time. Explain.</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/sql-04.pptx"
+ },
+ {
+  "id": "SQL-05",
+  "title": "Latest record: the address nobody ever had",
+  "area": "Analytical SQL",
+  "minutes": 40,
+  "summary": "Four plausible ways to keep the latest row, and four wrong answers. Order by the source's own sequence, and make the order total.",
+  "evidence": "EXECUTED on DuckDB",
+  "labs": [
+   "sql/10_latest_record.sql"
+  ],
+  "candidate": "<p><code>address(row_id, customer_id, city, phone, updated_at, source_seq, loaded_at)</code> holds every version we received. <code>source_seq</code> is the commit position in the source system.</p><ul><li>C1 moved from Oslo to Bergen and removed the phone number. That change was delivered twice.</li><li>C2 has two versions with the <em>same</em> <code>updated_at</code>.</li><li>C3's newer version arrived first, and the older one two days later.</li></ul><p>Return one current row per customer. Then tell me what you'd ask before you remove a single row.</p>",
+  "nfollow": 6,
+  "deck": "decks/sql-05.pptx"
+ },
+ {
+  "id": "SQL-09",
+  "title": "Funnels and cohorts: conversion that flatters you",
+  "area": "Analytical SQL",
+  "minutes": 45,
+  "summary": "Counting steps separately turns one conversion into four. Young cohorts turn retention into a drop that never happened.",
+  "evidence": "EXECUTED on DuckDB",
+  "labs": [
+   "sql/11_funnel_cohort.sql"
+  ],
+  "candidate": "<p><code>event(user_id, step, ts)</code> has the steps <code>view</code>, <code>cart</code> and <code>buy</code>. <code>signup(user_id, signed_up)</code> and <code>activity(user_id, active_on)</code> are for retention.</p><ol><li>Product wants the funnel view → cart → buy. A dashboard shows 5, 4 and 4: 80% of viewers buy. Do you believe it?</li><li>Leadership says that retention falls to 40% after the first month. The product is three months old. Check the claim.</li></ol><p>What do you ask before you write anything?</p>",
+  "nfollow": 6,
+  "deck": "decks/sql-09.pptx"
+ },
+ {
+  "id": "SQL-18",
+  "title": "MERGE: run it twice and nothing should change",
+  "area": "Analytical SQL",
+  "minutes": 45,
+  "summary": "Two source rows for one key, an old batch replayed, a late insert after a delete. A MERGE is only as safe as its source and its guard.",
+  "evidence": "EXECUTED on DuckDB (one engine; other engines from their documentation)",
+  "labs": [
+   "sql/12_merge_idempotent.sql"
+  ],
+  "candidate": "<p>Target table, one row per id: A is <code>new</code> at version 1, and B is <code>paid</code> at version 5.</p><p>A batch arrives with columns <code>id, status, version, op</code>:</p><ul><li>A: <code>paid</code> (version 2) and <code>shipped</code> (version 3)</li><li>B: <code>new</code>, version 4</li><li>C: insert, version 1</li><li>D: delete, version 2, although we've never seen D</li></ul><p>Write the MERGE. Then I run your statement a second time, and after that I send D's original insert, version 1. What does the table contain?</p>",
+  "nfollow": 6,
+  "deck": "decks/sql-18.pptx"
+ },
+ {
   "id": "PY-11",
   "title": "API ingestion that survives failure",
   "area": "Production Python",
@@ -64,6 +134,81 @@
   "candidate": "<p>A change feed delivers inserts, updates and deletes. Events can repeat, arrive out of order and span batches. The target is a lakehouse table; the checkpoint is a file in object storage, so <strong>they can't share a transaction</strong>.</p><ol><li>Write the apply step.</li><li>The process can die at any line. For each point, say what is lost or duplicated, and prove it.</li></ol>",
   "nfollow": 5,
   "deck": "decks/py-18.pptx"
+ },
+ {
+  "id": "PY-01",
+  "title": "Threads, processes and the GIL: four workers, no speedup",
+  "area": "Production Python",
+  "minutes": 35,
+  "summary": "Threads made waiting four times faster and calculation slower. And the GIL does not protect your counter.",
+  "evidence": "EXECUTED (CPython 3.13 with the GIL, 4 cores)",
+  "labs": [
+   "python/topics/gil.py",
+   "python/tests/test_topics.py"
+  ],
+  "candidate": "<p>A job downloads 400 files, then parses each in pure Python. It takes an hour. A colleague added a <code>ThreadPoolExecutor</code> with four workers to both steps.</p><p>The download became about four times faster. The parsing didn't improve at all.</p><ol><li>Explain both results.</li><li>Fix the parsing.</li><li>All threads increase a shared counter with <code>count += 1</code>. \"That's safe, because of the GIL.\" Is it?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/py-01.pptx"
+ },
+ {
+  "id": "PY-04",
+  "title": "Generators and chunks: a 40 GB file on a 2 GB machine",
+  "area": "Production Python",
+  "minutes": 35,
+  "summary": "Memory should depend on the chunk size, not on the file size. And a generator can only be read once.",
+  "evidence": "EXECUTED (CPython, tracemalloc)",
+  "labs": [
+   "python/topics/chunks.py",
+   "python/tests/test_topics.py"
+  ],
+  "candidate": "<p>A 40 GB file has one JSON record per line. The container has 2 GB of memory. This code is killed:</p><pre><code class=\"lang-python\">rows = [json.loads(line) for line in open(path)]\nfor i in range(0, len(rows), 1000):\n    write(rows[i:i + 1000])</code></pre><ol><li>Rewrite it so that memory use doesn't depend on the file size.</li><li>A colleague changes your version to log <code>sum(1 for _ in rows)</code> before writing. The target table is now empty. Why?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/py-04.pptx"
+ },
+ {
+  "id": "PY-09",
+  "title": "Time and money: the 23-hour day and the missing cent",
+  "area": "Production Python",
+  "minutes": 40,
+  "summary": "A business day is not 24 hours, some local times never happen, and three thirds of $100 are not $100.",
+  "evidence": "EXECUTED (CPython, pytest; 300 random allocations; every day of 2026)",
+  "labs": [
+   "python/topics/timemoney.py",
+   "python/tests/test_topics.py"
+  ],
+  "candidate": "<p>A shop in New York reports sales per local day. Timestamps are stored in UTC.</p><ol><li>Write a function that returns the start and end of a local day in UTC. What does it return for 8 March 2026?</li><li>A source sends local times without a zone, such as <code>2026-11-01 01:30</code>. Convert to UTC.</li><li>Split a $100.00 discount equally over three order lines.</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/py-09.pptx"
+ },
+ {
+  "id": "PY-17",
+  "title": "Bounded concurrency: 10,000 requests without falling over",
+  "area": "Production Python",
+  "minutes": 45,
+  "summary": "gather() starts everything at once. A bounded queue slows the reader down, and the checkpoint waits for the gap.",
+  "evidence": "EXECUTED (CPython asyncio, pytest; injected failure)",
+  "labs": [
+   "python/topics/backpressure.py",
+   "python/tests/test_topics.py"
+  ],
+  "candidate": "<p>You must call an API once for each of 10 million ids and store the answers. The first version:</p><pre><code class=\"lang-python\">results = await asyncio.gather(*(fetch(i) for i in ids))\nawait save(results)</code></pre><p>It works for a hundred ids. For all of them it runs out of memory, and the API blocks you.</p><p>Redesign it. Then: requests finish out of order, and the process dies at some point. Where do you restart?</p>",
+  "nfollow": 6,
+  "deck": "decks/py-17.pptx"
+ },
+ {
+  "id": "PY-23",
+  "title": "PySpark functions: what a UDF really costs",
+  "area": "Production Python",
+  "minutes": 40,
+  "summary": "Three versions of the same clean-up. Same result, very different cost, and a wrong return type gives wrong values without an error.",
+  "evidence": "EXECUTED on Spark 4.3.0, local[4]",
+  "labs": [
+   "spark/topics.py",
+   "evidence/PY-23/EVIDENCE.md"
+  ],
+  "candidate": "<p>A job cleans 3 million product codes: trim, lower-case, and replace <code>-</code> with <code>_</code>. It uses this:</p><pre><code class=\"lang-python\">@F.udf(\"string\")\ndef clean(s):\n    return s.strip().lower().replace(\"-\", \"_\")</code></pre><ol><li>What happens to each row, physically?</li><li>Rewrite it in two faster ways.</li><li>In production, some codes are missing. And a similar function, declared as <code>\"int\"</code>, returns <code>i / 2</code>. What does the column contain?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/py-23.pptx"
  },
  {
   "id": "SP-03",
@@ -145,6 +290,80 @@
   "candidate": "<p>Finance wants every sale ranked by revenue across the company: <code>row_number() over (order by revenue desc, sale_id)</code>. The cluster has hundreds of cores. The last stage has <strong>one</strong> task, which reads 3,000,000 records and takes 2,351 ms, while everything else waits.</p><pre><code>Window [row_number() …]\n+- * Sort\n   +- Exchange SinglePartition\n      +- Scan parquet</code></pre><p>Redesign it without changing the result. Then tell me when you'd <em>not</em> bother.</p>",
   "nfollow": 5,
   "deck": "decks/sp-05.pptx"
+ },
+ {
+  "id": "DE-02",
+  "title": "Reading a physical plan: find the operator that explains the bill",
+  "area": "Distributed data engineering",
+  "minutes": 40,
+  "summary": "Read from the bottom, mark every exchange, compare rows in and out. Then one OR explains the whole runtime.",
+  "evidence": "EXECUTED on Spark 4.3.0, local[4]",
+  "labs": [
+   "spark/topics.py",
+   "evidence/DE-02/EVIDENCE.md"
+  ],
+  "candidate": "<p>Sales wants to match 20,000 leads to 60,000 people, by e-mail <strong>or</strong> phone. Both tables are under 1 MB. The query takes many seconds with all cores busy:</p><pre><code class=\"lang-sql\">select lead_id, person_id\nfrom lead l join person p on l.email = p.email or l.phone = p.phone</code></pre><p>Part of the final plan:</p><pre><code class=\"lang-text\">+- * HashAggregate (9)\n   +- * Project (8)\n      +- * BroadcastNestedLoopJoin Inner BuildLeft (7)\n         :- BroadcastQueryStage (4), Statistics(sizeInBytes=937.5 KiB, rowCount=2.00E+4)\n         :  +- BroadcastExchange (3)\n         :     +- * ColumnarToRow (2)\n         :        +- Scan parquet  (1)\n         +- * ColumnarToRow (6)\n            +- Scan parquet  (5)</code></pre><ol><li>Read the plan aloud. Why is this slow with such small tables?</li><li>Rewrite the query. Prove that the result is the same.</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/de-02.pptx"
+ },
+ {
+  "id": "DE-05",
+  "title": "Join strategies: what moves, what must fit in memory",
+  "area": "Distributed data engineering",
+  "minutes": 45,
+  "summary": "Same join, three algorithms, one result. A small file can be a large hash table, and that decides whether a broadcast is safe.",
+  "evidence": "EXECUTED on Spark 4.3.0, local[4]",
+  "labs": [
+   "spark/topics.py",
+   "evidence/DE-05/EVIDENCE.md"
+  ],
+  "candidate": "<p>Join 12 million fact rows to 300,000 dimension rows and sum by group. The dimension is 1.2 MB of Parquet.</p><ol><li>Name the join algorithms Spark can use here. What does each one move, and what must fit in memory?</li><li>You want to force a broadcast. What do you check first?</li><li>The dimension grows by 20% each month. What do you do about that?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/de-05.pptx"
+ },
+ {
+  "id": "DE-07",
+  "title": "Repartition or coalesce: the one-line change that took all the cores away",
+  "area": "Distributed data engineering",
+  "minutes": 35,
+  "summary": "coalesce(1) avoids a shuffle and makes your whole pipeline run in one task. And the number of files is tasks times partitions.",
+  "evidence": "EXECUTED on Spark 4.3.0, local[4]",
+  "labs": [
+   "spark/topics.py",
+   "evidence/DE-07/EVIDENCE.md"
+  ],
+  "candidate": "<p>A job calculates an expensive value for 3 million rows and writes one file for a partner. Someone replaced <code>repartition(1)</code> with <code>coalesce(1)</code> \"to avoid the shuffle\". The job is now about three times slower.</p><ol><li>Explain it.</li><li>The same team writes a table with <code>partitionBy(\"day\")</code> for 90 days, and gets hundreds of small files. Where do they come from, and how do you fix it?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/de-07.pptx"
+ },
+ {
+  "id": "DE-08",
+  "title": "Caching: when it pays, when it costs, and what it does not promise",
+  "area": "Distributed data engineering",
+  "minutes": 35,
+  "summary": "Four actions, four full recomputations. A cache fixes that, but it's not a snapshot: random ids can still change under you.",
+  "evidence": "EXECUTED on Spark 4.3.0, local[4]",
+  "labs": [
+   "spark/topics.py",
+   "evidence/DE-08/metrics.json"
+  ],
+  "candidate": "<p>A job calculates an expensive DataFrame and uses it four times: a count, two aggregates and a write. It takes four times as long as expected.</p><ol><li>Why? What do you change?</li><li>After that success, someone adds <code>.cache()</code> to every DataFrame in the code base. What do you say in the review?</li><li>The DataFrame has a random <code>key</code> for each row. Two outputs written from it have different keys for the same row. How can that be?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/de-08.pptx"
+ },
+ {
+  "id": "DE-16",
+  "title": "Event time and watermarks: which late events are really dropped",
+  "area": "Distributed data engineering",
+  "minutes": 45,
+  "summary": "The watermark moves with the data, not with the clock. An event older than the watermark can still count.",
+  "evidence": "EXECUTED on Spark 4.3.0 Structured Streaming, deterministic input",
+  "labs": [
+   "spark/de16_watermark.py"
+  ],
+  "candidate": "<p>Count events per 10-minute window of <strong>event time</strong>. Events may be late. You use Spark Structured Streaming, append mode, and <code>withWatermark(\"ts\", \"10 minutes\")</code>.</p><p>Seven small files arrive, one per micro-batch:</p><div class=\"lp-table\"><table><thead><tr><th>File</th><th>Events (event time)</th></tr></thead><tbody><tr><td>1</td><td>a 10:01, b 10:04</td></tr><tr><td>2</td><td>c 10:12, d 10:03</td></tr><tr><td>3</td><td>e 10:21</td></tr><tr><td>4</td><td>f 10:07, g 10:14</td></tr><tr><td>5</td><td>h 10:35</td></tr><tr><td>6</td><td>i 10:24</td></tr><tr><td>7</td><td>j 11:00</td></tr></tbody></table></div><p>Before you look: which events are dropped? When is the window 10:00 to 10:10 sent? Is anything never sent?</p>",
+  "nfollow": 6,
+  "deck": "decks/de-16.pptx"
  },
  {
   "id": "SQL-24",

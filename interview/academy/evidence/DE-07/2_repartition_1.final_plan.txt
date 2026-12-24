@@ -1,0 +1,88 @@
+== Physical Plan ==
+AdaptiveSparkPlan (15)
++- == Final Plan ==
+   ResultQueryStage (9)
+   +- * HashAggregate (8)
+      +- * Project (7)
+         +- MapInArrow (6)
+            +- ShuffleQueryStage (5), Statistics(sizeInBytes=91.6 MiB, rowCount=3.00E+6)
+               +- Exchange (4)
+                  +- * Project (3)
+                     +- * ColumnarToRow (2)
+                        +- Scan parquet  (1)
++- == Initial Plan ==
+   HashAggregate (14)
+   +- Project (13)
+      +- MapInArrow (12)
+         +- Exchange (11)
+            +- Project (10)
+               +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [2]: [id#2L, day#3L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../topic_wide]
+ReadSchema: struct<id:bigint,day:bigint>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [2]: [id#2L, day#3L]
+
+(3) Project [codegen id : 1]
+Output [3]: [day#3L, length(sha2(cast(concat_ws(-, sha2(cast(concat(cast(id#2L as string), 0) as binary), 512), sha2(cast(concat(cast(id#2L as string), 1) as binary), 512), sha2(cast(concat(cast(id#2L as string), 2) as binary), 512), sha2(cast(concat(cast(id#2L as string), 3) as binary), 512), sha2(cast(concat(cast(id#2L as string), 4) as binary), 512), sha2(cast(concat(cast(id#2L as string), 5) as binary), 512)) as binary), 512)) AS n#174, id#2L]
+Input [2]: [id#2L, day#3L]
+
+(4) Exchange
+Input [3]: [day#3L, n#174, id#2L]
+Arguments: SinglePartition, REPARTITION_BY_NUM, [plan_id=464]
+
+(5) ShuffleQueryStage
+Output [3]: [day#3L, n#174, id#2L]
+Arguments: 0
+
+(6) MapInArrow
+Input [3]: [day#3L, n#174, id#2L]
+Arguments: <lambda>(day#3L, n#174, id#2L)#175, [day#176L, n#177, id#178L], false
+
+(7) Project [codegen id : 2]
+Output [2]: [n#177, id#178L]
+Input [3]: [day#176L, n#177, id#178L]
+
+(8) HashAggregate [codegen id : 2]
+Input [2]: [n#177, id#178L]
+Keys: []
+Functions [3]: [count(1), sum(n#177), sum(id#178L)]
+Aggregate Attributes [3]: [count(1)#182L, sum(n#177)#184L, sum(id#178L)#185L]
+Results [3]: [count(1)#182L AS count(1)#183L, sum(n#177)#184L AS sum(n)#186L, sum(id#178L)#185L AS sum(id)#187L]
+
+(9) ResultQueryStage
+Output [3]: [count(1)#183L, sum(n)#186L, sum(id)#187L]
+Arguments: 1
+
+(10) Project
+Output [3]: [day#3L, length(sha2(cast(concat_ws(-, sha2(cast(concat(cast(id#2L as string), 0) as binary), 512), sha2(cast(concat(cast(id#2L as string), 1) as binary), 512), sha2(cast(concat(cast(id#2L as string), 2) as binary), 512), sha2(cast(concat(cast(id#2L as string), 3) as binary), 512), sha2(cast(concat(cast(id#2L as string), 4) as binary), 512), sha2(cast(concat(cast(id#2L as string), 5) as binary), 512)) as binary), 512)) AS n#174, id#2L]
+Input [2]: [id#2L, day#3L]
+
+(11) Exchange
+Input [3]: [day#3L, n#174, id#2L]
+Arguments: SinglePartition, REPARTITION_BY_NUM, [plan_id=446]
+
+(12) MapInArrow
+Input [3]: [day#3L, n#174, id#2L]
+Arguments: <lambda>(day#3L, n#174, id#2L)#175, [day#176L, n#177, id#178L], false
+
+(13) Project
+Output [2]: [n#177, id#178L]
+Input [3]: [day#176L, n#177, id#178L]
+
+(14) HashAggregate
+Input [2]: [n#177, id#178L]
+Keys: []
+Functions [3]: [count(1), sum(n#177), sum(id#178L)]
+Aggregate Attributes [3]: [count(1)#182L, sum(n#177)#184L, sum(id#178L)#185L]
+Results [3]: [count(1)#182L AS count(1)#183L, sum(n#177)#184L AS sum(n)#186L, sum(id#178L)#185L AS sum(id)#187L]
+
+(15) AdaptiveSparkPlan
+Output [3]: [count(1)#183L, sum(n)#186L, sum(id)#187L]
+Arguments: isFinalPlan=true
+

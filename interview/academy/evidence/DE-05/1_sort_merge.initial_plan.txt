@@ -1,0 +1,87 @@
+== Physical Plan ==
+AdaptiveSparkPlan (14)
++- HashAggregate (13)
+   +- Exchange (12)
+      +- HashAggregate (11)
+         +- Project (10)
+            +- SortMergeJoin Inner (9)
+               :- Sort (4)
+               :  +- Exchange (3)
+               :     +- Filter (2)
+               :        +- Scan parquet  (1)
+               +- Sort (8)
+                  +- Exchange (7)
+                     +- Filter (6)
+                        +- Scan parquet  (5)
+
+
+(1) Scan parquet 
+Output [2]: [k#166L, v#167L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../topic_fact]
+PushedFilters: [IsNotNull(k)]
+ReadSchema: struct<k:bigint,v:bigint>
+
+(2) Filter
+Input [2]: [k#166L, v#167L]
+Condition : isnotnull(k#166L)
+
+(3) Exchange
+Input [2]: [k#166L, v#167L]
+Arguments: hashpartitioning(k#166L, 8), ENSURE_REQUIREMENTS, [plan_id=2096]
+
+(4) Sort
+Input [2]: [k#166L, v#167L]
+Arguments: [k#166L ASC NULLS FIRST], false, 0
+
+(5) Scan parquet 
+Output [2]: [k#168L, g#169L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../topic_dim]
+PushedFilters: [IsNotNull(k)]
+ReadSchema: struct<k:bigint,g:bigint>
+
+(6) Filter
+Input [2]: [k#168L, g#169L]
+Condition : isnotnull(k#168L)
+
+(7) Exchange
+Input [2]: [k#168L, g#169L]
+Arguments: hashpartitioning(k#168L, 8), ENSURE_REQUIREMENTS, [plan_id=2097]
+
+(8) Sort
+Input [2]: [k#168L, g#169L]
+Arguments: [k#168L ASC NULLS FIRST], false, 0
+
+(9) SortMergeJoin
+Left keys [1]: [k#166L]
+Right keys [1]: [k#168L]
+Join type: Inner
+Join condition: None
+
+(10) Project
+Output [2]: [v#167L, g#169L]
+Input [4]: [k#166L, v#167L, k#168L, g#169L]
+
+(11) HashAggregate
+Input [2]: [v#167L, g#169L]
+Keys [1]: [g#169L]
+Functions [1]: [partial_sum(v#167L)]
+Aggregate Attributes [1]: [sum#200L]
+Results [2]: [g#169L, sum#201L]
+
+(12) Exchange
+Input [2]: [g#169L, sum#201L]
+Arguments: hashpartitioning(g#169L, 8), ENSURE_REQUIREMENTS, [plan_id=2104]
+
+(13) HashAggregate
+Input [2]: [g#169L, sum#201L]
+Keys [1]: [g#169L]
+Functions [1]: [sum(v#167L)]
+Aggregate Attributes [1]: [sum(v#167L)#199L]
+Results [2]: [g#169L, sum(v#167L)#199L AS s#198L]
+
+(14) AdaptiveSparkPlan
+Output [2]: [g#169L, s#198L]
+Arguments: isFinalPlan=false
+

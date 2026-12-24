@@ -1,0 +1,38 @@
+== Parsed Logical Plan ==
+'Filter 'k LIKE %_77
++- Aggregate [k#58], [k#58, count(1) AS count#59L]
+   +- Project [row_udf(s#1)#2 AS k#58]
+      +- SubqueryAlias txt
+         +- View (`txt`, [id#0L, s#1])
+            +- Relation [id#0L,s#1] parquet
+
+== Analyzed Logical Plan ==
+k: string, count: bigint
+Filter k#58 LIKE %_77
++- Aggregate [k#58], [k#58, count(1) AS count#59L]
+   +- Project [row_udf(s#1)#2 AS k#58]
+      +- SubqueryAlias txt
+         +- View (`txt`, [id#0L, s#1])
+            +- Relation [id#0L,s#1] parquet
+
+== Optimized Logical Plan ==
+Aggregate [k#58], [k#58, count(1) AS count#59L]
++- Project [pythonUDF0#63 AS k#58]
+   +- ArrowEvalPython [row_udf(s#1)#2], [pythonUDF0#63], 101
+      +- Project [s#1]
+         +- Filter pythonUDF0#62 LIKE %_77
+            +- ArrowEvalPython [row_udf(s#1)#2], [pythonUDF0#62], 101
+               +- Project [s#1]
+                  +- Relation [id#0L,s#1] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[k#58], functions=[count(1)], output=[k#58, count#59L])
+   +- Exchange hashpartitioning(k#58, 8), ENSURE_REQUIREMENTS, [plan_id=560]
+      +- HashAggregate(keys=[k#58], functions=[partial_count(1)], output=[k#58, count#65L])
+         +- Project [pythonUDF0#63 AS k#58]
+            +- ArrowEvalPython [row_udf(s#1)#2], [pythonUDF0#63], 101
+               +- Project [s#1]
+                  +- Filter pythonUDF0#62 LIKE %_77
+                     +- ArrowEvalPython [row_udf(s#1)#2], [pythonUDF0#62], 101
+                        +- FileScan parquet [s#1] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../topic_txt], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<s:string>
