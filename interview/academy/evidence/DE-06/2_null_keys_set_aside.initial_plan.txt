@@ -1,0 +1,108 @@
+== Physical Plan ==
+AdaptiveSparkPlan (18)
++- HashAggregate (17)
+   +- Exchange (16)
+      +- HashAggregate (15)
+         +- Union (14)
+            :- Project (10)
+            :  +- SortMergeJoin LeftOuter (9)
+            :     :- Sort (4)
+            :     :  +- Exchange (3)
+            :     :     +- Filter (2)
+            :     :        +- Scan parquet  (1)
+            :     +- Sort (8)
+            :        +- Exchange (7)
+            :           +- Filter (6)
+            :              +- Scan parquet  (5)
+            +- Project (13)
+               +- Filter (12)
+                  +- Scan parquet  (11)
+
+
+(1) Scan parquet 
+Output [3]: [member_id#1L, v#2L, url#3]
+Batched: true
+Location: InMemoryFileIndex [file:/.../topic_visit]
+PushedFilters: [IsNotNull(member_id)]
+ReadSchema: struct<member_id:bigint,v:bigint,url:string>
+
+(2) Filter
+Input [3]: [member_id#1L, v#2L, url#3]
+Condition : isnotnull(member_id#1L)
+
+(3) Exchange
+Input [3]: [member_id#1L, v#2L, url#3]
+Arguments: hashpartitioning(member_id#1L, 16), ENSURE_REQUIREMENTS, [plan_id=1789]
+
+(4) Sort
+Input [3]: [member_id#1L, v#2L, url#3]
+Arguments: [member_id#1L ASC NULLS FIRST], false, 0
+
+(5) Scan parquet 
+Output [2]: [member_id#4L, tier#5L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../topic_member]
+PushedFilters: [IsNotNull(member_id)]
+ReadSchema: struct<member_id:bigint,tier:bigint>
+
+(6) Filter
+Input [2]: [member_id#4L, tier#5L]
+Condition : isnotnull(member_id#4L)
+
+(7) Exchange
+Input [2]: [member_id#4L, tier#5L]
+Arguments: hashpartitioning(member_id#4L, 16), ENSURE_REQUIREMENTS, [plan_id=1790]
+
+(8) Sort
+Input [2]: [member_id#4L, tier#5L]
+Arguments: [member_id#4L ASC NULLS FIRST], false, 0
+
+(9) SortMergeJoin
+Left keys [1]: [member_id#1L]
+Right keys [1]: [member_id#4L]
+Join type: LeftOuter
+Join condition: None
+
+(10) Project
+Output [3]: [v#2L, url#3, coalesce(tier#5L, -1) AS _groupingexpression#212L]
+Input [5]: [member_id#1L, v#2L, url#3, member_id#4L, tier#5L]
+
+(11) Scan parquet 
+Output [3]: [member_id#205L, v#206L, url#207]
+Batched: true
+Location: InMemoryFileIndex [file:/.../topic_visit]
+PushedFilters: [IsNull(member_id)]
+ReadSchema: struct<member_id:bigint,v:bigint,url:string>
+
+(12) Filter
+Input [3]: [member_id#205L, v#206L, url#207]
+Condition : isnull(member_id#205L)
+
+(13) Project
+Output [3]: [v#206L, url#207, -1 AS _groupingexpression#213L]
+Input [3]: [member_id#205L, v#206L, url#207]
+
+(14) Union
+
+(15) HashAggregate
+Input [3]: [v#2L, url#3, _groupingexpression#212L]
+Keys [1]: [_groupingexpression#212L]
+Functions [3]: [partial_count(1), partial_sum(v#2L), partial_sum(length(url#3))]
+Aggregate Attributes [3]: [count#214L, sum#215L, sum#216L]
+Results [4]: [_groupingexpression#212L, count#217L, sum#218L, sum#219L]
+
+(16) Exchange
+Input [4]: [_groupingexpression#212L, count#217L, sum#218L, sum#219L]
+Arguments: hashpartitioning(_groupingexpression#212L, 16), ENSURE_REQUIREMENTS, [plan_id=1798]
+
+(17) HashAggregate
+Input [4]: [_groupingexpression#212L, count#217L, sum#218L, sum#219L]
+Keys [1]: [_groupingexpression#212L]
+Functions [3]: [count(1), sum(v#2L), sum(length(url#3))]
+Aggregate Attributes [3]: [count(1)#208L, sum(v#2L)#210L, sum(length(url#3))#211L]
+Results [4]: [_groupingexpression#212L AS tier#200L, count(1)#208L AS n#201L, sum(v#2L)#210L AS v#202L, sum(length(url#3))#211L AS u#203L]
+
+(18) AdaptiveSparkPlan
+Output [4]: [tier#200L, n#201L, v#202L, u#203L]
+Arguments: isFinalPlan=false
+

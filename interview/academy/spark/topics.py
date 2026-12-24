@@ -1,6 +1,6 @@
 """Measured comparisons for the topic decks. Variants return the same result unless the notes say otherwise.
 
-  python interview/academy/spark/topics.py [DE-02 DE-05 DE-07 DE-08 PY-23]
+  python interview/academy/spark/topics.py [DE-02 DE-05 DE-06 DE-07 DE-08 PY-23]
 """
 import json, shutil, sys, time
 from forensics import DATA, Forensics, session
@@ -122,6 +122,28 @@ def udfs():
     print(rows)
 
 
-ALL = {"DE-02": plan_reading, "DE-05": joins, "DE-07": partitions, "DE-08": caching, "PY-23": udfs}
+def skew():
+    """Two kinds of skew that the skew-join rule does not solve: rows without a key, and a window over one hot key."""
+    n = 6_000_000
+    table("visit", lambda: spark.range(n).select("id", F.when(h("id", 1) < 700_000, None).otherwise(h("id", 2) % 200_000).alias("member_id"), (F.col("id") % 97).alias("v"), F.sha2(F.col("id").cast("string"), 256).alias("url")))
+    table("member", lambda: spark.range(200_000).select(F.col("id").alias("member_id"), (F.col("id") % 40).alias("tier")))
+    table("ledger", lambda: spark.range(n).select(F.col("id").alias("seq"), F.when(h("id", 3) < 700_000, 0).otherwise(1 + h("id", 4) % 5_000).alias("account"), (h("id", 5) % 1000).alias("amount"), F.expr("id div 100000").alias("day")))
+    fx = Forensics(spark, "DE-06")
+    off = {"spark.sql.autoBroadcastJoinThreshold": "-1", "spark.sql.adaptive.autoBroadcastJoinThreshold": "-1", "spark.sql.shuffle.partitions": "16"}
+    end = "select coalesce(tier, -1) tier, count(*) n, sum(v) v, sum(length(url)) u from ({}) group by 1"
+    end2 = "select count(*) n, sum(running % 1000003) checksum, max(running) top from ({})"
+    q = {"1_left_join_null_keys": end.format("select tier, v, url from visit left join member using (member_id)"),
+         "2_null_keys_set_aside": end.format("""select tier, v, url from (select * from visit where member_id is not null) left join member using (member_id)
+             union all select null as tier, v, url from visit where member_id is null"""),
+         "3_window_hot_account": end2.format("select sum(amount) over (partition by account order by seq) running from ledger"),
+         "4_window_in_two_levels": end2.format("""select before + sum(amount) over (partition by account, day order by seq) running from ledger join (
+             select account, day, coalesce(sum(s) over (partition by account order by day rows between unbounded preceding and 1 preceding), 0) before
+             from (select account, day, sum(amount) s from ledger group by account, day)) using (account, day)""")}
+    r = [fx.run(k, lambda s=s: spark.sql(s), conf=off if k[0] in "12" else {"spark.sql.shuffle.partitions": "16"}) for k, s in q.items()]
+    same(r[:2]); same(r[2:])
+    fx.save({"Results identical": True, "Rows": n, "Rows without a member": spark.table("visit").where("member_id is null").count(), "Rows of the hot account": spark.table("ledger").where("account = 0").count()})
+
+
+ALL = {"DE-02": plan_reading, "DE-05": joins, "DE-06": skew, "DE-07": partitions, "DE-08": caching, "PY-23": udfs}
 if __name__ == "__main__":
     for c in sys.argv[1:] or ALL: print("==", c, flush=True); ALL[c]()

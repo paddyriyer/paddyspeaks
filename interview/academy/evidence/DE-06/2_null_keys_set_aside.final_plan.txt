@@ -1,0 +1,236 @@
+== Physical Plan ==
+AdaptiveSparkPlan (42)
++- == Final Plan ==
+   ResultQueryStage (27)
+   +- * HashAggregate (26)
+      +- AQEShuffleRead (25), coalesced
+         +- ShuffleQueryStage (24), Statistics(sizeInBytes=8.0 KiB, rowCount=204)
+            +- Exchange (23)
+               +- * HashAggregate (22)
+                  +- Union (21)
+                     :- * Project (16)
+                     :  +- * SortMergeJoin LeftOuter (15)
+                     :     :- * Sort (7)
+                     :     :  +- AQEShuffleRead (6), coalesced
+                     :     :     +- ShuffleQueryStage (5), Statistics(sizeInBytes=164.8 MiB, rowCount=1.80E+6)
+                     :     :        +- Exchange (4)
+                     :     :           +- * Filter (3)
+                     :     :              +- * ColumnarToRow (2)
+                     :     :                 +- Scan parquet  (1)
+                     :     +- * Sort (14)
+                     :        +- AQEShuffleRead (13), coalesced
+                     :           +- ShuffleQueryStage (12), Statistics(sizeInBytes=4.6 MiB, rowCount=2.00E+5)
+                     :              +- Exchange (11)
+                     :                 +- * Filter (10)
+                     :                    +- * ColumnarToRow (9)
+                     :                       +- Scan parquet  (8)
+                     +- * Project (20)
+                        +- * Filter (19)
+                           +- * ColumnarToRow (18)
+                              +- Scan parquet  (17)
++- == Initial Plan ==
+   HashAggregate (41)
+   +- Exchange (40)
+      +- HashAggregate (39)
+         +- Union (38)
+            :- Project (35)
+            :  +- SortMergeJoin LeftOuter (34)
+            :     :- Sort (30)
+            :     :  +- Exchange (29)
+            :     :     +- Filter (28)
+            :     :        +- Scan parquet  (1)
+            :     +- Sort (33)
+            :        +- Exchange (32)
+            :           +- Filter (31)
+            :              +- Scan parquet  (8)
+            +- Project (37)
+               +- Filter (36)
+                  +- Scan parquet  (17)
+
+
+(1) Scan parquet 
+Output [3]: [member_id#1L, v#2L, url#3]
+Batched: true
+Location: InMemoryFileIndex [file:/.../topic_visit]
+PushedFilters: [IsNotNull(member_id)]
+ReadSchema: struct<member_id:bigint,v:bigint,url:string>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [3]: [member_id#1L, v#2L, url#3]
+
+(3) Filter [codegen id : 1]
+Input [3]: [member_id#1L, v#2L, url#3]
+Condition : isnotnull(member_id#1L)
+
+(4) Exchange
+Input [3]: [member_id#1L, v#2L, url#3]
+Arguments: hashpartitioning(member_id#1L, 16), ENSURE_REQUIREMENTS, [plan_id=1549]
+
+(5) ShuffleQueryStage
+Output [3]: [member_id#1L, v#2L, url#3]
+Arguments: 0
+
+(6) AQEShuffleRead
+Input [3]: [member_id#1L, v#2L, url#3]
+Arguments: coalesced
+
+(7) Sort [codegen id : 3]
+Input [3]: [member_id#1L, v#2L, url#3]
+Arguments: [member_id#1L ASC NULLS FIRST], false, 0
+
+(8) Scan parquet 
+Output [2]: [member_id#4L, tier#5L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../topic_member]
+PushedFilters: [IsNotNull(member_id)]
+ReadSchema: struct<member_id:bigint,tier:bigint>
+
+(9) ColumnarToRow [codegen id : 2]
+Input [2]: [member_id#4L, tier#5L]
+
+(10) Filter [codegen id : 2]
+Input [2]: [member_id#4L, tier#5L]
+Condition : isnotnull(member_id#4L)
+
+(11) Exchange
+Input [2]: [member_id#4L, tier#5L]
+Arguments: hashpartitioning(member_id#4L, 16), ENSURE_REQUIREMENTS, [plan_id=1566]
+
+(12) ShuffleQueryStage
+Output [2]: [member_id#4L, tier#5L]
+Arguments: 1
+
+(13) AQEShuffleRead
+Input [2]: [member_id#4L, tier#5L]
+Arguments: coalesced
+
+(14) Sort [codegen id : 4]
+Input [2]: [member_id#4L, tier#5L]
+Arguments: [member_id#4L ASC NULLS FIRST], false, 0
+
+(15) SortMergeJoin [codegen id : 5]
+Left keys [1]: [member_id#1L]
+Right keys [1]: [member_id#4L]
+Join type: LeftOuter
+Join condition: None
+
+(16) Project [codegen id : 5]
+Output [3]: [v#2L, url#3, coalesce(tier#5L, -1) AS _groupingexpression#185L]
+Input [5]: [member_id#1L, v#2L, url#3, member_id#4L, tier#5L]
+
+(17) Scan parquet 
+Output [3]: [member_id#178L, v#179L, url#180]
+Batched: true
+Location: InMemoryFileIndex [file:/.../topic_visit]
+PushedFilters: [IsNull(member_id)]
+ReadSchema: struct<member_id:bigint,v:bigint,url:string>
+
+(18) ColumnarToRow [codegen id : 6]
+Input [3]: [member_id#178L, v#179L, url#180]
+
+(19) Filter [codegen id : 6]
+Input [3]: [member_id#178L, v#179L, url#180]
+Condition : isnull(member_id#178L)
+
+(20) Project [codegen id : 6]
+Output [3]: [v#179L, url#180, -1 AS _groupingexpression#186L]
+Input [3]: [member_id#178L, v#179L, url#180]
+
+(21) Union
+
+(22) HashAggregate [codegen id : 7]
+Input [3]: [v#2L, url#3, _groupingexpression#185L]
+Keys [1]: [_groupingexpression#185L]
+Functions [3]: [partial_count(1), partial_sum(v#2L), partial_sum(length(url#3))]
+Aggregate Attributes [3]: [count#187L, sum#188L, sum#189L]
+Results [4]: [_groupingexpression#185L, count#190L, sum#191L, sum#192L]
+
+(23) Exchange
+Input [4]: [_groupingexpression#185L, count#190L, sum#191L, sum#192L]
+Arguments: hashpartitioning(_groupingexpression#185L, 16), ENSURE_REQUIREMENTS, [plan_id=1698]
+
+(24) ShuffleQueryStage
+Output [4]: [_groupingexpression#185L, count#190L, sum#191L, sum#192L]
+Arguments: 2
+
+(25) AQEShuffleRead
+Input [4]: [_groupingexpression#185L, count#190L, sum#191L, sum#192L]
+Arguments: coalesced
+
+(26) HashAggregate [codegen id : 8]
+Input [4]: [_groupingexpression#185L, count#190L, sum#191L, sum#192L]
+Keys [1]: [_groupingexpression#185L]
+Functions [3]: [count(1), sum(v#2L), sum(length(url#3))]
+Aggregate Attributes [3]: [count(1)#181L, sum(v#2L)#183L, sum(length(url#3))#184L]
+Results [4]: [_groupingexpression#185L AS tier#173L, count(1)#181L AS n#174L, sum(v#2L)#183L AS v#175L, sum(length(url#3))#184L AS u#176L]
+
+(27) ResultQueryStage
+Output [4]: [tier#173L, n#174L, v#175L, u#176L]
+Arguments: 3
+
+(28) Filter
+Input [3]: [member_id#1L, v#2L, url#3]
+Condition : isnotnull(member_id#1L)
+
+(29) Exchange
+Input [3]: [member_id#1L, v#2L, url#3]
+Arguments: hashpartitioning(member_id#1L, 16), ENSURE_REQUIREMENTS, [plan_id=1501]
+
+(30) Sort
+Input [3]: [member_id#1L, v#2L, url#3]
+Arguments: [member_id#1L ASC NULLS FIRST], false, 0
+
+(31) Filter
+Input [2]: [member_id#4L, tier#5L]
+Condition : isnotnull(member_id#4L)
+
+(32) Exchange
+Input [2]: [member_id#4L, tier#5L]
+Arguments: hashpartitioning(member_id#4L, 16), ENSURE_REQUIREMENTS, [plan_id=1502]
+
+(33) Sort
+Input [2]: [member_id#4L, tier#5L]
+Arguments: [member_id#4L ASC NULLS FIRST], false, 0
+
+(34) SortMergeJoin
+Left keys [1]: [member_id#1L]
+Right keys [1]: [member_id#4L]
+Join type: LeftOuter
+Join condition: None
+
+(35) Project
+Output [3]: [v#2L, url#3, coalesce(tier#5L, -1) AS _groupingexpression#185L]
+Input [5]: [member_id#1L, v#2L, url#3, member_id#4L, tier#5L]
+
+(36) Filter
+Input [3]: [member_id#178L, v#179L, url#180]
+Condition : isnull(member_id#178L)
+
+(37) Project
+Output [3]: [v#179L, url#180, -1 AS _groupingexpression#186L]
+Input [3]: [member_id#178L, v#179L, url#180]
+
+(38) Union
+
+(39) HashAggregate
+Input [3]: [v#2L, url#3, _groupingexpression#185L]
+Keys [1]: [_groupingexpression#185L]
+Functions [3]: [partial_count(1), partial_sum(v#2L), partial_sum(length(url#3))]
+Aggregate Attributes [3]: [count#187L, sum#188L, sum#189L]
+Results [4]: [_groupingexpression#185L, count#190L, sum#191L, sum#192L]
+
+(40) Exchange
+Input [4]: [_groupingexpression#185L, count#190L, sum#191L, sum#192L]
+Arguments: hashpartitioning(_groupingexpression#185L, 16), ENSURE_REQUIREMENTS, [plan_id=1510]
+
+(41) HashAggregate
+Input [4]: [_groupingexpression#185L, count#190L, sum#191L, sum#192L]
+Keys [1]: [_groupingexpression#185L]
+Functions [3]: [count(1), sum(v#2L), sum(length(url#3))]
+Aggregate Attributes [3]: [count(1)#181L, sum(v#2L)#183L, sum(length(url#3))#184L]
+Results [4]: [_groupingexpression#185L AS tier#173L, count(1)#181L AS n#174L, sum(v#2L)#183L AS v#175L, sum(length(url#3))#184L AS u#176L]
+
+(42) AdaptiveSparkPlan
+Output [4]: [tier#173L, n#174L, v#175L, u#176L]
+Arguments: isFinalPlan=true
+

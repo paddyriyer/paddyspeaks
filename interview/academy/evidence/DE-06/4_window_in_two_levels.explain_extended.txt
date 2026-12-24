@@ -1,0 +1,78 @@
+== Parsed Logical Plan ==
+'Project ['count(1) AS n#555, 'sum(('running % 1000003)) AS checksum#556, 'max('running) AS top#557]
++- 'SubqueryAlias __auto_generated_subquery_name
+   +- 'Project [('before + 'sum('amount) windowspecdefinition('account, 'day, 'seq ASC NULLS FIRST, unspecifiedframe$())) AS running#554]
+      +- 'Join UsingJoin(Inner, [account, day])
+         :- 'UnresolvedRelation [ledger], [], false
+         +- 'SubqueryAlias __auto_generated_subquery_name
+            +- 'Project ['account, 'day, 'coalesce('sum('s) windowspecdefinition('account, 'day ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), -1)), 0) AS before#553]
+               +- 'SubqueryAlias __auto_generated_subquery_name
+                  +- 'Aggregate ['account, 'day], ['account, 'day, 'sum('amount) AS s#552]
+                     +- 'UnresolvedRelation [ledger], [], false
+
+== Analyzed Logical Plan ==
+n: bigint, checksum: bigint, top: bigint
+Aggregate [count(1) AS n#555L, sum((running#554L % cast(1000003 as bigint))) AS checksum#556L, max(running#554L) AS top#557L]
++- SubqueryAlias __auto_generated_subquery_name
+   +- Project [running#554L]
+      +- Project [before#553L, amount#8L, account#7L, day#9L, seq#6L, _we0#567L, (before#553L + _we0#567L) AS running#554L]
+         +- Window [sum(amount#8L) windowspecdefinition(account#7L, day#9L, seq#6L ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS _we0#567L], [account#7L, day#9L], [seq#6L ASC NULLS FIRST]
+            +- Project [before#553L, amount#8L, account#7L, day#9L, seq#6L]
+               +- Project [account#7L, day#9L, seq#6L, amount#8L, before#553L]
+                  +- Join Inner, ((account#7L = account#559L) AND (day#9L = day#561L))
+                     :- SubqueryAlias ledger
+                     :  +- View (`ledger`, [seq#6L, account#7L, amount#8L, day#9L])
+                     :     +- Relation [seq#6L,account#7L,amount#8L,day#9L] parquet
+                     +- SubqueryAlias __auto_generated_subquery_name
+                        +- Project [account#559L, day#561L, before#553L]
+                           +- Project [account#559L, day#561L, s#552L, _we0#565L, coalesce(_we0#565L, cast(0 as bigint)) AS before#553L]
+                              +- Window [sum(s#552L) windowspecdefinition(account#559L, day#561L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), -1)) AS _we0#565L], [account#559L], [day#561L ASC NULLS FIRST]
+                                 +- Project [account#559L, day#561L, s#552L]
+                                    +- SubqueryAlias __auto_generated_subquery_name
+                                       +- Aggregate [account#559L, day#561L], [account#559L, day#561L, sum(amount#560L) AS s#552L]
+                                          +- SubqueryAlias ledger
+                                             +- View (`ledger`, [seq#558L, account#559L, amount#560L, day#561L])
+                                                +- Relation [seq#558L,account#559L,amount#560L,day#561L] parquet
+
+== Optimized Logical Plan ==
+Aggregate [count(1) AS n#555L, sum((running#554L % 1000003)) AS checksum#556L, max(running#554L) AS top#557L]
++- Project [(before#553L + _we0#567L) AS running#554L]
+   +- Window [sum(amount#8L) windowspecdefinition(account#7L, day#9L, seq#6L ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS _we0#567L], [account#7L, day#9L], [seq#6L ASC NULLS FIRST]
+      +- Project [before#553L, amount#8L, account#7L, day#9L, seq#6L]
+         +- Join Inner, ((account#7L = account#559L) AND (day#9L = day#561L))
+            :- Filter (isnotnull(account#7L) AND isnotnull(day#9L))
+            :  +- Relation [seq#6L,account#7L,amount#8L,day#9L] parquet
+            +- Project [account#559L, day#561L, coalesce(_we0#565L, 0) AS before#553L]
+               +- Filter isnotnull(day#561L)
+                  +- Window [sum(s#552L) windowspecdefinition(account#559L, day#561L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), -1)) AS _we0#565L], [account#559L], [day#561L ASC NULLS FIRST]
+                     +- Aggregate [account#559L, day#561L], [account#559L, day#561L, sum(amount#560L) AS s#552L]
+                        +- Project [account#559L, amount#560L, day#561L]
+                           +- Filter isnotnull(account#559L)
+                              +- Relation [seq#558L,account#559L,amount#560L,day#561L] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[count(1), sum((running#554L % 1000003)), max(running#554L)], output=[n#555L, checksum#556L, top#557L])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=4299]
+      +- HashAggregate(keys=[], functions=[partial_count(1), partial_sum((running#554L % 1000003)), partial_max(running#554L)], output=[count#573L, sum#574L, max#575L])
+         +- Project [(before#553L + _we0#567L) AS running#554L]
+            +- Window [sum(amount#8L) windowspecdefinition(account#7L, day#9L, seq#6L ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS _we0#567L], [account#7L, day#9L], [seq#6L ASC NULLS FIRST]
+               +- Sort [account#7L ASC NULLS FIRST, day#9L ASC NULLS FIRST, seq#6L ASC NULLS FIRST], false, 0
+                  +- Project [before#553L, amount#8L, account#7L, day#9L, seq#6L]
+                     +- SortMergeJoin [account#7L, day#9L], [account#559L, day#561L], Inner
+                        :- Sort [account#7L ASC NULLS FIRST, day#9L ASC NULLS FIRST], false, 0
+                        :  +- Exchange hashpartitioning(account#7L, day#9L, 16), ENSURE_REQUIREMENTS, [plan_id=4287]
+                        :     +- Filter (isnotnull(account#7L) AND isnotnull(day#9L))
+                        :        +- FileScan parquet [seq#6L,account#7L,amount#8L,day#9L] Batched: true, DataFilters: [isnotnull(account#7L), isnotnull(day#9L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../topic_ledger], PartitionFilters: [], PushedFilters: [IsNotNull(account), IsNotNull(day)], ReadSchema: struct<seq:bigint,account:bigint,amount:bigint,day:bigint>
+                        +- Sort [account#559L ASC NULLS FIRST, day#561L ASC NULLS FIRST], false, 0
+                           +- Exchange hashpartitioning(account#559L, day#561L, 16), ENSURE_REQUIREMENTS, [plan_id=4288]
+                              +- Project [account#559L, day#561L, coalesce(_we0#565L, 0) AS before#553L]
+                                 +- Filter isnotnull(day#561L)
+                                    +- Window [sum(s#552L) windowspecdefinition(account#559L, day#561L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), -1)) AS _we0#565L], [account#559L], [day#561L ASC NULLS FIRST]
+                                       +- Sort [account#559L ASC NULLS FIRST, day#561L ASC NULLS FIRST], false, 0
+                                          +- Exchange hashpartitioning(account#559L, 16), ENSURE_REQUIREMENTS, [plan_id=4280]
+                                             +- HashAggregate(keys=[account#559L, day#561L], functions=[sum(amount#560L)], output=[account#559L, day#561L, s#552L])
+                                                +- Exchange hashpartitioning(account#559L, day#561L, 16), ENSURE_REQUIREMENTS, [plan_id=4277]
+                                                   +- HashAggregate(keys=[account#559L, day#561L], functions=[partial_sum(amount#560L)], output=[account#559L, day#561L, sum#577L])
+                                                      +- Filter isnotnull(account#559L)
+                                                         +- FileScan parquet [account#559L,amount#560L,day#561L] Batched: true, DataFilters: [isnotnull(account#559L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../topic_ledger], PartitionFilters: [], PushedFilters: [IsNotNull(account)], ReadSchema: struct<account:bigint,amount:bigint,day:bigint>

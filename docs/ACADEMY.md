@@ -41,6 +41,10 @@ prefix sets the order. Then run the build and look at the page and the deck.
 - **The page never grades free text.** `mocks/challenges.json` only matches words such as "broadcast" to choose a challenge.
 - A lab can write `evidence/<ID>/tables.json`; `{{table:ID:name}}` shows it, `{{plan:ID:run:first:last}}` quotes a recorded plan.
 - Measure before you write. Spark 4.3 truncates a mistyped UDF result where older settings gave NULL; the lab caught it.
+- **Table formats:** `spark/lakehouse.py` runs Delta on Spark 4.3 and Iceberg on Spark 4.1, in a second environment, because Iceberg has
+  no runtime for 4.3 yet. Run `lake_tables.py` afterwards. `{{cell:ID:table:row:column}}` quotes one recorded value.
+- **A check on an empty list passes.** The first Kafka ordering check had read nothing. `drain()` now fails if it reads nothing.
+- **Test the advice, too.** "Merge on a key" was in the SQL-16 text until the lab showed that Iceberg wrote the key twice.
 - If a "better" Spark variant is not faster, say so. CASE-02 keeps such a result on purpose.
 
 ## Two measurement traps we fell into
@@ -52,21 +56,21 @@ prefix sets the order. Then run the build and look at the page and the deck.
 
 ## Curriculum status (2026-12-24)
 
-Three batches are done; the academy is not finished. A module counts only when it has everything listed above.
+Four batches are done; the academy is not finished. A module counts only when it has everything listed above.
 
 | Area | Target | Done | Which |
 |---|---:|---:|---|
 | Dimensional modeling modules | 15 | 1 | DM-01 omnichannel retail |
-| SQL topic decks | 25 | 7 | SQL-02 NULLs, 03 joins and fan-out, 04 windows, 05 latest record, 09 funnels and cohorts, 18 MERGE, 24 reconciliation |
-| Python and PySpark topic decks | 25 | 7 | PY-01 GIL, 04 generators, 09 time and money, 11 retries, 17 asyncio, 18 checkpoints, 23 UDFs |
-| Data engineering topic decks | 25 | 5 | DE-02 plans, 05 joins, 07 partitions, 08 caching, 16 watermarks. The Spark cases also cover parts of DE-01, DE-04 and DE-06 |
+| SQL topic decks | 25 | 12 | SQL-02 NULLs, 03 joins and fan-out, 04 windows, 05 latest record, 08 sessions, 09 funnels and cohorts, 10 as-of joins, 11 Type 2, 16 concurrent commits, 18 MERGE, 19 incremental, 24 reconciliation |
+| Python and PySpark topic decks | 25 | 12 | PY-01 GIL, 04 generators, 06 parsing, 08 identity, 09 time and money, 11 retries, 15 testing, 17 asyncio, 18 checkpoints, 20 schema changes, 21 pagination, 23 UDFs |
+| Data engineering topic decks | 25 | 10 | DE-02 plans, 05 joins, 06 skew, 07 partitions, 08 caching, 11 table formats, 12 clustering, 15 Kafka, 16 watermarks, 17 exactly once. The Spark cases also cover parts of DE-01 and DE-04 |
 | Spark investigations | 5, then more | 5 | SP-01 to SP-05 |
 | Dashboard and BI | | 1 | BI-01 executive dashboard validation |
 | Integrated business cases | 25 | 5 | CASE-02 SaaS, 03 advertising, 05 banking, 13 fraud, 18 streaming media |
 | Mock interviews | 25 | 5 | SQL and modeling, Spark, Python reliability, staff design, principal incident |
-| Flashcards | 750 | 297 | `cards.json` |
-| Labs | 50 | 47 | 14 Python, 17 SQL files, 16 Spark (each case adds one of each) |
+| Flashcards | 750 | 448 | `cards.json` |
+| Labs | 50 | 62 | 19 Python, 21 SQL files, 20 Spark, 2 Kafka (each case adds one Python, SQL and Spark lab) |
 
-Not started: notebooks, printable assessment worksheets, Kafka, lakehouse table formats, warehouse-specific runs
+Not started: notebooks, printable assessment worksheets, Apache Hudi, warehouse-specific runs
 (Snowflake, BigQuery, Databricks, Trino). No cluster or warehouse account was available, so statements about those
 engines come from their documentation and are not labelled Executed.

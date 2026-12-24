@@ -494,3 +494,202 @@ def de16(m):
     p.text(40, 296, "The test is the end of the window, not the time of the event. A window is sent once, after the watermark passes its end.", "grey", 13)
     p.text(40, 318, "The clock on the wall plays no part: without new events, nothing moves.", "grey", 13)
     return p
+
+
+def recorded(case, name):
+    """Rows of a table that a lab wrote, for drawings that show counts instead of timings."""
+    import json
+    from pathlib import Path
+    return json.loads((Path(__file__).parent / "evidence" / case / "tables.json").read_text())[f"{case}:{name}"]["rows"]
+
+
+def sql08(m):
+    p = Pic(860, 320, "Compare with the furthest end so far, not with the previous row")
+    x = lambda h: 40 + (h - 10) * 160
+    p.text(40, 28, "Five alarms, 10:00 to 14:30", "grey", 14, bold=True)
+    for a, b, y, t in ((10, 12, 42, "1"), (10.5, 10.75, 78, "2"), (11.5, 11.83, 78, "3"), (14, 14.17, 42, "4"), (14.17, 14.5, 42, "5")): p.box(x(a), y, round((b - a) * 160), 28, t, "blue", size=12)
+    p.line(20, 124, 840, 124)
+    p.text(40, 152, "Previous end: 10:45 is before 11:30, so a new island. Wrong", "red", 14, bold=True)
+    p.box(x(10), 164, 320, 28, "120", "red", size=12); p.box(x(11.5), 196, 53, 28, "20", "red", size=12); p.box(x(14), 164, 80, 28, "30", "red", size=12); p.text(772, 196, "170 min", "red", 17, bold=True)
+    p.text(40, 256, "Furthest end so far: 12:00. Alarm 3 is inside", "green", 14, bold=True)
+    p.box(x(10), 268, 320, 28, "120", "green", size=12); p.box(x(14), 268, 80, 28, "30", "green", size=12); p.text(772, 288, "150 min", "green", 17, bold=True)
+    return p
+
+
+def sql10(m):
+    p = Pic(860, 320, "Valid at that moment, or known at that moment: two correct answers")
+    x = lambda h: 60 + (h - 8) * 70
+    p.text(60, 28, "EUR rates on 2 March", "grey", 14, bold=True)
+    p.box(x(8), 42, 70, 40, "1.10", "grey"); p.box(x(9), 42, 210, 40, "1.15, valid from 09:00", "blue"); p.box(x(12), 42, 490, 40, "1.20, valid from 12:00", "blue")
+    for h in (8, 9, 10, 12, 18): p.text(x(h), 104, f"{h}:00", "grey", 12, "middle")
+    p.arrow(x(10), 162, x(10), 112, "green"); p.text(x(10) - 6, 180, "P1 paid 10:00", "grey", 14, "middle", True)
+    p.arrow(x(12), 162, x(12), 112, "green"); p.text(x(12) + 8, 180, "P2 paid exactly 12:00", "grey", 14, "start", True)
+    p.arrow(x(18), 162, x(18), 112, "orange"); p.text(x(18), 180, "1.15 is published", "orange", 14, "middle", True)
+    p.line(20, 204, 840, 204)
+    rows(p, 60, 216, (300, 180, 180), (("rate used", "P1", "P2"), ("valid then", "1.15", "1.20"), ("known then", "1.10", "1.10")), {1: "green", 2: "orange"})
+    return p
+
+
+def sql11(m):
+    p = Pic(860, 330, "One changed row must become two source rows: one closes, one inserts")
+    p.text(20, 28, "Source", "grey", 14, bold=True); p.text(330, 28, "MERGE", "grey", 14, bold=True); p.text(560, 28, "Dimension", "grey", 14, bold=True)
+    p.box(20, 90, 130, 48, "C1: East\n10 March")
+    p.arrow(150, 106, 196, 64, "blue"); p.arrow(150, 122, 196, 164, "blue")
+    p.box(200, 40, 100, 48, "key C1", "orange"); p.box(200, 140, 100, 48, "key NULL", "orange")
+    p.arrow(300, 64, 326, 64, "orange"); p.arrow(300, 164, 326, 164, "orange")
+    p.box(330, 40, 180, 48, "matches: close", "green"); p.box(330, 140, 180, 48, "no match: insert", "green")
+    p.arrow(510, 64, 556, 64, "green"); p.arrow(510, 164, 556, 164, "green")
+    p.box(560, 40, 280, 48, "West\n1 January to 10 March", "grey"); p.box(560, 140, 280, 48, "East\nfrom 10 March", "green")
+    p.line(20, 214, 840, 214); p.text(20, 242, "Late change, 15 February: split the middle", "orange", 14, bold=True)
+    p.box(20, 258, 260, 48, "West\n1 January to 15 February", "grey"); p.box(280, 258, 260, 48, "North\n15 February to 10 March", "orange"); p.box(540, 258, 300, 48, "East\nfrom 10 March", "green")
+    return p
+
+
+def sql16(m):
+    p = Pic(860, 330, "Nothing was overwritten, and one total is still wrong")
+    p.box(20, 40, 130, 60, "version 1\nsum = 300", "grey")
+    p.arrow(150, 56, 216, 56, "blue"); p.arrow(150, 84, 216, 150, "blue")
+    p.box(220, 34, 250, 44, "quick job: insert total 300"); p.box(220, 130, 250, 44, "slow job: insert total 300", "orange")
+    p.arrow(470, 56, 556, 56, "green", "commits"); p.box(560, 34, 280, 44, "version 2: one total", "green")
+    p.arrow(470, 152, 556, 122, "red"); p.arrow(470, 152, 556, 182, "red")
+    p.box(560, 100, 280, 44, "Delta: refuses, data was read", "green"); p.box(560, 160, 280, 44, "Iceberg: commits, two totals", "red")
+    p.line(20, 226, 840, 226)
+    p.text(20, 254, "Conflicts are found per file", "grey", 14, bold=True)
+    for i, (t, r, h) in enumerate((("two appends", "both commit", "green"), ("two rows, one file", "one fails", "orange"), ("insert-only merge, same key", "Iceberg: key twice", "red"))): p.box(20 + i * 275, 268, 270, 46, f"{t}\n{r}", h)
+    return p
+
+
+def sql19(m):
+    p = Pic(860, 330, "Load time finds the change; event time says which day to rebuild")
+    p.text(20, 28, "Loaded since the last run", "grey", 14, bold=True); p.text(400, 28, "Affected days", "grey", 14, bold=True); p.text(640, 28, "Rebuilt from latest versions", "grey", 14, bold=True)
+    for i, (t, d, h) in enumerate((("late sale, 30", 0, "orange"), ("correction, 50 to 40", 1, "orange"), ("same timestamp as the mark, 25", 1, "orange"), ("new sale, 70", 2, "blue"))):
+        y = 44 + i * 46; p.box(20, y, 270, 36, t, h); p.arrow(290, y + 18, 396, 64 + d * 62, h)
+    for i, (d, old, new) in enumerate((("1 March", 100, 130), ("2 March", 50, 65), ("3 March", "–", 70))):
+        y = 44 + i * 62; p.box(400, y, 140, 40, d, "grey"); p.arrow(540, y + 20, 636, y + 20, "green"); p.box(640, y, 200, 40, f"{old} → {new}", "green")
+    p.line(20, 246, 840, 246)
+    p.text(20, 276, "Mark on the sales date: only 3 March is right.", "red", 14, bold=True)
+    p.text(20, 304, "Adding the new rows: 2 March becomes 50 + 40 = 90, and the 25 is missing.", "red", 14, bold=True)
+    return p
+
+
+def py06(m):
+    p = Pic(860, 320, "A plausible wrong number is worse than an error")
+    d = recorded("PY-06", "amounts"); pick = [d[i] for i in (1, 3, 4, 6)]
+    p.text(20, 30, "Text", "grey", 14, bold=True); p.text(230, 30, "Remove what is unknown", "red", 14, bold=True); p.text(560, 30, "Match what is allowed", "green", 14, bold=True)
+    for i, r in enumerate(pick):
+        y = 44 + i * 56; p.box(20, y, 150, 42, r[0]); p.arrow(170, y + 21, 226, y + 21, "red"); p.box(230, y, 210, 42, r[2], "red"); p.box(560, y, 210, 42, r[3], "green" if r[3] != "rejected" else "orange")
+        p.line(440, y + 21, 560, y + 21, "grey")
+    p.text(20, 296, "(45.00) is a refund. Read as a sale, it makes the total wrong by 90.", "red", 14, bold=True)
+    return p
+
+
+def py08(m):
+    p = Pic(860, 330, "Content can't tell a repeat from a second, equal event; an id can")
+    p.text(20, 28, "What happened", "grey", 14, bold=True); p.text(300, 28, "Key from the content", "red", 14, bold=True); p.text(590, 28, "Key from the source", "green", 14, bold=True)
+    for i, (t, a, ha, b, hb) in enumerate((("coffee, sent once\nid e1", "new", "green", "new", "green"), ("same message again\nid e1", "duplicate", "green", "duplicate", "green"), ("second coffee\nid e2", "duplicate: lost", "red", "new", "green"), ("changed amount\nid e1", "new: counted twice", "red", "conflict: report", "orange"))):
+        y = 42 + i * 58; p.box(20, y, 220, 46, t); p.box(300, y, 220, 46, a, ha); p.box(590, y, 220, 46, b, hb); p.arrow(240, y + 23, 296, y + 23, "blue")
+    p.text(20, 304, "And never hash() for a stored key: it differs in every Python process.", "red", 14, bold=True)
+    return p
+
+
+def py15(m):
+    d = recorded("PY-15", "mutants")
+    p = Pic(860, 330, "Put bugs in on purpose: every line ran, and nothing was checked")
+    p.text(460, 28, "Suite with mocks", "red", 14, "middle", True); p.text(700, 28, "Suite with a fake store", "green", 14, "middle", True)
+    for i, r in enumerate(d):
+        y = 42 + i * 46; p.text(20, y + 24, r[0].replace(" instead of the saved cursor", ""), "grey", 14); p.box(370, y, 180, 36, r[1], "red" if r[1] == "missed" else "green"); p.box(610, y, 180, 36, r[2], "red" if r[2] == "missed" else "green")
+    p.line(20, 280, 840, 280)
+    p.text(20, 308, "Coverage: 100% on the left as well.", "red", 15, bold=True); p.text(370, 308, "Check what is stored, not which methods were called.", "green", 14, bold=True)
+    return p
+
+
+def py20(m):
+    d = recorded("PY-20", "changes"); hue = {"passes": "red", "blocked": "green", "ok": "green", "warn": "orange", "breaking": "green"}
+    p = Pic(860, 340, "Two gates, one set of changes: the silent ones pass the first")
+    p.text(440, 28, "Names and types", "grey", 14, "middle", True); p.text(690, 28, "Contract", "grey", 14, "middle", True)
+    for i, r in enumerate(d):
+        y = 42 + i * 44; first = "green" if r[2] == "ok" else hue[r[1]]
+        p.text(20, y + 23, r[0], "grey", 14); p.box(350, y, 180, 34, r[1], first); p.box(600, y, 180, 34, {"breaking": "stopped", "warn": "needs a yes", "ok": "passes"}[r[2]], hue[r[2]])
+    p.text(20, 326, "Red: passes, although readers will be wrong without an error.", "red", 14, bold=True)
+    return p
+
+
+def py21(m):
+    p = Pic(860, 320, "An offset counts from the start; a cursor remembers where it was")
+    def line(y, ids, hues): 
+        for i, n in enumerate(ids): p.box(150 + i * 62, y, 54, 34, str(n), hues(n), size=13)
+    p.text(20, 52, "Page 1 is read", "grey", 14, bold=True); line(30, range(1, 10), lambda n: "green" if n < 5 else "blue")
+    p.text(20, 98, "Order 1 is deleted", "grey", 14, bold=True)
+    p.line(20, 118, 840, 118)
+    p.text(20, 156, "offset = 4", "red", 15, bold=True); line(134, range(2, 10), lambda n: "green" if n < 5 else "red" if n == 5 else "blue"); p.arrow(150 + 4 * 62 - 4, 206, 150 + 4 * 62 - 4, 172, "red"); p.text(150 + 4 * 62 + 6, 200, "skips four, starts at 6: order 5 is lost", "red", 14)
+    p.line(20, 220, 840, 220)
+    p.text(20, 258, "after = 4", "green", 15, bold=True); line(236, range(2, 10), lambda n: "green" if n < 5 else "blue"); p.arrow(150 + 3 * 62 - 4, 308, 150 + 3 * 62 - 4, 274, "green"); p.text(150 + 3 * 62 + 6, 302, "starts at 5, whatever happened before", "green", 14)
+    return p
+
+
+def de06(m):
+    p = Pic(860, 330, "Balance isn't the goal; less work is")
+    p.text(20, 28, "Left join, 70% of rows without a key", "grey", 14, bold=True)
+    s = 420 / float(m("DE-06:1_left_join_null_keys:shuffle_write"))
+    for y, k, t, h in ((42, "1_left_join_null_keys", "everything is shuffled", "red"), (88, "2_null_keys_set_aside", "NULL keys set aside", "green")):
+        w = float(m(f"DE-06:{k}:shuffle_write")); p.box(20, y, round(w * s), 36, f"{w:.0f} MB", h); p.text(30 + round(w * s), y + 23, f"{t}: {m(f'DE-06:{k}:median')} s", h, 14, bold=True)
+    p.line(20, 146, 840, 146)
+    p.text(20, 174, "Running sum, 70% of rows in one account", "grey", 14, bold=True)
+    p.box(20, 188, 420, 36, f"one window: {m('DE-06:3_window_hot_account:rec_max')} rows in one task", "orange"); p.text(450, 211, f"{m('DE-06:3_window_hot_account:median')} s, {m('DE-06:3_window_hot_account:task_s')} s of work", "orange", 14, bold=True)
+    for i in range(3): p.box(20 + i * 142, 236, 136, 36, "one day" if i else "daily totals", "blue", size=12)
+    p.text(450, 259, f"two levels: {m('DE-06:4_window_in_two_levels:median')} s, {m('DE-06:4_window_in_two_levels:task_s')} s of work", "blue", 14, bold=True)
+    p.text(20, 308, "Smaller tasks, more work. On four cores, the simple window won.", "grey", 14, bold=True)
+    return p
+
+
+def de11(m):
+    a = {r[1]: r for r in recorded("DE-11", "cow") if r[0] == "Delta"}["delete one row"]; b = {r[1]: r for r in recorded("DE-11", "mor") if r[0] == "Delta"}["delete one row"]
+    p = Pic(860, 330, "Deleting one row: rewrite the file, or write a note about it")
+    p.text(20, 28, "Copy-on-write", "orange", 15, bold=True)
+    p.box(20, 42, 170, 70, "old file\n1,000,000 rows", "grey", dashed=True); p.arrow(190, 77, 276, 77, "orange", "rewrite"); p.box(280, 42, 170, 70, "new file\n999,999 rows", "orange"); p.text(480, 72, f"{a[3]} MB written", "orange", 18, bold=True); p.text(480, 98, "readers do nothing extra", "green", 14)
+    p.line(20, 134, 840, 134)
+    p.text(20, 162, "Merge-on-read", "green", 15, bold=True)
+    p.box(20, 176, 170, 70, "same file\n1,000,000 rows", "blue"); p.box(280, 176, 170, 70, "deletion vector\nrow 500,000", "green"); p.arrow(280, 211, 194, 211, "green", "hides"); p.text(480, 206, f"{b[5]} KB written", "green", 18, bold=True); p.text(480, 232, "every reader applies it, until compaction", "orange", 14)
+    p.line(20, 268, 840, 268)
+    p.text(20, 298, "Either way the row stays in the old file until the retention has passed and cleanup has run.", "red", 14, bold=True)
+    return p
+
+
+def de12(m):
+    d = recorded("DE-12", "layouts")
+    p = Pic(860, 330, "Compaction makes fewer files; only clustering makes narrow ones")
+    for x, t in ((20, "Layout"), (300, "Files read for one customer"), (580, "Files read for one product")): p.text(x, 28, t, "grey", 14, bold=True)
+    for i, r in enumerate(d):
+        y = 44 + i * 50; p.text(20, y + 22, r[0], "grey", 14)
+        for x, n in ((300, r[3]), (580, r[4])):
+            share = n / r[1]; p.box(x, y, 200, 32, "", "grey", dashed=True); p.box(x, y, max(8, round(200 * share)), 32, "", "red" if share > .5 else "green"); p.text(x + 208, y + 21, f"{n}/{r[1]}", "red" if share > .5 else "green", 13, bold=True)
+    p.text(20, 316, "Sorting serves one column. A curve over both gives each file a small range of each.", "green", 14, bold=True)
+    return p
+
+
+def de15(m):
+    g = recorded("DE-15", "grow")[0]
+    p = Pic(860, 340, "The key picks the partition; the partition is the only order there is")
+    p.box(20, 60, 110, 60, "producer\nkey: order id")
+    for i in range(4):
+        y = 34 + i * 40; p.arrow(130, 90, 216, y + 15, "blue"); p.box(220, y, 240, 30, f"partition {i}: 0 1 2 3 …", "blue", size=12)
+    for i in range(6):
+        y = 24 + i * 32; p.box(580, y, 180, 26, f"consumer {i + 1}" + ("" if i < 4 else ": idle"), "green" if i < 4 else "grey", dashed=i > 3, size=12)
+        if i < 4: p.arrow(460, 49 + i * 40, 576, y + 13, "green")
+    p.line(20, 226, 840, 226)
+    p.box(20, 242, 260, 46, "commit, then work\ncrash: message lost", "red"); p.box(300, 242, 260, 46, "work, then commit\ncrash: message repeated", "orange"); p.box(580, 242, 260, 46, "work with a key, then commit\nrepeat changes nothing", "green")
+    p.text(20, 322, f"From {g[1]} to {g[2]} partitions, {g[3]} of {g[0]:,} keys moved: their order is broken.", "red", 14, bold=True)
+    return p
+
+
+def de17(m):
+    d = recorded("DE-17", "crash")
+    p = Pic(860, 340, "The same crash: correct only where result and progress commit together, or repeats do nothing")
+    data = (("Kafka to Kafka", "output + offset\none transaction", "blue"), ("Database, plain insert", "row", "red"), ("Database, upsert on id", "row with its id", "green"), ("Database, offset inside", "row + offset\none transaction", "blue"))
+    p.text(20, 28, "Pipeline", "grey", 14, bold=True); p.text(250, 28, "First commit", "grey", 14, bold=True); p.text(500, 28, "Second commit", "grey", 14, bold=True); p.text(840, 28, "Total, 100 sent", "grey", 14, "end", True)
+    for i, ((t, a, h), r) in enumerate(zip(data, d)):
+        y = 44 + i * 62; p.text(20, y + 28, t, "grey", 14, bold=True); p.box(250, y, 180, 46, a, h)
+        if i in (1, 2): p.arrow(430, y + 23, 496, y + 23, "red", "crash"); p.box(500, y, 180, 46, "offset in Kafka", "grey", dashed=True)
+        p.text(840, y + 32, str(r[2]), "green" if r[2] == 100 else "red", 22, "end", True)
+    p.text(20, 322, "Two commits always leave a gap. The upsert makes the repeat harmless.", "green", 14, bold=True)
+    return p

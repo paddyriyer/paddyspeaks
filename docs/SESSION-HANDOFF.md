@@ -6,12 +6,12 @@ clones fresh each time). CLAUDE.md points here._
 
 ## TL;DR of current state
 
-- **NEWEST (2026-12-24): Senior Data Engineering & Architecture Interview Academy, batches 1 to 3**
+- **NEWEST (2026-12-24): Senior Data Engineering & Architecture Interview Academy, batches 1 to 4**
   (`docs/ACADEMY.md`). New Studio section `/interview.app/academy/`, sources in `interview/academy/`: at first 11 modules
   (1 modeling, 2 SQL, 2 Python, 5 Spark forensics, 1 dashboard), flashcards, editable decks, and labs with
   measured Spark 4.3 evidence. Batch 2 adds five eight-phase integrated cases (SaaS, advertising, banking, fraud,
   streaming media) and five adaptive mock interviews. Batch 3 adds 15 topic decks (five SQL, five Python, five data
-  engineering), each with an executed lab. The owner's full target is far larger (75 topic decks, 25 cases, 25 mocks, 750
+  engineering), each with an executed lab. Batch 4 adds 15 more, with real Delta Lake, Iceberg and Kafka labs. The owner's full target is far larger (75 topic decks, 25 cases, 25 mocks, 750
   cards, 50 labs); the table in the doc says what is done. **Next:** the remaining SQL,
   Python and DE decks, then more cases and mocks.
 

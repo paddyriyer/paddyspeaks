@@ -103,6 +103,77 @@
   "deck": "decks/sql-18.pptx"
  },
  {
+  "id": "SQL-08",
+  "title": "Gaps, islands and sessions: compare with the furthest end so far",
+  "area": "Analytical SQL",
+  "minutes": 45,
+  "summary": "Mark where a group starts, then add up the marks. One contained interval and one session over midnight break the usual version.",
+  "evidence": "EXECUTED on DuckDB (one engine), checked minute by minute",
+  "labs": [
+   "sql/13_sessions_islands.sql"
+  ],
+  "candidate": "<p>Two requests from the same team:</p><ol><li><strong>Sessions.</strong> Table <code>click(user_id, click_id, ts)</code>, one row per click. A session ends after more than 30 minutes without a click. Return each session with its start, clicks and length.</li><li><strong>Downtime.</strong> Table <code>outage(service, started, ended)</code>, one row per alarm. Alarms overlap. How many minutes was the service down?</li></ol><div class=\"lp-table\"><table><thead><tr><th>Alarm</th><th>From</th><th>To</th></tr></thead><tbody><tr><td>1</td><td>10:00</td><td>12:00</td></tr><tr><td>2</td><td>10:30</td><td>10:45</td></tr><tr><td>3</td><td>11:30</td><td>11:50</td></tr><tr><td>4</td><td>14:00</td><td>14:10</td></tr><tr><td>5</td><td>14:10</td><td>14:30</td></tr></tbody></table></div><p>Write both. Ask me about any rule that isn't clear.</p>",
+  "nfollow": 6,
+  "deck": "decks/sql-08.pptx"
+ },
+ {
+  "id": "SQL-10",
+  "title": "As-of joins: the last value that was valid at that moment",
+  "area": "Analytical SQL",
+  "minutes": 45,
+  "summary": "Each payment needs one exchange rate. Joining on the date gives none, or two. And there are two honest answers: valid then, or known then.",
+  "evidence": "EXECUTED on DuckDB (one engine; other engines from their documentation)",
+  "labs": [
+   "sql/14_asof_joins.sql"
+  ],
+  "candidate": "<p>Finance wants every payment in dollars, at the rate valid when it was paid.</p><ul><li><code>payment(pay_id, ccy, paid_at, amount)</code>, one row per payment</li><li><code>rate(ccy, valid_from, published_at, usd)</code>, one row whenever a rate changes. A rate is valid until the next one</li></ul><div class=\"lp-table\"><table><thead><tr><th>Rate (EUR)</th><th>Valid from</th><th>Published</th></tr></thead><tbody><tr><td>1.10</td><td>1 March 00:00</td><td>1 March 00:01</td></tr><tr><td>1.15</td><td>2 March 09:00</td><td><strong>2 March 18:00</strong></td></tr><tr><td>1.20</td><td>2 March 12:00</td><td>2 March 12:01</td></tr></tbody></table></div><p>P1 was paid in EUR on 2 March at 10:00, P2 at exactly 12:00, and P3 on 8 March. P4 is in GBP, before the first GBP rate. P5 is in JPY, and we have no JPY rate. All are for 100.</p><p>Write the query. How many rows must it return?</p>",
+  "nfollow": 6,
+  "deck": "decks/sql-10.pptx"
+ },
+ {
+  "id": "SQL-11",
+  "title": "Type 2 dimensions in SQL: one change needs two writes",
+  "area": "Analytical SQL",
+  "minutes": 50,
+  "summary": "One MERGE can close the old row or insert the new one, not both. Then a change arrives late, and appending is no longer enough.",
+  "evidence": "EXECUTED on DuckDB (one engine; other engines from their documentation)",
+  "labs": [
+   "sql/15_scd2.sql"
+  ],
+  "candidate": "<p><code>dim_customer</code> keeps history: <code>customer_id, region, valid_from, valid_to, deleted</code>. The current row has <code>valid_to = 9999-12-31</code>. Three customers exist: C1 West, C2 North and C3 South, all from 1 January.</p><p>On 10 March these changes arrive:</p><div class=\"lp-table\"><table><thead><tr><th>Customer</th><th>Region</th><th>Seq</th><th>Operation</th></tr></thead><tbody><tr><td>C1</td><td>East</td><td>10</td><td>update</td></tr><tr><td>C2</td><td>North</td><td>11</td><td>update</td></tr><tr><td>C3</td><td></td><td>12</td><td>delete</td></tr><tr><td>C4</td><td>West</td><td>13</td><td>insert</td></tr><tr><td>C4</td><td>East</td><td>14</td><td>update</td></tr></tbody></table></div><p>Load them. Then run your load a second time. After that I'll give you a change for C1 that happened on <strong>15 February</strong>.</p>",
+  "nfollow": 6,
+  "deck": "decks/sql-11.pptx"
+ },
+ {
+  "id": "SQL-16",
+  "title": "Two jobs commit at once: what the format lets through",
+  "area": "Analytical SQL",
+  "minutes": 50,
+  "summary": "The same races on Delta and Iceberg. They agree on updates. They disagree on inserts, and even a merge on a key can write it twice.",
+  "evidence": "EXECUTED on Delta Lake 4.5.0 (Spark 4.3) and Apache Iceberg 1.12.0 (Spark 4.1), local disk, default settings",
+  "labs": [
+   "spark/lakehouse.py",
+   "spark/lake_tables.py"
+  ],
+  "candidate": "<p>A lakehouse table <code>account(id, region, balance)</code> is partitioned by region. Rows 1 and 2 are in <code>EU</code>, in the same file. Row 3 is in <code>US</code>.</p><p>Two jobs overlap. The slow one reads the table, works for five seconds and commits. The quick one starts later and commits first.</p><p>What happens to the slow job in each case?</p><ol><li>Both append rows</li><li>Both update row 1</li><li>The slow job updates row 1, the quick one row 2</li><li>The slow job updates row 1, the quick one row 3</li><li>Both run <code>insert into account select …, sum(balance) from account</code></li></ol>",
+  "nfollow": 6,
+  "deck": "decks/sql-16.pptx"
+ },
+ {
+  "id": "SQL-19",
+  "title": "Incremental SQL: recompute what changed, not what is new",
+  "area": "Analytical SQL",
+  "minutes": 45,
+  "summary": "A high-water mark on the sales date misses late sales. Adding only new rows counts corrections twice. The unit of work is the affected day.",
+  "evidence": "EXECUTED on DuckDB (one engine), compared with a full refresh",
+  "labs": [
+   "sql/16_incremental.sql"
+  ],
+  "candidate": "<p><code>daily_revenue(sold_on, revenue)</code> is rebuilt from scratch each night, and that takes too long. Make it incremental.</p><p><code>sale(sale_id, sold_on, amount, loaded_at, version)</code>: a correction is a new row with the same <code>sale_id</code> and a higher version. The last run finished on 2 March at 20:00. Since then these rows are in the table:</p><div class=\"lp-table\"><table><thead><tr><th>sale_id</th><th>sold_on</th><th>amount</th><th>loaded_at</th><th>version</th></tr></thead><tbody><tr><td>3</td><td>3 March</td><td>70</td><td>3 March 20:00</td><td>1</td></tr><tr><td>4</td><td><strong>1 March</strong></td><td>30</td><td>3 March 20:00</td><td>1</td></tr><tr><td>2</td><td>2 March</td><td>40 (was 50)</td><td>3 March 20:00</td><td><strong>2</strong></td></tr><tr><td>5</td><td>2 March</td><td>25</td><td><strong>2 March 20:00</strong></td><td>1</td></tr></tbody></table></div><p>Before the run the table says: 1 March 100, 2 March 50. What should it say afterwards, and how do you get there?</p>",
+  "nfollow": 6,
+  "deck": "decks/sql-19.pptx"
+ },
+ {
   "id": "PY-11",
   "title": "API ingestion that survives failure",
   "area": "Production Python",
@@ -209,6 +280,82 @@
   "candidate": "<p>A job cleans 3 million product codes: trim, lower-case, and replace <code>-</code> with <code>_</code>. It uses this:</p><pre><code class=\"lang-python\">@F.udf(\"string\")\ndef clean(s):\n    return s.strip().lower().replace(\"-\", \"_\")</code></pre><ol><li>What happens to each row, physically?</li><li>Rewrite it in two faster ways.</li><li>In production, some codes are missing. And a similar function, declared as <code>\"int\"</code>, returns <code>i / 2</code>. What does the column contain?</li></ol>",
   "nfollow": 6,
   "deck": "decks/py-23.pptx"
+ },
+ {
+  "id": "PY-06",
+  "title": "Parsing bad input: reject it, never repair it by accident",
+  "area": "Python for data",
+  "minutes": 40,
+  "summary": "Removing everything except digits turns (45.00) into +45. One regular expression needs four times longer for every two extra letters.",
+  "evidence": "EXECUTED on Python 3.13; tests run in CI",
+  "labs": [
+   "python/topics/parsing.py",
+   "python/tests/test_topics_2.py"
+  ],
+  "candidate": "<p>Partners send CSV files with an <code>amount</code> column. A colleague cleans it like this:</p><pre><code class=\"lang-python\">def wrong_amount(text: str) -&gt; float:\n    return float(re.sub(r\"[^0-9.]\", \"\", text))              # drops the sign, the brackets, the comma and the exponent</code></pre><p>Real values from last week:</p><p><code>1,234.50</code> · <code>(45.00)</code> · <code>-12.30</code> · <code>1.234,50</code> · <code>1e3</code> · <code>NaN</code> · <code>12,50</code></p><ol><li>What does the function return for each?</li><li>Write a safe version, and a reader for the file. Fields may contain line breaks and quotes. Some lines are broken, and one bad line must not stop the file.</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/py-06.pptx"
+ },
+ {
+  "id": "PY-08",
+  "title": "Identity: is it the same event, or an equal one?",
+  "area": "Python for data",
+  "minutes": 40,
+  "summary": "hash() gives a new answer in every process, joined strings lose their borders, and two equal purchases can both be real.",
+  "evidence": "EXECUTED on Python 3.13; tests run in CI",
+  "labs": [
+   "python/topics/identity.py",
+   "python/tests/test_topics_2.py"
+  ],
+  "candidate": "<p>Events come at least once, so some arrive twice. Before writing, a colleague creates a key:</p><pre><code class=\"lang-python\">key = hash(str(user_id) + str(product_id) + str(amount))\nif key not in seen: write(event)</code></pre><p><code>seen</code> is loaded from a table, where earlier runs stored their keys.</p><p>Find at least four problems. Then design the key.</p>",
+  "nfollow": 6,
+  "deck": "decks/py-08.pptx"
+ },
+ {
+  "id": "PY-15",
+  "title": "Testing a pipeline: 100% coverage, zero bugs found",
+  "area": "Python for data",
+  "minutes": 45,
+  "summary": "Five bugs, two test suites. The one built on mocks runs every line and finds none of them.",
+  "evidence": "EXECUTED on Python 3.13; tests run in CI",
+  "labs": [
+   "python/topics/mutants.py",
+   "python/tests/test_topics_2.py"
+  ],
+  "candidate": "<p>This loader reads pages from an API and saves the rows together with the cursor:</p><pre><code class=\"lang-python\">def load(source, store):\n    cursor, total = store.cursor(), 0\n    while True:\n        rows, following = source.page(cursor)\n        rows = [r for r in rows if r[\"amount\"] is not None]\n        store.save(rows, following)\n        total += len(rows)\n        if following is None:\n            return total\n        cursor = following</code></pre><p>And this is its test:</p><pre><code class=\"lang-python\">def suite_mocks(load):\n    \"\"\"Every line of load() runs, so coverage is 100%.\"\"\"\n    source, store = Mock(), Mock()\n    source.page.side_effect = [([{\"amount\": 5}], \"p2\"), ([{\"amount\": None}], None)]\n    load(source, store)\n    assert store.save.called and source.page.called</code></pre><p>Coverage is 100%. Name bugs that this test wouldn't notice. Then write a better one.</p>",
+  "nfollow": 6,
+  "deck": "decks/py-15.pptx"
+ },
+ {
+  "id": "PY-20",
+  "title": "Schema changes: the dangerous ones keep name and type",
+  "area": "Python for data",
+  "minutes": 40,
+  "summary": "Dollars become cents and every type check passes. A gate has to compare meaning, and look at the values.",
+  "evidence": "EXECUTED on Python 3.13; tests run in CI",
+  "labs": [
+   "python/topics/schema_gate.py",
+   "python/tests/test_topics_2.py"
+  ],
+  "candidate": "<p>Another team owns the <code>orders</code> feed. You read it with these columns:</p><div class=\"lp-table\"><table><thead><tr><th>Column</th><th>Type</th><th>Agreed meaning</th></tr></thead><tbody><tr><td>order_id</td><td>long</td><td>required</td></tr><tr><td>amount</td><td>decimal</td><td>required, in <strong>dollars</strong></td></tr><tr><td>status</td><td>string</td><td><code>new</code> or <code>paid</code></td></tr><tr><td>customer_id</td><td>long</td><td>required</td></tr></tbody></table></div><p>Next month they plan six changes: add an optional <code>channel</code>; rename <code>customer_id</code> to <code>buyer_id</code>; send <code>amount</code> in cents; add the status <code>refunded</code>; allow an empty <code>customer_id</code>; make <code>order_id</code> a string.</p><p>Which ones break your pipeline? Which break it <strong>without an error</strong>? Design a check that runs before their release.</p>",
+  "nfollow": 6,
+  "deck": "decks/py-20.pptx"
+ },
+ {
+  "id": "PY-21",
+  "title": "Paging through an API while the data moves",
+  "area": "Python for data",
+  "minutes": 40,
+  "summary": "One deleted row shifts every later page. A cursor on the timestamp alone loses rows with equal times. Only the full key is safe.",
+  "evidence": "EXECUTED on Python 3.13 against a simulated API; tests run in CI",
+  "labs": [
+   "python/topics/pagination.py",
+   "python/ingest.py",
+   "python/tests/test_topics_2.py"
+  ],
+  "candidate": "<p>You copy orders from an API every hour. It offers three ways to read, sorted by <code>updated_at</code>:</p><ul><li><code>?offset=0&amp;limit=100</code>, then 100, 200 and so on</li><li><code>?updated_after=&lt;time&gt;&amp;limit=100</code></li><li><code>?after=&lt;updated_at&gt;,&lt;id&gt;&amp;limit=100</code></li></ul><p>The first is the easiest, and your colleague has already built it. In a month, 2% of orders are missing. There's no error in the log.</p><p>Explain how. Which way do you choose, and what do you do about 429 answers?</p>",
+  "nfollow": 6,
+  "deck": "decks/py-21.pptx"
  },
  {
   "id": "SP-03",
@@ -364,6 +511,79 @@
   "candidate": "<p>Count events per 10-minute window of <strong>event time</strong>. Events may be late. You use Spark Structured Streaming, append mode, and <code>withWatermark(\"ts\", \"10 minutes\")</code>.</p><p>Seven small files arrive, one per micro-batch:</p><div class=\"lp-table\"><table><thead><tr><th>File</th><th>Events (event time)</th></tr></thead><tbody><tr><td>1</td><td>a 10:01, b 10:04</td></tr><tr><td>2</td><td>c 10:12, d 10:03</td></tr><tr><td>3</td><td>e 10:21</td></tr><tr><td>4</td><td>f 10:07, g 10:14</td></tr><tr><td>5</td><td>h 10:35</td></tr><tr><td>6</td><td>i 10:24</td></tr><tr><td>7</td><td>j 11:00</td></tr></tbody></table></div><p>Before you look: which events are dropped? When is the window 10:00 to 10:10 sent? Is anything never sent?</p>",
   "nfollow": 6,
   "deck": "decks/de-16.pptx"
+ },
+ {
+  "id": "DE-06",
+  "title": "Skew beyond joins: missing keys and hot windows",
+  "area": "Distributed data engineering",
+  "minutes": 45,
+  "summary": "Spark split the skewed join by itself and still moved three times the data. For a hot window, the clever fix balanced the tasks and lost.",
+  "evidence": "EXECUTED on Spark 4.3.0, local[4]",
+  "labs": [
+   "spark/topics.py"
+  ],
+  "candidate": "<p>Two slow jobs, 6,000,000 rows each. SP-01 dealt with a hot customer in an inner join. These two are different.</p><p><strong>Job 1.</strong> <code>visit left join member using (member_id)</code>. 4,200,248 visits come from people who aren't logged in, so <code>member_id</code> is NULL.</p><p><strong>Job 2.</strong> A running balance:</p><pre><code class=\"lang-sql\">select sum(amount) over (partition by account order by seq) from ledger</code></pre><p>One account, the company's own, has 4,199,806 of the rows.</p><p>For each: does Spark's adaptive skew handling help? What would you change?</p>",
+  "nfollow": 6,
+  "deck": "decks/de-06.pptx"
+ },
+ {
+  "id": "DE-11",
+  "title": "Table formats: what is on disk after you delete one row",
+  "area": "Distributed data engineering",
+  "minutes": 50,
+  "summary": "Rewrite the whole file, or add less than one kilobyte. Every difference between the formats starts from this choice and from where the file list lives.",
+  "evidence": "EXECUTED on Delta Lake 4.5.0 (Spark 4.3) and Apache Iceberg 1.12.0 (Spark 4.1), local disk. Hudi, Snowflake and BigQuery from their documentation",
+  "labs": [
+   "spark/lakehouse.py",
+   "spark/lake_tables.py"
+  ],
+  "candidate": "<p>A table has one Parquet file with a million rows. Someone asks for one person's data to be deleted:</p><pre><code class=\"lang-sql\">delete from orders where id = 500000</code></pre><ol><li>What's written to disk? Give me the two possible answers.</li><li>Is the person's data gone afterwards?</li><li>The team wants to choose between Delta Lake, Iceberg and Hudi. What do you ask them?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/de-11.pptx"
+ },
+ {
+  "id": "DE-12",
+  "title": "Compaction and clustering: how many files must a filter open?",
+  "area": "Distributed data engineering",
+  "minutes": 45,
+  "summary": "Five layouts of the same rows. Compaction alone skips nothing. Sorting helps one column, clustering helps both.",
+  "evidence": "EXECUTED on Delta Lake 4.5.0 (Spark 4.3), local disk; four million rows, 2 MB target files",
+  "labs": [
+   "spark/lakehouse.py",
+   "spark/lake_tables.py"
+  ],
+  "candidate": "<p>A Delta table of orders is written by a stream and has 400 small files. Two kinds of queries matter:</p><ul><li>everything about one <strong>customer</strong></li><li>everything about one <strong>product</strong></li></ul><p>Both are slow. A colleague has run <code>OPTIMIZE</code>, and scans got faster, but these two queries still open every file.</p><p>Explain why. Then compare: sorting, Z-order, liquid clustering and partitioning by customer.</p>",
+  "nfollow": 6,
+  "deck": "decks/de-12.pptx"
+ },
+ {
+  "id": "DE-15",
+  "title": "Kafka: partitions, groups and the order of two steps",
+  "area": "Distributed data engineering",
+  "minutes": 50,
+  "summary": "Order exists per partition only. Extra consumers sit idle. And whether a crash loses or repeats a message depends on two lines of your code.",
+  "evidence": "EXECUTED on Apache Kafka 4.4.0, one local broker; replication and failover were not tested",
+  "labs": [
+   "kafka/lab.py"
+  ],
+  "candidate": "<p>A shop sends order events to a topic with six partitions: created, paid, shipped. A consumer group writes them to a database.</p><ol><li>What guarantees that \"paid\" is processed after \"created\"?</li><li>The group is too slow. You start ten consumers. What happens?</li><li>The team adds three partitions. What can go wrong?</li><li>A consumer crashes at message 6. Is the message lost, or handled twice?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/de-15.pptx"
+ },
+ {
+  "id": "DE-17",
+  "title": "Exactly once ends where the transaction ends",
+  "area": "Distributed data engineering",
+  "minutes": 50,
+  "summary": "The same crash in four pipelines. Kafka to Kafka stays correct. Kafka to a database counts one payment twice, unless the database helps.",
+  "evidence": "EXECUTED on Apache Kafka 4.4.0 (one local broker) and SQLite, with an injected crash",
+  "labs": [
+   "kafka/lab.py",
+   "python/checkpoint.py"
+  ],
+  "candidate": "<p>Ten payments of 10 are in a Kafka topic. A job reads them and writes to a target. It crashes after it has written the fourth, and is restarted.</p><p>What's the total in each case?</p><ol><li>The target is another Kafka topic, and the job uses transactions</li><li>The target is a database: <code>insert</code>, then commit the offset</li><li>The same, with an upsert on an id</li><li>The same, with the offset stored in the database</li></ol><p>The vendor's page says \"exactly-once semantics\". For which of these is that true?</p>",
+  "nfollow": 6,
+  "deck": "decks/de-17.pptx"
  },
  {
   "id": "SQL-24",

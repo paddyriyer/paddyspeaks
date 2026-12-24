@@ -98,6 +98,9 @@ def py_source(file, name):
 def token(t):
     kind, _, rest = t.partition(":")
     if kind == "table": return sql_table(*rest.split(":"))
+    if kind == "cell":                          # {{cell:DE-12:layouts:0:3}}: one value of a recorded table (row, column)
+        file, name, r, c = rest.split(":"); v = SQL_RESULTS[f"{file}:{name}"]["rows"][int(r)][int(c)]
+        return f"{v:,}" if isinstance(v, (int, float)) else str(v)
     if kind == "sql": return f"```sql\n{sql_block(*rest.split(':'))}\n```"
     if kind == "note":                          # {{note:DE-05:Dimension MB on disk}}
         case, name = rest.split(":"); v = json.loads((HERE / "evidence" / case / "metrics.json").read_text())["notes"][name]
