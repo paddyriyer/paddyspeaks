@@ -1,0 +1,40 @@
+== Parsed Logical Plan ==
+'Aggregate ['region], ['region, 'count(*) AS n#574, 'sum('amount) AS sales#575, 'sum('length('concat('payload, 'email_hash))) AS chk#576]
++- Project [customer_id#566L, order_id#565L, amount#567, payload#568, region#570, email_hash#571]
+   +- Join Inner, (customer_id#566L = customer_id#569L)
+      :- Relation [order_id#565L,customer_id#566L,amount#567,payload#568] parquet
+      +- Relation [customer_id#569L,region#570,email_hash#571] parquet
+
+== Analyzed Logical Plan ==
+region: string, n: bigint, sales: decimal(20,2), chk: bigint
+Aggregate [region#570], [region#570, count(1) AS n#574L, sum(amount#567) AS sales#575, sum(length(concat(payload#568, email_hash#571))) AS chk#576L]
++- Project [customer_id#566L, order_id#565L, amount#567, payload#568, region#570, email_hash#571]
+   +- Join Inner, (customer_id#566L = customer_id#569L)
+      :- Relation [order_id#565L,customer_id#566L,amount#567,payload#568] parquet
+      +- Relation [customer_id#569L,region#570,email_hash#571] parquet
+
+== Optimized Logical Plan ==
+Aggregate [region#570], [region#570, count(1) AS n#574L, sum(amount#567) AS sales#575, sum(length(concat(payload#568, email_hash#571))) AS chk#576L]
++- Project [amount#567, payload#568, region#570, email_hash#571]
+   +- Join Inner, (customer_id#566L = customer_id#569L)
+      :- Project [customer_id#566L, amount#567, payload#568]
+      :  +- Filter isnotnull(customer_id#566L)
+      :     +- Relation [order_id#565L,customer_id#566L,amount#567,payload#568] parquet
+      +- Filter isnotnull(customer_id#569L)
+         +- Relation [customer_id#569L,region#570,email_hash#571] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[region#570], functions=[count(1), sum(amount#567), sum(length(concat(payload#568, email_hash#571)))], output=[region#570, n#574L, sales#575, chk#576L])
+   +- Exchange hashpartitioning(region#570, 32), ENSURE_REQUIREMENTS, [plan_id=2436]
+      +- HashAggregate(keys=[region#570], functions=[partial_count(1), partial_sum(amount#567), partial_sum(length(concat(payload#568, email_hash#571)))], output=[region#570, count#590L, sum#591, isEmpty#592, sum#593L])
+         +- Project [amount#567, payload#568, region#570, email_hash#571]
+            +- SortMergeJoin [customer_id#566L], [customer_id#569L], Inner
+               :- Sort [customer_id#566L ASC NULLS FIRST], false, 0
+               :  +- Exchange hashpartitioning(customer_id#566L, 32), ENSURE_REQUIREMENTS, [plan_id=2428]
+               :     +- Filter isnotnull(customer_id#566L)
+               :        +- FileScan parquet [customer_id#566L,amount#567,payload#568] Batched: true, DataFilters: [isnotnull(customer_id#566L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../sp01_fact3], PartitionFilters: [], PushedFilters: [IsNotNull(customer_id)], ReadSchema: struct<customer_id:bigint,amount:decimal(10,2),payload:string>
+               +- Sort [customer_id#569L ASC NULLS FIRST], false, 0
+                  +- Exchange hashpartitioning(customer_id#569L, 32), ENSURE_REQUIREMENTS, [plan_id=2429]
+                     +- Filter isnotnull(customer_id#569L)
+                        +- FileScan parquet [customer_id#569L,region#570,email_hash#571] Batched: true, DataFilters: [isnotnull(customer_id#569L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../sp01_dim2], PartitionFilters: [], PushedFilters: [IsNotNull(customer_id)], ReadSchema: struct<customer_id:bigint,region:string,email_hash:string>

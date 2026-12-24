@@ -1,0 +1,209 @@
+== Physical Plan ==
+AdaptiveSparkPlan (26)
++- == Final Plan ==
+   ResultQueryStage (16)
+   +- * HashAggregate (15)
+      +- AQEShuffleRead (14), coalesced
+         +- ShuffleQueryStage (13), Statistics(sizeInBytes=560.0 B, rowCount=10)
+            +- Exchange (12)
+               +- * HashAggregate (11)
+                  +- * Project (10)
+                     +- * BroadcastHashJoin Inner BuildRight (9)
+                        :- * ColumnarToRow (2)
+                        :  +- Scan parquet  (1)
+                        +- BroadcastQueryStage (8), Statistics(sizeInBytes=32.0 MiB, rowCount=1)
+                           +- BroadcastExchange (7)
+                              +- * Project (6)
+                                 +- * Filter (5)
+                                    +- * ColumnarToRow (4)
+                                       +- Scan parquet  (3)
++- == Initial Plan ==
+   HashAggregate (25)
+   +- Exchange (24)
+      +- HashAggregate (23)
+         +- Project (22)
+            +- BroadcastHashJoin Inner BuildRight (21)
+               :- Scan parquet  (17)
+               +- BroadcastExchange (20)
+                  +- Project (19)
+                     +- Filter (18)
+                        +- Scan parquet  (3)
+
+
+(1) Scan parquet 
+Output [3]: [user_id#15L, amount#16, event_date#18]
+Batched: true
+Location: InMemoryFileIndex [file:/.../sp03_events]
+PartitionFilters: [isnotnull(event_date#18), dynamicpruningexpression(event_date#18 IN dynamicpruning#618)]
+ReadSchema: struct<user_id:bigint,amount:decimal(10,2)>
+
+(2) ColumnarToRow [codegen id : 2]
+Input [3]: [user_id#15L, amount#16, event_date#18]
+
+(3) Scan parquet 
+Output [2]: [event_date#19, promo_code#21]
+Batched: true
+Location: InMemoryFileIndex [file:/.../sp03_date_v2]
+PushedFilters: [IsNotNull(promo_code), EqualTo(promo_code,VALENTINE), IsNotNull(event_date)]
+ReadSchema: struct<event_date:date,promo_code:string>
+
+(4) ColumnarToRow [codegen id : 1]
+Input [2]: [event_date#19, promo_code#21]
+
+(5) Filter [codegen id : 1]
+Input [2]: [event_date#19, promo_code#21]
+Condition : ((isnotnull(promo_code#21) AND (promo_code#21 = VALENTINE)) AND isnotnull(event_date#19))
+
+(6) Project [codegen id : 1]
+Output [1]: [event_date#19]
+Input [2]: [event_date#19, promo_code#21]
+
+(7) BroadcastExchange
+Input [1]: [event_date#19]
+Arguments: HashedRelationBroadcastMode(List(input[0, date, true]),false), [plan_id=2852]
+
+(8) BroadcastQueryStage
+Output [1]: [event_date#19]
+Arguments: 0
+
+(9) BroadcastHashJoin [codegen id : 2]
+Left keys [1]: [event_date#18]
+Right keys [1]: [event_date#19]
+Join type: Inner
+Join condition: None
+
+(10) Project [codegen id : 2]
+Output [2]: [amount#16, (user_id#15L % 10) AS _groupingexpression#617L]
+Input [4]: [user_id#15L, amount#16, event_date#18, event_date#19]
+
+(11) HashAggregate [codegen id : 2]
+Input [2]: [amount#16, _groupingexpression#617L]
+Keys [1]: [_groupingexpression#617L]
+Functions [2]: [partial_count(1), partial_sum(amount#16)]
+Aggregate Attributes [3]: [count#619L, sum#620, isEmpty#621]
+Results [4]: [_groupingexpression#617L, count#622L, sum#623, isEmpty#624]
+
+(12) Exchange
+Input [4]: [_groupingexpression#617L, count#622L, sum#623, isEmpty#624]
+Arguments: hashpartitioning(_groupingexpression#617L, 8), ENSURE_REQUIREMENTS, [plan_id=2922]
+
+(13) ShuffleQueryStage
+Output [4]: [_groupingexpression#617L, count#622L, sum#623, isEmpty#624]
+Arguments: 1
+
+(14) AQEShuffleRead
+Input [4]: [_groupingexpression#617L, count#622L, sum#623, isEmpty#624]
+Arguments: coalesced
+
+(15) HashAggregate [codegen id : 3]
+Input [4]: [_groupingexpression#617L, count#622L, sum#623, isEmpty#624]
+Keys [1]: [_groupingexpression#617L]
+Functions [2]: [count(1), sum(amount#16)]
+Aggregate Attributes [2]: [count(1)#615L, sum(amount#16)#616]
+Results [3]: [_groupingexpression#617L AS bucket#612L, count(1)#615L AS n#613L, sum(amount#16)#616 AS amt#614]
+
+(16) ResultQueryStage
+Output [3]: [bucket#612L, n#613L, amt#614]
+Arguments: 2
+
+(17) Scan parquet 
+Output [3]: [user_id#15L, amount#16, event_date#18]
+Batched: true
+Location: InMemoryFileIndex [file:/.../sp03_events]
+PartitionFilters: [isnotnull(event_date#18), dynamicpruningexpression(event_date#18 IN dynamicpruning#618)]
+ReadSchema: struct<user_id:bigint,amount:decimal(10,2)>
+
+(18) Filter
+Input [2]: [event_date#19, promo_code#21]
+Condition : ((isnotnull(promo_code#21) AND (promo_code#21 = VALENTINE)) AND isnotnull(event_date#19))
+
+(19) Project
+Output [1]: [event_date#19]
+Input [2]: [event_date#19, promo_code#21]
+
+(20) BroadcastExchange
+Input [1]: [event_date#19]
+Arguments: HashedRelationBroadcastMode(List(input[0, date, true]),false), [plan_id=2813]
+
+(21) BroadcastHashJoin
+Left keys [1]: [event_date#18]
+Right keys [1]: [event_date#19]
+Join type: Inner
+Join condition: None
+
+(22) Project
+Output [2]: [amount#16, (user_id#15L % 10) AS _groupingexpression#617L]
+Input [4]: [user_id#15L, amount#16, event_date#18, event_date#19]
+
+(23) HashAggregate
+Input [2]: [amount#16, _groupingexpression#617L]
+Keys [1]: [_groupingexpression#617L]
+Functions [2]: [partial_count(1), partial_sum(amount#16)]
+Aggregate Attributes [3]: [count#619L, sum#620, isEmpty#621]
+Results [4]: [_groupingexpression#617L, count#622L, sum#623, isEmpty#624]
+
+(24) Exchange
+Input [4]: [_groupingexpression#617L, count#622L, sum#623, isEmpty#624]
+Arguments: hashpartitioning(_groupingexpression#617L, 8), ENSURE_REQUIREMENTS, [plan_id=2818]
+
+(25) HashAggregate
+Input [4]: [_groupingexpression#617L, count#622L, sum#623, isEmpty#624]
+Keys [1]: [_groupingexpression#617L]
+Functions [2]: [count(1), sum(amount#16)]
+Aggregate Attributes [2]: [count(1)#615L, sum(amount#16)#616]
+Results [3]: [_groupingexpression#617L AS bucket#612L, count(1)#615L AS n#613L, sum(amount#16)#616 AS amt#614]
+
+(26) AdaptiveSparkPlan
+Output [3]: [bucket#612L, n#613L, amt#614]
+Arguments: isFinalPlan=true
+
+===== Subqueries =====
+
+Subquery:1 Hosting operator id = 1 Hosting Expression = event_date#18 IN dynamicpruning#618
+AdaptiveSparkPlan (34)
++- == Final Plan ==
+   ResultQueryStage (29)
+   +- BroadcastQueryStage (28), Statistics(sizeInBytes=32.0 MiB, rowCount=1)
+      +- ReusedExchange (27)
++- == Initial Plan ==
+   BroadcastExchange (33)
+   +- Project (32)
+      +- Filter (31)
+         +- Scan parquet  (30)
+
+
+(27) ReusedExchange [Reuses operator id: 7]
+Output [1]: [event_date#19]
+
+(28) BroadcastQueryStage
+Output [1]: [event_date#19]
+Arguments: 1
+
+(29) ResultQueryStage
+Output [1]: [event_date#19]
+Arguments: 2
+
+(30) Scan parquet 
+Output [2]: [event_date#19, promo_code#21]
+Batched: true
+Location: InMemoryFileIndex [file:/.../sp03_date_v2]
+PushedFilters: [IsNotNull(promo_code), EqualTo(promo_code,VALENTINE), IsNotNull(event_date)]
+ReadSchema: struct<event_date:date,promo_code:string>
+
+(31) Filter
+Input [2]: [event_date#19, promo_code#21]
+Condition : ((isnotnull(promo_code#21) AND (promo_code#21 = VALENTINE)) AND isnotnull(event_date#19))
+
+(32) Project
+Output [1]: [event_date#19]
+Input [2]: [event_date#19, promo_code#21]
+
+(33) BroadcastExchange
+Input [1]: [event_date#19]
+Arguments: HashedRelationBroadcastMode(List(input[0, date, true]),false), [plan_id=2900]
+
+(34) AdaptiveSparkPlan
+Output [1]: [event_date#19]
+Arguments: isFinalPlan=true
+
+

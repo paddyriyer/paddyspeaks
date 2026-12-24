@@ -1,0 +1,75 @@
+== Physical Plan ==
+* HashAggregate (12)
++- Exchange (11)
+   +- * HashAggregate (10)
+      +- * Project (9)
+         +- * BroadcastHashJoin Inner BuildRight (8)
+            :- * Filter (3)
+            :  +- * ColumnarToRow (2)
+            :     +- Scan parquet  (1)
+            +- BroadcastExchange (7)
+               +- * Filter (6)
+                  +- * ColumnarToRow (5)
+                     +- Scan parquet  (4)
+
+
+(1) Scan parquet 
+Output [3]: [customer_id#1948L, amount#1949, payload#1950]
+Batched: true
+Location: InMemoryFileIndex [file:/.../sp01_fact3]
+PushedFilters: [IsNotNull(customer_id)]
+ReadSchema: struct<customer_id:bigint,amount:decimal(10,2),payload:string>
+
+(2) ColumnarToRow [codegen id : 2]
+Input [3]: [customer_id#1948L, amount#1949, payload#1950]
+
+(3) Filter [codegen id : 2]
+Input [3]: [customer_id#1948L, amount#1949, payload#1950]
+Condition : isnotnull(customer_id#1948L)
+
+(4) Scan parquet 
+Output [3]: [customer_id#1951L, region#1952, email_hash#1953]
+Batched: true
+Location: InMemoryFileIndex [file:/.../sp01_dim2]
+PushedFilters: [IsNotNull(customer_id)]
+ReadSchema: struct<customer_id:bigint,region:string,email_hash:string>
+
+(5) ColumnarToRow [codegen id : 1]
+Input [3]: [customer_id#1951L, region#1952, email_hash#1953]
+
+(6) Filter [codegen id : 1]
+Input [3]: [customer_id#1951L, region#1952, email_hash#1953]
+Condition : isnotnull(customer_id#1951L)
+
+(7) BroadcastExchange
+Input [3]: [customer_id#1951L, region#1952, email_hash#1953]
+Arguments: HashedRelationBroadcastMode(List(input[0, bigint, false]),false), [plan_id=7409]
+
+(8) BroadcastHashJoin [codegen id : 2]
+Left keys [1]: [customer_id#1948L]
+Right keys [1]: [customer_id#1951L]
+Join type: Inner
+Join condition: None
+
+(9) Project [codegen id : 2]
+Output [4]: [amount#1949, payload#1950, region#1952, email_hash#1953]
+Input [6]: [customer_id#1948L, amount#1949, payload#1950, customer_id#1951L, region#1952, email_hash#1953]
+
+(10) HashAggregate [codegen id : 2]
+Input [4]: [amount#1949, payload#1950, region#1952, email_hash#1953]
+Keys [1]: [region#1952]
+Functions [3]: [partial_count(1), partial_sum(amount#1949), partial_sum(length(concat(payload#1950, email_hash#1953)))]
+Aggregate Attributes [4]: [count#1968L, sum#1969, isEmpty#1970, sum#1971L]
+Results [5]: [region#1952, count#1972L, sum#1973, isEmpty#1974, sum#1975L]
+
+(11) Exchange
+Input [5]: [region#1952, count#1972L, sum#1973, isEmpty#1974, sum#1975L]
+Arguments: hashpartitioning(region#1952, 32), ENSURE_REQUIREMENTS, [plan_id=7415]
+
+(12) HashAggregate [codegen id : 3]
+Input [5]: [region#1952, count#1972L, sum#1973, isEmpty#1974, sum#1975L]
+Keys [1]: [region#1952]
+Functions [3]: [count(1), sum(amount#1949), sum(length(concat(payload#1950, email_hash#1953)))]
+Aggregate Attributes [3]: [count(1)#1965L, sum(amount#1949)#1966, sum(length(concat(payload#1950, email_hash#1953)))#1967L]
+Results [4]: [region#1952, count(1)#1965L AS n#1956L, sum(amount#1949)#1966 AS sales#1957, sum(length(concat(payload#1950, email_hash#1953)))#1967L AS chk#1958L]
+

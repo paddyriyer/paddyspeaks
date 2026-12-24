@@ -1,0 +1,134 @@
+== Physical Plan ==
+AdaptiveSparkPlan (23)
++- == Final Plan ==
+   ResultQueryStage (15)
+   +- * HashAggregate (14)
+      +- ShuffleQueryStage (13), Statistics(sizeInBytes=960.0 B, rowCount=12)
+         +- Exchange (12)
+            +- * HashAggregate (11)
+               +- * Union (10)
+                  :- * Project (3)
+                  :  +- * ColumnarToRow (2)
+                  :     +- Scan parquet  (1)
+                  :- * Project (6)
+                  :  +- * ColumnarToRow (5)
+                  :     +- Scan parquet  (4)
+                  +- * Project (9)
+                     +- * ColumnarToRow (8)
+                        +- Scan parquet  (7)
++- == Initial Plan ==
+   HashAggregate (22)
+   +- Exchange (21)
+      +- HashAggregate (20)
+         +- Union (19)
+            :- Project (16)
+            :  +- Scan parquet  (1)
+            :- Project (17)
+            :  +- Scan parquet  (4)
+            +- Project (18)
+               +- Scan parquet  (7)
+
+
+(1) Scan parquet 
+Output [1]: [amount#3]
+Batched: true
+Location: InMemoryFileIndex [file:/.../sp04_line]
+ReadSchema: struct<amount:decimal(12,2)>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [1]: [amount#3]
+
+(3) Project [codegen id : 1]
+Output [3]: [amount#3 AS sales#899, 0.00 AS refunds#900, 0 AS qty#901]
+Input [1]: [amount#3]
+
+(4) Scan parquet 
+Output [1]: [refund_amount#9]
+Batched: true
+Location: InMemoryFileIndex [file:/.../sp04_refund]
+ReadSchema: struct<refund_amount:decimal(12,2)>
+
+(5) ColumnarToRow
+Input [1]: [refund_amount#9]
+
+(6) Project
+Output [3]: [0.00 AS 0#909, refund_amount#9, 0 AS 0#906]
+Input [1]: [refund_amount#9]
+
+(7) Scan parquet 
+Output [1]: [qty#6]
+Batched: true
+Location: InMemoryFileIndex [file:/.../sp04_ship]
+ReadSchema: struct<qty:int>
+
+(8) ColumnarToRow
+Input [1]: [qty#6]
+
+(9) Project
+Output [3]: [0.00 AS 0#910, 0.00 AS 0#911, qty#6]
+Input [1]: [qty#6]
+
+(10) Union [codegen id : 1]
+
+(11) HashAggregate [codegen id : 1]
+Input [3]: [sales#899, refunds#900, qty#901]
+Keys: []
+Functions [3]: [partial_sum(sales#899), partial_sum(refunds#900), partial_sum(qty#901)]
+Aggregate Attributes [5]: [sum#915, isEmpty#916, sum#917, isEmpty#918, sum#919L]
+Results [5]: [sum#920, isEmpty#921, sum#922, isEmpty#923, sum#924L]
+
+(12) Exchange
+Input [5]: [sum#920, isEmpty#921, sum#922, isEmpty#923, sum#924L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=7904]
+
+(13) ShuffleQueryStage
+Output [5]: [sum#920, isEmpty#921, sum#922, isEmpty#923, sum#924L]
+Arguments: 0
+
+(14) HashAggregate [codegen id : 2]
+Input [5]: [sum#920, isEmpty#921, sum#922, isEmpty#923, sum#924L]
+Keys: []
+Functions [3]: [sum(sales#899), sum(refunds#900), sum(qty#901)]
+Aggregate Attributes [3]: [sum(sales#899)#912, sum(refunds#900)#913, sum(qty#901)#914L]
+Results [3]: [sum(sales#899)#912 AS sales#902, sum(refunds#900)#913 AS refunds#903, sum(qty#901)#914L AS qty#904L]
+
+(15) ResultQueryStage
+Output [3]: [sales#902, refunds#903, qty#904L]
+Arguments: 1
+
+(16) Project
+Output [3]: [amount#3 AS sales#899, 0.00 AS refunds#900, 0 AS qty#901]
+Input [1]: [amount#3]
+
+(17) Project
+Output [3]: [0.00 AS 0#909, refund_amount#9, 0 AS 0#906]
+Input [1]: [refund_amount#9]
+
+(18) Project
+Output [3]: [0.00 AS 0#910, 0.00 AS 0#911, qty#6]
+Input [1]: [qty#6]
+
+(19) Union
+
+(20) HashAggregate
+Input [3]: [sales#899, refunds#900, qty#901]
+Keys: []
+Functions [3]: [partial_sum(sales#899), partial_sum(refunds#900), partial_sum(qty#901)]
+Aggregate Attributes [5]: [sum#915, isEmpty#916, sum#917, isEmpty#918, sum#919L]
+Results [5]: [sum#920, isEmpty#921, sum#922, isEmpty#923, sum#924L]
+
+(21) Exchange
+Input [5]: [sum#920, isEmpty#921, sum#922, isEmpty#923, sum#924L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=7868]
+
+(22) HashAggregate
+Input [5]: [sum#920, isEmpty#921, sum#922, isEmpty#923, sum#924L]
+Keys: []
+Functions [3]: [sum(sales#899), sum(refunds#900), sum(qty#901)]
+Aggregate Attributes [3]: [sum(sales#899)#912, sum(refunds#900)#913, sum(qty#901)#914L]
+Results [3]: [sum(sales#899)#912 AS sales#902, sum(refunds#900)#913 AS refunds#903, sum(qty#901)#914L AS qty#904L]
+
+(23) AdaptiveSparkPlan
+Output [3]: [sales#902, refunds#903, qty#904L]
+Arguments: isFinalPlan=true
+

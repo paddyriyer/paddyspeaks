@@ -1,0 +1,36 @@
+== Parsed Logical Plan ==
+'Project ['sale_id, 'revenue]
++- Filter (rn#440 <= 100)
+   +- Project [sale_id#435L, store_id#436L, revenue#437L, note#438, rn#440]
+      +- Project [sale_id#435L, store_id#436L, revenue#437L, note#438, rn#440, rn#440]
+         +- Window [row_number() windowspecdefinition(revenue#437L DESC NULLS LAST, sale_id#435L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#440], [revenue#437L DESC NULLS LAST, sale_id#435L ASC NULLS FIRST]
+            +- Project [sale_id#435L, store_id#436L, revenue#437L, note#438]
+               +- Relation [sale_id#435L,store_id#436L,revenue#437L,note#438] parquet
+
+== Analyzed Logical Plan ==
+sale_id: bigint, revenue: bigint
+Project [sale_id#435L, revenue#437L]
++- Filter (rn#440 <= 100)
+   +- Project [sale_id#435L, store_id#436L, revenue#437L, note#438, rn#440]
+      +- Project [sale_id#435L, store_id#436L, revenue#437L, note#438, rn#440, rn#440]
+         +- Window [row_number() windowspecdefinition(revenue#437L DESC NULLS LAST, sale_id#435L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#440], [revenue#437L DESC NULLS LAST, sale_id#435L ASC NULLS FIRST]
+            +- Project [sale_id#435L, store_id#436L, revenue#437L, note#438]
+               +- Relation [sale_id#435L,store_id#436L,revenue#437L,note#438] parquet
+
+== Optimized Logical Plan ==
+Project [sale_id#435L, revenue#437L]
++- Filter (rn#440 <= 100)
+   +- Window [row_number() windowspecdefinition(revenue#437L DESC NULLS LAST, sale_id#435L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#440], [revenue#437L DESC NULLS LAST, sale_id#435L ASC NULLS FIRST]
+      +- GlobalLimit 100
+         +- LocalLimit 100
+            +- Sort [revenue#437L DESC NULLS LAST, sale_id#435L ASC NULLS FIRST], true
+               +- Project [sale_id#435L, revenue#437L]
+                  +- Relation [sale_id#435L,store_id#436L,revenue#437L,note#438] parquet
+
+== Physical Plan ==
+*(2) Project [sale_id#435L, revenue#437L]
++- *(2) Filter (rn#440 <= 100)
+   +- Window [row_number() windowspecdefinition(revenue#437L DESC NULLS LAST, sale_id#435L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#440], [revenue#437L DESC NULLS LAST, sale_id#435L ASC NULLS FIRST]
+      +- TakeOrderedAndProject(limit=100, orderBy=[revenue#437L DESC NULLS LAST,sale_id#435L ASC NULLS FIRST], output=[sale_id#435L,revenue#437L])
+         +- *(1) ColumnarToRow
+            +- FileScan parquet [sale_id#435L,revenue#437L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../sp05_sales], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<sale_id:bigint,revenue:bigint>

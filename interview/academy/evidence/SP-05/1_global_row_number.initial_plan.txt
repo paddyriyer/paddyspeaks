@@ -1,0 +1,42 @@
+== Physical Plan ==
+* HashAggregate (7)
++- * Project (6)
+   +- Window (5)
+      +- * Sort (4)
+         +- Exchange (3)
+            +- * ColumnarToRow (2)
+               +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [2]: [sale_id#80L, revenue#82L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../sp05_sales]
+ReadSchema: struct<sale_id:bigint,revenue:bigint>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [2]: [sale_id#80L, revenue#82L]
+
+(3) Exchange
+Input [2]: [sale_id#80L, revenue#82L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=248]
+
+(4) Sort [codegen id : 2]
+Input [2]: [sale_id#80L, revenue#82L]
+Arguments: [revenue#82L DESC NULLS LAST, sale_id#80L ASC NULLS FIRST], false, 0
+
+(5) Window
+Input [2]: [sale_id#80L, revenue#82L]
+Arguments: [row_number() windowspecdefinition(revenue#82L DESC NULLS LAST, sale_id#80L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#85], [revenue#82L DESC NULLS LAST, sale_id#80L ASC NULLS FIRST]
+
+(6) Project [codegen id : 3]
+Output [2]: [sale_id#80L, rn#85]
+Input [3]: [sale_id#80L, revenue#82L, rn#85]
+
+(7) HashAggregate [codegen id : 3]
+Input [2]: [sale_id#80L, rn#85]
+Keys: []
+Functions [2]: [count(1), sum((cast(rn#85 as bigint) * (sale_id#80L % 97)))]
+Aggregate Attributes [2]: [count(1)#94L, sum((cast(rn#85 as bigint) * (sale_id#80L % 97)))#95L]
+Results [2]: [count(1)#94L AS n#87L, sum((cast(rn#85 as bigint) * (sale_id#80L % 97)))#95L AS chk#88L]
+

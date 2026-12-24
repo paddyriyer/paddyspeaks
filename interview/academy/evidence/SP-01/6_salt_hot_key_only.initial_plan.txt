@@ -1,0 +1,105 @@
+== Physical Plan ==
+* HashAggregate (18)
++- Exchange (17)
+   +- * HashAggregate (16)
+      +- * Project (15)
+         +- * SortMergeJoin Inner (14)
+            :- * Sort (6)
+            :  +- Exchange (5)
+            :     +- * Project (4)
+            :        +- * Filter (3)
+            :           +- * ColumnarToRow (2)
+            :              +- Scan parquet  (1)
+            +- * Sort (13)
+               +- Exchange (12)
+                  +- * Project (11)
+                     +- * Generate (10)
+                        +- * Filter (9)
+                           +- * ColumnarToRow (8)
+                              +- Scan parquet  (7)
+
+
+(1) Scan parquet 
+Output [4]: [order_id#1166L, customer_id#1167L, amount#1168, payload#1169]
+Batched: true
+Location: InMemoryFileIndex [file:/.../sp01_fact3]
+PushedFilters: [IsNotNull(customer_id)]
+ReadSchema: struct<order_id:bigint,customer_id:bigint,amount:decimal(10,2),payload:string>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [4]: [order_id#1166L, customer_id#1167L, amount#1168, payload#1169]
+
+(3) Filter [codegen id : 1]
+Input [4]: [order_id#1166L, customer_id#1167L, amount#1168, payload#1169]
+Condition : (isnotnull(customer_id#1167L) AND CASE WHEN (customer_id#1167L = 0) THEN isnotnull((((xxhash64(order_id#1166L, 42) % 16) + 16) % 16)) ELSE true END)
+
+(4) Project [codegen id : 1]
+Output [4]: [customer_id#1167L, amount#1168, payload#1169, CASE WHEN (customer_id#1167L = 0) THEN (((xxhash64(order_id#1166L, 42) % 16) + 16) % 16) ELSE 0 END AS salt#1171L]
+Input [4]: [order_id#1166L, customer_id#1167L, amount#1168, payload#1169]
+
+(5) Exchange
+Input [4]: [customer_id#1167L, amount#1168, payload#1169, salt#1171L]
+Arguments: hashpartitioning(customer_id#1167L, salt#1171L, 32), ENSURE_REQUIREMENTS, [plan_id=4762]
+
+(6) Sort [codegen id : 2]
+Input [4]: [customer_id#1167L, amount#1168, payload#1169, salt#1171L]
+Arguments: [customer_id#1167L ASC NULLS FIRST, salt#1171L ASC NULLS FIRST], false, 0
+
+(7) Scan parquet 
+Output [3]: [customer_id#1172L, region#1173, email_hash#1174]
+Batched: true
+Location: InMemoryFileIndex [file:/.../sp01_dim2]
+PushedFilters: [IsNotNull(customer_id)]
+ReadSchema: struct<customer_id:bigint,region:string,email_hash:string>
+
+(8) ColumnarToRow [codegen id : 3]
+Input [3]: [customer_id#1172L, region#1173, email_hash#1174]
+
+(9) Filter [codegen id : 3]
+Input [3]: [customer_id#1172L, region#1173, email_hash#1174]
+Condition : isnotnull(customer_id#1172L)
+
+(10) Generate [codegen id : 3]
+Input [3]: [customer_id#1172L, region#1173, email_hash#1174]
+Arguments: explode(CASE WHEN (customer_id#1172L = 0) THEN org.apache.spark.sql.catalyst.expressions.UnsafeArrayData@f1dd012b ELSE [0] END), [customer_id#1172L, region#1173, email_hash#1174], false, [salt#1177]
+
+(11) Project [codegen id : 3]
+Output [4]: [customer_id#1172L, region#1173, email_hash#1174, cast(salt#1177 as bigint) AS salt#1178L]
+Input [4]: [customer_id#1172L, region#1173, email_hash#1174, salt#1177]
+
+(12) Exchange
+Input [4]: [customer_id#1172L, region#1173, email_hash#1174, salt#1178L]
+Arguments: hashpartitioning(customer_id#1172L, salt#1178L, 32), ENSURE_REQUIREMENTS, [plan_id=4773]
+
+(13) Sort [codegen id : 4]
+Input [4]: [customer_id#1172L, region#1173, email_hash#1174, salt#1178L]
+Arguments: [customer_id#1172L ASC NULLS FIRST, salt#1178L ASC NULLS FIRST], false, 0
+
+(14) SortMergeJoin [codegen id : 5]
+Left keys [2]: [customer_id#1167L, salt#1171L]
+Right keys [2]: [customer_id#1172L, salt#1178L]
+Join type: Inner
+Join condition: None
+
+(15) Project [codegen id : 5]
+Output [4]: [amount#1168, payload#1169, region#1173, email_hash#1174]
+Input [8]: [customer_id#1167L, amount#1168, payload#1169, salt#1171L, customer_id#1172L, region#1173, email_hash#1174, salt#1178L]
+
+(16) HashAggregate [codegen id : 5]
+Input [4]: [amount#1168, payload#1169, region#1173, email_hash#1174]
+Keys [1]: [region#1173]
+Functions [3]: [partial_count(1), partial_sum(amount#1168), partial_sum(length(concat(payload#1169, email_hash#1174)))]
+Aggregate Attributes [4]: [count#1192L, sum#1193, isEmpty#1194, sum#1195L]
+Results [5]: [region#1173, count#1196L, sum#1197, isEmpty#1198, sum#1199L]
+
+(17) Exchange
+Input [5]: [region#1173, count#1196L, sum#1197, isEmpty#1198, sum#1199L]
+Arguments: hashpartitioning(region#1173, 32), ENSURE_REQUIREMENTS, [plan_id=4782]
+
+(18) HashAggregate [codegen id : 6]
+Input [5]: [region#1173, count#1196L, sum#1197, isEmpty#1198, sum#1199L]
+Keys [1]: [region#1173]
+Functions [3]: [count(1), sum(amount#1168), sum(length(concat(payload#1169, email_hash#1174)))]
+Aggregate Attributes [3]: [count(1)#1189L, sum(amount#1168)#1190, sum(length(concat(payload#1169, email_hash#1174)))#1191L]
+Results [4]: [region#1173, count(1)#1189L AS n#1179L, sum(amount#1168)#1190 AS sales#1180, sum(length(concat(payload#1169, email_hash#1174)))#1191L AS chk#1181L]
+

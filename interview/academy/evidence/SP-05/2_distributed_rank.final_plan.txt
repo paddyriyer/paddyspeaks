@@ -1,0 +1,132 @@
+== Physical Plan ==
+* HashAggregate (23)
++- Exchange (22)
+   +- * HashAggregate (21)
+      +- * Project (20)
+         +- * BroadcastHashJoin Inner BuildRight (19)
+            :- * Project (8)
+            :  +- Window (7)
+            :     +- * Sort (6)
+            :        +- Exchange (5)
+            :           +- * Project (4)
+            :              +- Exchange (3)
+            :                 +- * ColumnarToRow (2)
+            :                    +- Scan parquet  (1)
+            +- BroadcastExchange (18)
+               +- * Project (17)
+                  +- Window (16)
+                     +- * Sort (15)
+                        +- Exchange (14)
+                           +- * HashAggregate (13)
+                              +- Exchange (12)
+                                 +- * HashAggregate (11)
+                                    +- * Project (10)
+                                       +- ReusedExchange (9)
+
+
+(1) Scan parquet 
+Output [2]: [sale_id#230L, revenue#232L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../sp05_sales]
+ReadSchema: struct<sale_id:bigint,revenue:bigint>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [2]: [sale_id#230L, revenue#232L]
+
+(3) Exchange
+Input [2]: [sale_id#230L, revenue#232L]
+Arguments: rangepartitioning(revenue#232L DESC NULLS LAST, sale_id#230L ASC NULLS FIRST, 16), REPARTITION_BY_NUM, [plan_id=938]
+
+(4) Project [codegen id : 2]
+Output [3]: [sale_id#230L, revenue#232L, SPARK_PARTITION_ID() AS pid#235]
+Input [2]: [sale_id#230L, revenue#232L]
+
+(5) Exchange
+Input [3]: [sale_id#230L, revenue#232L, pid#235]
+Arguments: hashpartitioning(pid#235, 16), ENSURE_REQUIREMENTS, [plan_id=942]
+
+(6) Sort [codegen id : 3]
+Input [3]: [sale_id#230L, revenue#232L, pid#235]
+Arguments: [pid#235 ASC NULLS FIRST, revenue#232L DESC NULLS LAST, sale_id#230L ASC NULLS FIRST], false, 0
+
+(7) Window
+Input [3]: [sale_id#230L, revenue#232L, pid#235]
+Arguments: [row_number() windowspecdefinition(pid#235, revenue#232L DESC NULLS LAST, sale_id#230L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS lrn#236], [pid#235], [revenue#232L DESC NULLS LAST, sale_id#230L ASC NULLS FIRST]
+
+(8) Project [codegen id : 9]
+Output [3]: [sale_id#230L, pid#235, lrn#236]
+Input [4]: [sale_id#230L, revenue#232L, pid#235, lrn#236]
+
+(9) ReusedExchange [Reuses operator id: 3]
+Output [2]: [sale_id#248L, revenue#250L]
+
+(10) Project [codegen id : 5]
+Output [1]: [SPARK_PARTITION_ID() AS pid#252]
+Input [2]: [sale_id#248L, revenue#250L]
+
+(11) HashAggregate [codegen id : 5]
+Input [1]: [pid#252]
+Keys [1]: [pid#252]
+Functions [1]: [partial_count(1)]
+Aggregate Attributes [1]: [count#271L]
+Results [2]: [pid#252, count#272L]
+
+(12) Exchange
+Input [2]: [pid#252, count#272L]
+Arguments: hashpartitioning(pid#252, 16), ENSURE_REQUIREMENTS, [plan_id=1002]
+
+(13) HashAggregate [codegen id : 6]
+Input [2]: [pid#252, count#272L]
+Keys [1]: [pid#252]
+Functions [1]: [count(1)]
+Aggregate Attributes [1]: [count(1)#244L]
+Results [2]: [pid#252, count(1)#244L AS count#238L]
+
+(14) Exchange
+Input [2]: [pid#252, count#238L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1014]
+
+(15) Sort [codegen id : 7]
+Input [2]: [pid#252, count#238L]
+Arguments: [pid#252 ASC NULLS FIRST], false, 0
+
+(16) Window
+Input [2]: [pid#252, count#238L]
+Arguments: [sum(count#238L) windowspecdefinition(pid#252 ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), -1)) AS _we0#247L], [pid#252 ASC NULLS FIRST]
+
+(17) Project [codegen id : 8]
+Output [2]: [pid#252, coalesce(_we0#247L, 0) AS off#245L]
+Input [3]: [pid#252, count#238L, _we0#247L]
+
+(18) BroadcastExchange
+Input [2]: [pid#252, off#245L]
+Arguments: HashedRelationBroadcastMode(List(cast(input[0, int, false] as bigint)),false), [plan_id=1027]
+
+(19) BroadcastHashJoin [codegen id : 9]
+Left keys [1]: [pid#235]
+Right keys [1]: [pid#252]
+Join type: Inner
+Join condition: None
+
+(20) Project [codegen id : 9]
+Output [2]: [sale_id#230L, (cast(lrn#236 as bigint) + off#245L) AS rn#254L]
+Input [5]: [sale_id#230L, pid#235, lrn#236, pid#252, off#245L]
+
+(21) HashAggregate [codegen id : 9]
+Input [2]: [sale_id#230L, rn#254L]
+Keys: []
+Functions [2]: [partial_count(1), partial_sum((rn#254L * (sale_id#230L % 97)))]
+Aggregate Attributes [2]: [count#267L, sum#268L]
+Results [2]: [count#269L, sum#270L]
+
+(22) Exchange
+Input [2]: [count#269L, sum#270L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1044]
+
+(23) HashAggregate [codegen id : 10]
+Input [2]: [count#269L, sum#270L]
+Keys: []
+Functions [2]: [count(1), sum((rn#254L * (sale_id#230L % 97)))]
+Aggregate Attributes [2]: [count(1)#265L, sum((rn#254L * (sale_id#230L % 97)))#266L]
+Results [2]: [count(1)#265L AS n#255L, sum((rn#254L * (sale_id#230L % 97)))#266L AS chk#256L]
+

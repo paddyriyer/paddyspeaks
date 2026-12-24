@@ -1,0 +1,32 @@
+== Parsed Logical Plan ==
+'Aggregate ['count(*) AS n#107, 'sum('`*`('rn, '`%`('sale_id, 97))) AS chk#108]
++- Project [sale_id#100L, store_id#101L, revenue#102L, note#103, rn#105]
+   +- Project [sale_id#100L, store_id#101L, revenue#102L, note#103, rn#105, rn#105]
+      +- Window [row_number() windowspecdefinition(revenue#102L DESC NULLS LAST, sale_id#100L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#105], [revenue#102L DESC NULLS LAST, sale_id#100L ASC NULLS FIRST]
+         +- Project [sale_id#100L, store_id#101L, revenue#102L, note#103]
+            +- Relation [sale_id#100L,store_id#101L,revenue#102L,note#103] parquet
+
+== Analyzed Logical Plan ==
+n: bigint, chk: bigint
+Aggregate [count(1) AS n#107L, sum((cast(rn#105 as bigint) * (sale_id#100L % cast(97 as bigint)))) AS chk#108L]
++- Project [sale_id#100L, store_id#101L, revenue#102L, note#103, rn#105]
+   +- Project [sale_id#100L, store_id#101L, revenue#102L, note#103, rn#105, rn#105]
+      +- Window [row_number() windowspecdefinition(revenue#102L DESC NULLS LAST, sale_id#100L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#105], [revenue#102L DESC NULLS LAST, sale_id#100L ASC NULLS FIRST]
+         +- Project [sale_id#100L, store_id#101L, revenue#102L, note#103]
+            +- Relation [sale_id#100L,store_id#101L,revenue#102L,note#103] parquet
+
+== Optimized Logical Plan ==
+Aggregate [count(1) AS n#107L, sum((cast(rn#105 as bigint) * (sale_id#100L % 97))) AS chk#108L]
++- Project [sale_id#100L, rn#105]
+   +- Window [row_number() windowspecdefinition(revenue#102L DESC NULLS LAST, sale_id#100L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#105], [revenue#102L DESC NULLS LAST, sale_id#100L ASC NULLS FIRST]
+      +- Project [sale_id#100L, revenue#102L]
+         +- Relation [sale_id#100L,store_id#101L,revenue#102L,note#103] parquet
+
+== Physical Plan ==
+*(3) HashAggregate(keys=[], functions=[count(1), sum((cast(rn#105 as bigint) * (sale_id#100L % 97)))], output=[n#107L, chk#108L])
++- *(3) Project [sale_id#100L, rn#105]
+   +- Window [row_number() windowspecdefinition(revenue#102L DESC NULLS LAST, sale_id#100L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#105], [revenue#102L DESC NULLS LAST, sale_id#100L ASC NULLS FIRST]
+      +- *(2) Sort [revenue#102L DESC NULLS LAST, sale_id#100L ASC NULLS FIRST], false, 0
+         +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=296]
+            +- *(1) ColumnarToRow
+               +- FileScan parquet [sale_id#100L,revenue#102L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../sp05_sales], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<sale_id:bigint,revenue:bigint>

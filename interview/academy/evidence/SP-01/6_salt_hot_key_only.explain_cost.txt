@@ -1,0 +1,32 @@
+== Optimized Logical Plan ==
+Aggregate [region#1247], [region#1247, count(1) AS n#1253L, sum(amount#1242) AS sales#1254, sum(length(concat(payload#1243, email_hash#1248))) AS chk#1255L], Statistics(sizeInBytes=1691.1 TiB)
++- Project [amount#1242, payload#1243, region#1247, email_hash#1248], Statistics(sizeInBytes=2.1 PiB)
+   +- Join Inner, ((customer_id#1241L = customer_id#1246L) AND (salt#1245L = salt#1252L)), Statistics(sizeInBytes=3.0 PiB)
+      :- Project [customer_id#1241L, amount#1242, payload#1243, CASE WHEN (customer_id#1241L = 0) THEN (((xxhash64(order_id#1240L, 42) % 16) + 16) % 16) ELSE 0 END AS salt#1245L], Statistics(sizeInBytes=213.8 MiB)
+      :  +- Filter (isnotnull(customer_id#1241L) AND CASE WHEN (customer_id#1241L = 0) THEN isnotnull((((xxhash64(order_id#1240L, 42) % 16) + 16) % 16)) ELSE true END), Statistics(sizeInBytes=213.8 MiB)
+      :     +- Relation [order_id#1240L,customer_id#1241L,amount#1242,payload#1243] parquet, Statistics(sizeInBytes=213.8 MiB)
+      +- Project [customer_id#1246L, region#1247, email_hash#1248, cast(salt#1251 as bigint) AS salt#1252L], Statistics(sizeInBytes=14.2 MiB)
+         +- Generate explode(CASE WHEN (customer_id#1246L = 0) THEN org.apache.spark.sql.catalyst.expressions.UnsafeArrayData@f1dd012b ELSE [0] END), false, [salt#1251], Statistics(sizeInBytes=13.3 MiB)
+            +- Filter isnotnull(customer_id#1246L), Statistics(sizeInBytes=13.3 MiB)
+               +- Relation [customer_id#1246L,region#1247,email_hash#1248] parquet, Statistics(sizeInBytes=13.3 MiB)
+
+== Physical Plan ==
+*(6) HashAggregate(keys=[region#1247], functions=[count(1), sum(amount#1242), sum(length(concat(payload#1243, email_hash#1248)))], output=[region#1247, n#1253L, sales#1254, chk#1255L])
++- Exchange hashpartitioning(region#1247, 32), ENSURE_REQUIREMENTS, [plan_id=5068]
+   +- *(5) HashAggregate(keys=[region#1247], functions=[partial_count(1), partial_sum(amount#1242), partial_sum(length(concat(payload#1243, email_hash#1248)))], output=[region#1247, count#1270L, sum#1271, isEmpty#1272, sum#1273L])
+      +- *(5) Project [amount#1242, payload#1243, region#1247, email_hash#1248]
+         +- *(5) SortMergeJoin [customer_id#1241L, salt#1245L], [customer_id#1246L, salt#1252L], Inner
+            :- *(2) Sort [customer_id#1241L ASC NULLS FIRST, salt#1245L ASC NULLS FIRST], false, 0
+            :  +- Exchange hashpartitioning(customer_id#1241L, salt#1245L, 32), ENSURE_REQUIREMENTS, [plan_id=5048]
+            :     +- *(1) Project [customer_id#1241L, amount#1242, payload#1243, CASE WHEN (customer_id#1241L = 0) THEN (((xxhash64(order_id#1240L, 42) % 16) + 16) % 16) ELSE 0 END AS salt#1245L]
+            :        +- *(1) Filter (isnotnull(customer_id#1241L) AND CASE WHEN (customer_id#1241L = 0) THEN isnotnull((((xxhash64(order_id#1240L, 42) % 16) + 16) % 16)) ELSE true END)
+            :           +- *(1) ColumnarToRow
+            :              +- FileScan parquet [order_id#1240L,customer_id#1241L,amount#1242,payload#1243] Batched: true, DataFilters: [isnotnull(customer_id#1241L), CASE WHEN (customer_id#1241L = 0) THEN isnotnull((((xxhash64(order..., Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../sp01_fact3], PartitionFilters: [], PushedFilters: [IsNotNull(customer_id)], ReadSchema: struct<order_id:bigint,customer_id:bigint,amount:decimal(10,2),payload:string>
+            +- *(4) Sort [customer_id#1246L ASC NULLS FIRST, salt#1252L ASC NULLS FIRST], false, 0
+               +- Exchange hashpartitioning(customer_id#1246L, salt#1252L, 32), ENSURE_REQUIREMENTS, [plan_id=5059]
+                  +- *(3) Project [customer_id#1246L, region#1247, email_hash#1248, cast(salt#1251 as bigint) AS salt#1252L]
+                     +- *(3) Generate explode(CASE WHEN (customer_id#1246L = 0) THEN org.apache.spark.sql.catalyst.expressions.UnsafeArrayData@f1dd012b ELSE [0] END), [customer_id#1246L, region#1247, email_hash#1248], false, [salt#1251]
+                        +- *(3) Filter isnotnull(customer_id#1246L)
+                           +- *(3) ColumnarToRow
+                              +- FileScan parquet [customer_id#1246L,region#1247,email_hash#1248] Batched: true, DataFilters: [isnotnull(customer_id#1246L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../sp01_dim2], PartitionFilters: [], PushedFilters: [IsNotNull(customer_id)], ReadSchema: struct<customer_id:bigint,region:string,email_hash:string>
+

@@ -1,0 +1,39 @@
+== Parsed Logical Plan ==
+'Aggregate ['count(*) AS n#285, 'sum('event_seq) AS seq#286, 'sum('length('payload)) AS len#287]
++- Filter (isnull(prev#284L) OR ((event_seq#281L - prev#284L) > cast(1000 as bigint)))
+   +- Project [id#279L, account_id#280L, event_seq#281L, payload#282, prev#284L]
+      +- Project [id#279L, account_id#280L, event_seq#281L, payload#282, prev#284L, prev#284L]
+         +- Window [lag(event_seq#281L, -1, null) windowspecdefinition(account_id#280L, event_seq#281L ASC NULLS FIRST, id#279L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS prev#284L], [account_id#280L], [event_seq#281L ASC NULLS FIRST, id#279L ASC NULLS FIRST]
+            +- Project [id#279L, account_id#280L, event_seq#281L, payload#282]
+               +- Project [id#279L, account_id#280L, event_seq#281L, payload#282]
+                  +- Relation [id#279L,account_id#280L,event_seq#281L,payload#282] parquet
+
+== Analyzed Logical Plan ==
+n: bigint, seq: bigint, len: bigint
+Aggregate [count(1) AS n#285L, sum(event_seq#281L) AS seq#286L, sum(length(payload#282)) AS len#287L]
++- Filter (isnull(prev#284L) OR ((event_seq#281L - prev#284L) > cast(1000 as bigint)))
+   +- Project [id#279L, account_id#280L, event_seq#281L, payload#282, prev#284L]
+      +- Project [id#279L, account_id#280L, event_seq#281L, payload#282, prev#284L, prev#284L]
+         +- Window [lag(event_seq#281L, -1, null) windowspecdefinition(account_id#280L, event_seq#281L ASC NULLS FIRST, id#279L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS prev#284L], [account_id#280L], [event_seq#281L ASC NULLS FIRST, id#279L ASC NULLS FIRST]
+            +- Project [id#279L, account_id#280L, event_seq#281L, payload#282]
+               +- Project [id#279L, account_id#280L, event_seq#281L, payload#282]
+                  +- Relation [id#279L,account_id#280L,event_seq#281L,payload#282] parquet
+
+== Optimized Logical Plan ==
+Aggregate [count(1) AS n#285L, sum(event_seq#281L) AS seq#286L, sum(length(payload#282)) AS len#287L]
++- Project [event_seq#281L, payload#282]
+   +- Filter (isnull(prev#284L) OR ((event_seq#281L - prev#284L) > 1000))
+      +- Window [lag(event_seq#281L, -1, null) windowspecdefinition(account_id#280L, event_seq#281L ASC NULLS FIRST, id#279L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS prev#284L], [account_id#280L], [event_seq#281L ASC NULLS FIRST, id#279L ASC NULLS FIRST]
+         +- Relation [id#279L,account_id#280L,event_seq#281L,payload#282] parquet
+
+== Physical Plan ==
+*(4) HashAggregate(keys=[], functions=[count(1), sum(event_seq#281L), sum(length(payload#282))], output=[n#285L, seq#286L, len#287L])
++- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=972]
+   +- *(3) HashAggregate(keys=[], functions=[partial_count(1), partial_sum(event_seq#281L), partial_sum(length(payload#282))], output=[count#299L, sum#300L, sum#301L])
+      +- *(3) Project [event_seq#281L, payload#282]
+         +- *(3) Filter (isnull(prev#284L) OR ((event_seq#281L - prev#284L) > 1000))
+            +- Window [lag(event_seq#281L, -1, null) windowspecdefinition(account_id#280L, event_seq#281L ASC NULLS FIRST, id#279L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS prev#284L], [account_id#280L], [event_seq#281L ASC NULLS FIRST, id#279L ASC NULLS FIRST]
+               +- *(2) Sort [account_id#280L ASC NULLS FIRST, event_seq#281L ASC NULLS FIRST, id#279L ASC NULLS FIRST], false, 0
+                  +- Exchange hashpartitioning(account_id#280L, 16), ENSURE_REQUIREMENTS, [plan_id=962]
+                     +- *(1) ColumnarToRow
+                        +- FileScan parquet [id#279L,account_id#280L,event_seq#281L,payload#282] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../sp02_wide], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<id:bigint,account_id:bigint,event_seq:bigint,payload:string>

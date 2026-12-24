@@ -1,0 +1,134 @@
+== Physical Plan ==
+AdaptiveSparkPlan (23)
++- == Final Plan ==
+   ResultQueryStage (14)
+   +- * HashAggregate (13)
+      +- ShuffleQueryStage (12), Statistics(sizeInBytes=320.0 B, rowCount=10)
+         +- Exchange (11)
+            +- * HashAggregate (10)
+               +- * Project (9)
+                  +- * Filter (8)
+                     +- Window (7)
+                        +- * Sort (6)
+                           +- AQEShuffleRead (5), coalesced
+                              +- ShuffleQueryStage (4), Statistics(sizeInBytes=606.5 MiB, rowCount=1.50E+6)
+                                 +- Exchange (3)
+                                    +- * ColumnarToRow (2)
+                                       +- Scan parquet  (1)
++- == Initial Plan ==
+   HashAggregate (22)
+   +- Exchange (21)
+      +- HashAggregate (20)
+         +- Project (19)
+            +- Filter (18)
+               +- Window (17)
+                  +- Sort (16)
+                     +- Exchange (15)
+                        +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [4]: [id#687L, account_id#688L, event_seq#689L, payload#690]
+Batched: true
+Location: InMemoryFileIndex [file:/.../sp02_wide]
+ReadSchema: struct<id:bigint,account_id:bigint,event_seq:bigint,payload:string>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [4]: [id#687L, account_id#688L, event_seq#689L, payload#690]
+
+(3) Exchange
+Input [4]: [id#687L, account_id#688L, event_seq#689L, payload#690]
+Arguments: hashpartitioning(account_id#688L, 200), ENSURE_REQUIREMENTS, [plan_id=2340]
+
+(4) ShuffleQueryStage
+Output [4]: [id#687L, account_id#688L, event_seq#689L, payload#690]
+Arguments: 0
+
+(5) AQEShuffleRead
+Input [4]: [id#687L, account_id#688L, event_seq#689L, payload#690]
+Arguments: coalesced
+
+(6) Sort [codegen id : 2]
+Input [4]: [id#687L, account_id#688L, event_seq#689L, payload#690]
+Arguments: [account_id#688L ASC NULLS FIRST, event_seq#689L ASC NULLS FIRST, id#687L ASC NULLS FIRST], false, 0
+
+(7) Window
+Input [4]: [id#687L, account_id#688L, event_seq#689L, payload#690]
+Arguments: [lag(event_seq#689L, -1, null) windowspecdefinition(account_id#688L, event_seq#689L ASC NULLS FIRST, id#687L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS prev#692L], [account_id#688L], [event_seq#689L ASC NULLS FIRST, id#687L ASC NULLS FIRST]
+
+(8) Filter [codegen id : 3]
+Input [5]: [id#687L, account_id#688L, event_seq#689L, payload#690, prev#692L]
+Condition : (isnull(prev#692L) OR ((event_seq#689L - prev#692L) > 1000))
+
+(9) Project [codegen id : 3]
+Output [2]: [event_seq#689L, payload#690]
+Input [5]: [id#687L, account_id#688L, event_seq#689L, payload#690, prev#692L]
+
+(10) HashAggregate [codegen id : 3]
+Input [2]: [event_seq#689L, payload#690]
+Keys: []
+Functions [3]: [partial_count(1), partial_sum(event_seq#689L), partial_sum(length(payload#690))]
+Aggregate Attributes [3]: [count#704L, sum#705L, sum#706L]
+Results [3]: [count#707L, sum#708L, sum#709L]
+
+(11) Exchange
+Input [3]: [count#707L, sum#708L, sum#709L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=2404]
+
+(12) ShuffleQueryStage
+Output [3]: [count#707L, sum#708L, sum#709L]
+Arguments: 1
+
+(13) HashAggregate [codegen id : 4]
+Input [3]: [count#707L, sum#708L, sum#709L]
+Keys: []
+Functions [3]: [count(1), sum(event_seq#689L), sum(length(payload#690))]
+Aggregate Attributes [3]: [count(1)#701L, sum(event_seq#689L)#702L, sum(length(payload#690))#703L]
+Results [3]: [count(1)#701L AS n#693L, sum(event_seq#689L)#702L AS seq#694L, sum(length(payload#690))#703L AS len#695L]
+
+(14) ResultQueryStage
+Output [3]: [n#693L, seq#694L, len#695L]
+Arguments: 2
+
+(15) Exchange
+Input [4]: [id#687L, account_id#688L, event_seq#689L, payload#690]
+Arguments: hashpartitioning(account_id#688L, 200), ENSURE_REQUIREMENTS, [plan_id=2312]
+
+(16) Sort
+Input [4]: [id#687L, account_id#688L, event_seq#689L, payload#690]
+Arguments: [account_id#688L ASC NULLS FIRST, event_seq#689L ASC NULLS FIRST, id#687L ASC NULLS FIRST], false, 0
+
+(17) Window
+Input [4]: [id#687L, account_id#688L, event_seq#689L, payload#690]
+Arguments: [lag(event_seq#689L, -1, null) windowspecdefinition(account_id#688L, event_seq#689L ASC NULLS FIRST, id#687L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS prev#692L], [account_id#688L], [event_seq#689L ASC NULLS FIRST, id#687L ASC NULLS FIRST]
+
+(18) Filter
+Input [5]: [id#687L, account_id#688L, event_seq#689L, payload#690, prev#692L]
+Condition : (isnull(prev#692L) OR ((event_seq#689L - prev#692L) > 1000))
+
+(19) Project
+Output [2]: [event_seq#689L, payload#690]
+Input [5]: [id#687L, account_id#688L, event_seq#689L, payload#690, prev#692L]
+
+(20) HashAggregate
+Input [2]: [event_seq#689L, payload#690]
+Keys: []
+Functions [3]: [partial_count(1), partial_sum(event_seq#689L), partial_sum(length(payload#690))]
+Aggregate Attributes [3]: [count#704L, sum#705L, sum#706L]
+Results [3]: [count#707L, sum#708L, sum#709L]
+
+(21) Exchange
+Input [3]: [count#707L, sum#708L, sum#709L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=2319]
+
+(22) HashAggregate
+Input [3]: [count#707L, sum#708L, sum#709L]
+Keys: []
+Functions [3]: [count(1), sum(event_seq#689L), sum(length(payload#690))]
+Aggregate Attributes [3]: [count(1)#701L, sum(event_seq#689L)#702L, sum(length(payload#690))#703L]
+Results [3]: [count(1)#701L AS n#693L, sum(event_seq#689L)#702L AS seq#694L, sum(length(payload#690))#703L AS len#695L]
+
+(23) AdaptiveSparkPlan
+Output [3]: [n#693L, seq#694L, len#695L]
+Arguments: isFinalPlan=true
+

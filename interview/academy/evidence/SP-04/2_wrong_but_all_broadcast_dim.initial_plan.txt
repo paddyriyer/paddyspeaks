@@ -1,0 +1,132 @@
+== Physical Plan ==
+AdaptiveSparkPlan (21)
++- HashAggregate (20)
+   +- Exchange (19)
+      +- HashAggregate (18)
+         +- Project (17)
+            +- BroadcastHashJoin Inner BuildRight (16)
+               :- Project (12)
+               :  +- BroadcastHashJoin Inner BuildRight (11)
+               :     :- Project (7)
+               :     :  +- BroadcastHashJoin Inner BuildLeft (6)
+               :     :     :- BroadcastExchange (3)
+               :     :     :  +- Filter (2)
+               :     :     :     +- Scan parquet  (1)
+               :     :     +- Filter (5)
+               :     :        +- Scan parquet  (4)
+               :     +- BroadcastExchange (10)
+               :        +- Filter (9)
+               :           +- Scan parquet  (8)
+               +- BroadcastExchange (15)
+                  +- Filter (14)
+                     +- Scan parquet  (13)
+
+
+(1) Scan parquet 
+Output [4]: [line_id#0L, customer_id#1L, order_date#2, amount#3]
+Batched: true
+Location: InMemoryFileIndex [file:/.../sp04_line]
+PushedFilters: [IsNotNull(line_id), IsNotNull(customer_id), IsNotNull(order_date)]
+ReadSchema: struct<line_id:bigint,customer_id:bigint,order_date:date,amount:decimal(12,2)>
+
+(2) Filter
+Input [4]: [line_id#0L, customer_id#1L, order_date#2, amount#3]
+Condition : ((isnotnull(line_id#0L) AND isnotnull(customer_id#1L)) AND isnotnull(order_date#2))
+
+(3) BroadcastExchange
+Input [4]: [line_id#0L, customer_id#1L, order_date#2, amount#3]
+Arguments: HashedRelationBroadcastMode(List(input[0, bigint, false]),false), [plan_id=2927]
+
+(4) Scan parquet 
+Output [2]: [line_id#4L, qty#6]
+Batched: true
+Location: InMemoryFileIndex [file:/.../sp04_ship]
+PushedFilters: [IsNotNull(line_id)]
+ReadSchema: struct<line_id:bigint,qty:int>
+
+(5) Filter
+Input [2]: [line_id#4L, qty#6]
+Condition : isnotnull(line_id#4L)
+
+(6) BroadcastHashJoin
+Left keys [1]: [line_id#0L]
+Right keys [1]: [line_id#4L]
+Join type: Inner
+Join condition: None
+
+(7) Project
+Output [5]: [line_id#0L, customer_id#1L, order_date#2, amount#3, qty#6]
+Input [6]: [line_id#0L, customer_id#1L, order_date#2, amount#3, line_id#4L, qty#6]
+
+(8) Scan parquet 
+Output [2]: [line_id#7L, refund_amount#9]
+Batched: true
+Location: InMemoryFileIndex [file:/.../sp04_refund]
+PushedFilters: [IsNotNull(line_id)]
+ReadSchema: struct<line_id:bigint,refund_amount:decimal(12,2)>
+
+(9) Filter
+Input [2]: [line_id#7L, refund_amount#9]
+Condition : isnotnull(line_id#7L)
+
+(10) BroadcastExchange
+Input [2]: [line_id#7L, refund_amount#9]
+Arguments: HashedRelationBroadcastMode(List(input[0, bigint, false]),false), [plan_id=2931]
+
+(11) BroadcastHashJoin
+Left keys [1]: [line_id#0L]
+Right keys [1]: [line_id#7L]
+Join type: Inner
+Join condition: None
+
+(12) Project
+Output [5]: [customer_id#1L, order_date#2, amount#3, qty#6, refund_amount#9]
+Input [7]: [line_id#0L, customer_id#1L, order_date#2, amount#3, qty#6, line_id#7L, refund_amount#9]
+
+(13) Scan parquet 
+Output [3]: [customer_id#10L, valid_from#12, valid_to#13]
+Batched: true
+Location: InMemoryFileIndex [file:/.../sp04_cust]
+PushedFilters: [IsNotNull(customer_id), IsNotNull(valid_from), IsNotNull(valid_to)]
+ReadSchema: struct<customer_id:bigint,valid_from:date,valid_to:date>
+
+(14) Filter
+Input [3]: [customer_id#10L, valid_from#12, valid_to#13]
+Condition : ((isnotnull(customer_id#10L) AND isnotnull(valid_from#12)) AND isnotnull(valid_to#13))
+
+(15) BroadcastExchange
+Input [3]: [customer_id#10L, valid_from#12, valid_to#13]
+Arguments: HashedRelationBroadcastMode(List(input[0, bigint, false]),false), [plan_id=2935]
+
+(16) BroadcastHashJoin
+Left keys [1]: [customer_id#1L]
+Right keys [1]: [customer_id#10L]
+Join type: Inner
+Join condition: ((order_date#2 >= valid_from#12) AND (order_date#2 < valid_to#13))
+
+(17) Project
+Output [3]: [amount#3, qty#6, refund_amount#9]
+Input [8]: [customer_id#1L, order_date#2, amount#3, qty#6, refund_amount#9, customer_id#10L, valid_from#12, valid_to#13]
+
+(18) HashAggregate
+Input [3]: [amount#3, qty#6, refund_amount#9]
+Keys: []
+Functions [3]: [partial_sum(amount#3), partial_sum(refund_amount#9), partial_sum(qty#6)]
+Aggregate Attributes [5]: [sum#287, isEmpty#288, sum#289, isEmpty#290, sum#291L]
+Results [5]: [sum#292, isEmpty#293, sum#294, isEmpty#295, sum#296L]
+
+(19) Exchange
+Input [5]: [sum#292, isEmpty#293, sum#294, isEmpty#295, sum#296L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=2940]
+
+(20) HashAggregate
+Input [5]: [sum#292, isEmpty#293, sum#294, isEmpty#295, sum#296L]
+Keys: []
+Functions [3]: [sum(amount#3), sum(refund_amount#9), sum(qty#6)]
+Aggregate Attributes [3]: [sum(amount#3)#284, sum(refund_amount#9)#285, sum(qty#6)#286L]
+Results [3]: [sum(amount#3)#284 AS sales#281, sum(refund_amount#9)#285 AS refunds#282, sum(qty#6)#286L AS qty#283L]
+
+(21) AdaptiveSparkPlan
+Output [3]: [sales#281, refunds#282, qty#283L]
+Arguments: isFinalPlan=false
+

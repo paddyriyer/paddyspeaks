@@ -1,0 +1,24 @@
+== Optimized Logical Plan ==
+Aggregate [region#2048], [region#2048, count(1) AS n#2052L, sum(amount#2045) AS sales#2053, sum(length(concat(payload#2046, email_hash#2049))) AS chk#2054L], Statistics(sizeInBytes=1574.8 TiB)
++- Project [amount#2045, payload#2046, region#2048, email_hash#2049], Statistics(sizeInBytes=1994.7 TiB)
+   +- Join Inner, (customer_id#2044L = customer_id#2047L), rightHint=(strategy=broadcast), Statistics(sizeInBytes=2.4 PiB)
+      :- Project [customer_id#2044L, amount#2045, payload#2046], Statistics(sizeInBytes=180.9 MiB)
+      :  +- Filter isnotnull(customer_id#2044L), Statistics(sizeInBytes=213.8 MiB)
+      :     +- Relation [order_id#2043L,customer_id#2044L,amount#2045,payload#2046] parquet, Statistics(sizeInBytes=213.8 MiB)
+      +- Filter isnotnull(customer_id#2047L), Statistics(sizeInBytes=13.3 MiB)
+         +- Relation [customer_id#2047L,region#2048,email_hash#2049] parquet, Statistics(sizeInBytes=13.3 MiB)
+
+== Physical Plan ==
+*(3) HashAggregate(keys=[region#2048], functions=[count(1), sum(amount#2045), sum(length(concat(payload#2046, email_hash#2049)))], output=[region#2048, n#2052L, sales#2053, chk#2054L])
++- Exchange hashpartitioning(region#2048, 32), ENSURE_REQUIREMENTS, [plan_id=7691]
+   +- *(2) HashAggregate(keys=[region#2048], functions=[partial_count(1), partial_sum(amount#2045), partial_sum(length(concat(payload#2046, email_hash#2049)))], output=[region#2048, count#2068L, sum#2069, isEmpty#2070, sum#2071L])
+      +- *(2) Project [amount#2045, payload#2046, region#2048, email_hash#2049]
+         +- *(2) BroadcastHashJoin [customer_id#2044L], [customer_id#2047L], Inner, BuildRight, false, false
+            :- *(2) Filter isnotnull(customer_id#2044L)
+            :  +- *(2) ColumnarToRow
+            :     +- FileScan parquet [customer_id#2044L,amount#2045,payload#2046] Batched: true, DataFilters: [isnotnull(customer_id#2044L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../sp01_fact3], PartitionFilters: [], PushedFilters: [IsNotNull(customer_id)], ReadSchema: struct<customer_id:bigint,amount:decimal(10,2),payload:string>
+            +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, bigint, false]),false), [plan_id=7685]
+               +- *(1) Filter isnotnull(customer_id#2047L)
+                  +- *(1) ColumnarToRow
+                     +- FileScan parquet [customer_id#2047L,region#2048,email_hash#2049] Batched: true, DataFilters: [isnotnull(customer_id#2047L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../sp01_dim2], PartitionFilters: [], PushedFilters: [IsNotNull(customer_id)], ReadSchema: struct<customer_id:bigint,region:string,email_hash:string>
+

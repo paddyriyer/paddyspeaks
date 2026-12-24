@@ -6,6 +6,13 @@ clones fresh each time). CLAUDE.md points here._
 
 ## TL;DR of current state
 
+- **NEWEST (2026-12-24): Senior Data Engineering & Architecture Interview Academy, first batch**
+  (`docs/ACADEMY.md`). New Studio section `/interview.app/academy/`, sources in `interview/academy/`: 11 modules
+  (1 modeling, 2 SQL, 2 Python, 5 Spark forensics, 1 dashboard), flashcards, editable decks, and labs with
+  measured Spark 4.3 evidence. The owner's full target is far larger (75 topic decks, 25 cases, 25 mocks, 750
+  cards, 50 labs); the table in the doc says what is done. **Next:** integrated cases and mocks, then the
+  remaining SQL, Python and DE decks.
+
 - **NEWEST (2026-12-11): Résumé — Paddy's Meta (2024–) wording.** `scripts/resume/content.py` now carries
   Paddy's own six Meta bullets verbatim (incl. the new "Lead AI-augmented delivery" bullet: power user of an
   internal AI remediation agent, AI-assisted codemods with evidence in every test plan); `resume.html`'s

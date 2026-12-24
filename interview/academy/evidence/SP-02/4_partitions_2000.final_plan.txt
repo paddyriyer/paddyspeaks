@@ -1,0 +1,60 @@
+== Physical Plan ==
+* HashAggregate (10)
++- Exchange (9)
+   +- * HashAggregate (8)
+      +- * Project (7)
+         +- * Filter (6)
+            +- Window (5)
+               +- * Sort (4)
+                  +- Exchange (3)
+                     +- * ColumnarToRow (2)
+                        +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [4]: [id#529L, account_id#530L, event_seq#531L, payload#532]
+Batched: true
+Location: InMemoryFileIndex [file:/.../sp02_wide]
+ReadSchema: struct<id:bigint,account_id:bigint,event_seq:bigint,payload:string>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [4]: [id#529L, account_id#530L, event_seq#531L, payload#532]
+
+(3) Exchange
+Input [4]: [id#529L, account_id#530L, event_seq#531L, payload#532]
+Arguments: hashpartitioning(account_id#530L, 2000), ENSURE_REQUIREMENTS, [plan_id=1742]
+
+(4) Sort [codegen id : 2]
+Input [4]: [id#529L, account_id#530L, event_seq#531L, payload#532]
+Arguments: [account_id#530L ASC NULLS FIRST, event_seq#531L ASC NULLS FIRST, id#529L ASC NULLS FIRST], false, 0
+
+(5) Window
+Input [4]: [id#529L, account_id#530L, event_seq#531L, payload#532]
+Arguments: [lag(event_seq#531L, -1, null) windowspecdefinition(account_id#530L, event_seq#531L ASC NULLS FIRST, id#529L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS prev#534L], [account_id#530L], [event_seq#531L ASC NULLS FIRST, id#529L ASC NULLS FIRST]
+
+(6) Filter [codegen id : 3]
+Input [5]: [id#529L, account_id#530L, event_seq#531L, payload#532, prev#534L]
+Condition : (isnull(prev#534L) OR ((event_seq#531L - prev#534L) > 1000))
+
+(7) Project [codegen id : 3]
+Output [2]: [event_seq#531L, payload#532]
+Input [5]: [id#529L, account_id#530L, event_seq#531L, payload#532, prev#534L]
+
+(8) HashAggregate [codegen id : 3]
+Input [2]: [event_seq#531L, payload#532]
+Keys: []
+Functions [3]: [partial_count(1), partial_sum(event_seq#531L), partial_sum(length(payload#532))]
+Aggregate Attributes [3]: [count#546L, sum#547L, sum#548L]
+Results [3]: [count#549L, sum#550L, sum#551L]
+
+(9) Exchange
+Input [3]: [count#549L, sum#550L, sum#551L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1752]
+
+(10) HashAggregate [codegen id : 4]
+Input [3]: [count#549L, sum#550L, sum#551L]
+Keys: []
+Functions [3]: [count(1), sum(event_seq#531L), sum(length(payload#532))]
+Aggregate Attributes [3]: [count(1)#543L, sum(event_seq#531L)#544L, sum(length(payload#532))#545L]
+Results [3]: [count(1)#543L AS n#535L, sum(event_seq#531L)#544L AS seq#536L, sum(length(payload#532))#545L AS len#537L]
+

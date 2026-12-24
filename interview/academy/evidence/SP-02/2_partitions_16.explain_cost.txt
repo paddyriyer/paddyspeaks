@@ -1,0 +1,19 @@
+== Optimized Logical Plan ==
+Aggregate [count(1) AS n#310L, sum(event_seq#306L) AS seq#311L, sum(length(payload#307)) AS len#312L], Statistics(sizeInBytes=32.0 B, rowCount=1)
++- Project [event_seq#306L, payload#307], Statistics(sizeInBytes=397.7 MiB)
+   +- Filter (isnull(prev#309L) OR ((event_seq#306L - prev#309L) > 1000)), Statistics(sizeInBytes=662.8 MiB)
+      +- Window [lag(event_seq#306L, -1, null) windowspecdefinition(account_id#305L, event_seq#306L ASC NULLS FIRST, id#304L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS prev#309L], [account_id#305L], [event_seq#306L ASC NULLS FIRST, id#304L ASC NULLS FIRST], Statistics(sizeInBytes=662.8 MiB)
+         +- Relation [id#304L,account_id#305L,event_seq#306L,payload#307] parquet, Statistics(sizeInBytes=574.5 MiB)
+
+== Physical Plan ==
+*(4) HashAggregate(keys=[], functions=[count(1), sum(event_seq#306L), sum(length(payload#307))], output=[n#310L, seq#311L, len#312L])
++- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1050]
+   +- *(3) HashAggregate(keys=[], functions=[partial_count(1), partial_sum(event_seq#306L), partial_sum(length(payload#307))], output=[count#324L, sum#325L, sum#326L])
+      +- *(3) Project [event_seq#306L, payload#307]
+         +- *(3) Filter (isnull(prev#309L) OR ((event_seq#306L - prev#309L) > 1000))
+            +- Window [lag(event_seq#306L, -1, null) windowspecdefinition(account_id#305L, event_seq#306L ASC NULLS FIRST, id#304L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS prev#309L], [account_id#305L], [event_seq#306L ASC NULLS FIRST, id#304L ASC NULLS FIRST]
+               +- *(2) Sort [account_id#305L ASC NULLS FIRST, event_seq#306L ASC NULLS FIRST, id#304L ASC NULLS FIRST], false, 0
+                  +- Exchange hashpartitioning(account_id#305L, 16), ENSURE_REQUIREMENTS, [plan_id=1040]
+                     +- *(1) ColumnarToRow
+                        +- FileScan parquet [id#304L,account_id#305L,event_seq#306L,payload#307] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../sp02_wide], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<id:bigint,account_id:bigint,event_seq:bigint,payload:string>
+

@@ -1,0 +1,106 @@
+== Physical Plan ==
+* HashAggregate (17)
++- Exchange (16)
+   +- * HashAggregate (15)
+      +- * Project (14)
+         +- * SortMergeJoin Inner (13)
+            :- * Sort (7)
+            :  +- * HashAggregate (6)
+            :     +- Exchange (5)
+            :        +- * HashAggregate (4)
+            :           +- * Filter (3)
+            :              +- * ColumnarToRow (2)
+            :                 +- Scan parquet  (1)
+            +- * Sort (12)
+               +- Exchange (11)
+                  +- * Filter (10)
+                     +- * ColumnarToRow (9)
+                        +- Scan parquet  (8)
+
+
+(1) Scan parquet 
+Output [3]: [customer_id#1644L, amount#1645, payload#1646]
+Batched: true
+Location: InMemoryFileIndex [file:/.../sp01_fact3]
+PushedFilters: [IsNotNull(customer_id)]
+ReadSchema: struct<customer_id:bigint,amount:decimal(10,2),payload:string>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [3]: [customer_id#1644L, amount#1645, payload#1646]
+
+(3) Filter [codegen id : 1]
+Input [3]: [customer_id#1644L, amount#1645, payload#1646]
+Condition : isnotnull(customer_id#1644L)
+
+(4) HashAggregate [codegen id : 1]
+Input [3]: [customer_id#1644L, amount#1645, payload#1646]
+Keys [1]: [customer_id#1644L]
+Functions [3]: [partial_count(1), partial_sum(amount#1645), partial_sum(length(payload#1646))]
+Aggregate Attributes [4]: [count#1682L, sum#1683, isEmpty#1684, sum#1685L]
+Results [5]: [customer_id#1644L, count#1686L, sum#1687, isEmpty#1688, sum#1689L]
+
+(5) Exchange
+Input [5]: [customer_id#1644L, count#1686L, sum#1687, isEmpty#1688, sum#1689L]
+Arguments: hashpartitioning(customer_id#1644L, 32), ENSURE_REQUIREMENTS, [plan_id=6677]
+
+(6) HashAggregate [codegen id : 2]
+Input [5]: [customer_id#1644L, count#1686L, sum#1687, isEmpty#1688, sum#1689L]
+Keys [1]: [customer_id#1644L]
+Functions [3]: [count(1), sum(amount#1645), sum(length(payload#1646))]
+Aggregate Attributes [3]: [count(1)#1654L, sum(amount#1645)#1655, sum(length(payload#1646))#1656L]
+Results [4]: [customer_id#1644L, count(1)#1654L AS n#1647L, sum(amount#1645)#1655 AS s#1648, sum(length(payload#1646))#1656L AS l#1649L]
+
+(7) Sort [codegen id : 2]
+Input [4]: [customer_id#1644L, n#1647L, s#1648, l#1649L]
+Arguments: [customer_id#1644L ASC NULLS FIRST], false, 0
+
+(8) Scan parquet 
+Output [3]: [customer_id#1658L, region#1659, email_hash#1660]
+Batched: true
+Location: InMemoryFileIndex [file:/.../sp01_dim2]
+PushedFilters: [IsNotNull(customer_id)]
+ReadSchema: struct<customer_id:bigint,region:string,email_hash:string>
+
+(9) ColumnarToRow [codegen id : 3]
+Input [3]: [customer_id#1658L, region#1659, email_hash#1660]
+
+(10) Filter [codegen id : 3]
+Input [3]: [customer_id#1658L, region#1659, email_hash#1660]
+Condition : isnotnull(customer_id#1658L)
+
+(11) Exchange
+Input [3]: [customer_id#1658L, region#1659, email_hash#1660]
+Arguments: hashpartitioning(customer_id#1658L, 32), ENSURE_REQUIREMENTS, [plan_id=6687]
+
+(12) Sort [codegen id : 4]
+Input [3]: [customer_id#1658L, region#1659, email_hash#1660]
+Arguments: [customer_id#1658L ASC NULLS FIRST], false, 0
+
+(13) SortMergeJoin [codegen id : 5]
+Left keys [1]: [customer_id#1644L]
+Right keys [1]: [customer_id#1658L]
+Join type: Inner
+Join condition: None
+
+(14) Project [codegen id : 5]
+Output [5]: [n#1647L, s#1648, l#1649L, region#1659, email_hash#1660]
+Input [7]: [customer_id#1644L, n#1647L, s#1648, l#1649L, customer_id#1658L, region#1659, email_hash#1660]
+
+(15) HashAggregate [codegen id : 5]
+Input [5]: [n#1647L, s#1648, l#1649L, region#1659, email_hash#1660]
+Keys [1]: [region#1659]
+Functions [3]: [partial_sum(n#1647L), partial_sum(s#1648), partial_sum((l#1649L + (n#1647L * cast(length(email_hash#1660) as bigint))))]
+Aggregate Attributes [4]: [sum#1674L, sum#1675, isEmpty#1676, sum#1677L]
+Results [5]: [region#1659, sum#1678L, sum#1679, isEmpty#1680, sum#1681L]
+
+(16) Exchange
+Input [5]: [region#1659, sum#1678L, sum#1679, isEmpty#1680, sum#1681L]
+Arguments: hashpartitioning(region#1659, 32), ENSURE_REQUIREMENTS, [plan_id=6696]
+
+(17) HashAggregate [codegen id : 6]
+Input [5]: [region#1659, sum#1678L, sum#1679, isEmpty#1680, sum#1681L]
+Keys [1]: [region#1659]
+Functions [3]: [sum(n#1647L), sum(s#1648), sum((l#1649L + (n#1647L * cast(length(email_hash#1660) as bigint))))]
+Aggregate Attributes [3]: [sum(n#1647L)#1671L, sum(s#1648)#1672, sum((l#1649L + (n#1647L * cast(length(email_hash#1660) as bigint))))#1673L]
+Results [4]: [region#1659, sum(n#1647L)#1671L AS n#1662L, sum(s#1648)#1672 AS sales#1663, sum((l#1649L + (n#1647L * cast(length(email_hash#1660) as bigint))))#1673L AS chk#1664L]
+

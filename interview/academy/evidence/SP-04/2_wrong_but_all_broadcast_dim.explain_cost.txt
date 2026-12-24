@@ -1,0 +1,43 @@
+== Optimized Logical Plan ==
+Aggregate [sum(amount#3) AS sales#313, sum(refund_amount#9) AS refunds#314, sum(qty#6) AS qty#315L], Statistics(sizeInBytes=48.0 B, rowCount=1)
++- Project [amount#3, qty#6, refund_amount#9], Statistics(sizeInBytes=2.60E+24 B)
+   +- Join Inner, (((customer_id#10L = customer_id#1L) AND (order_date#2 >= valid_from#12)) AND (order_date#2 < valid_to#13)), rightHint=(strategy=broadcast), Statistics(sizeInBytes=5.21E+24 B)
+      :- Project [customer_id#1L, order_date#2, amount#3, qty#6, refund_amount#9], Statistics(sizeInBytes=108.3 EiB)
+      :  +- Join Inner, (line_id#0L = line_id#7L), Statistics(sizeInBytes=151.7 EiB)
+      :     :- Project [line_id#0L, customer_id#1L, order_date#2, amount#3, qty#6], Statistics(sizeInBytes=26.1 TiB)
+      :     :  +- Join Inner, (line_id#0L = line_id#4L), Statistics(sizeInBytes=31.3 TiB)
+      :     :     :- Filter (isnotnull(line_id#0L) AND (isnotnull(customer_id#1L) AND isnotnull(order_date#2))), Statistics(sizeInBytes=5.5 MiB)
+      :     :     :  +- Relation [line_id#0L,customer_id#1L,order_date#2,amount#3] parquet, Statistics(sizeInBytes=5.5 MiB)
+      :     :     +- Project [line_id#4L, qty#6], Statistics(sizeInBytes=5.7 MiB)
+      :     :        +- Filter isnotnull(line_id#4L), Statistics(sizeInBytes=6.8 MiB)
+      :     :           +- Relation [line_id#4L,shipment_no#5,qty#6] parquet, Statistics(sizeInBytes=6.8 MiB)
+      :     +- Project [line_id#7L, refund_amount#9], Statistics(sizeInBytes=5.8 MiB)
+      :        +- Filter isnotnull(line_id#7L), Statistics(sizeInBytes=6.8 MiB)
+      :           +- Relation [line_id#7L,refund_no#8,refund_amount#9] parquet, Statistics(sizeInBytes=6.8 MiB)
+      +- Project [customer_id#10L, valid_from#12, valid_to#13], Statistics(sizeInBytes=40.7 KiB)
+         +- Filter ((isnotnull(customer_id#10L) AND isnotnull(valid_from#12)) AND isnotnull(valid_to#13)), Statistics(sizeInBytes=74.7 KiB)
+            +- Relation [customer_id#10L,region#11,valid_from#12,valid_to#13] parquet, Statistics(sizeInBytes=74.7 KiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[sum(amount#3), sum(refund_amount#9), sum(qty#6)], output=[sales#313, refunds#314, qty#315L])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=3112]
+      +- HashAggregate(keys=[], functions=[partial_sum(amount#3), partial_sum(refund_amount#9), partial_sum(qty#6)], output=[sum#324, isEmpty#325, sum#326, isEmpty#327, sum#328L])
+         +- Project [amount#3, qty#6, refund_amount#9]
+            +- BroadcastHashJoin [customer_id#1L], [customer_id#10L], Inner, BuildRight, ((order_date#2 >= valid_from#12) AND (order_date#2 < valid_to#13)), false, false
+               :- Project [customer_id#1L, order_date#2, amount#3, qty#6, refund_amount#9]
+               :  +- BroadcastHashJoin [line_id#0L], [line_id#7L], Inner, BuildRight, false, false
+               :     :- Project [line_id#0L, customer_id#1L, order_date#2, amount#3, qty#6]
+               :     :  +- BroadcastHashJoin [line_id#0L], [line_id#4L], Inner, BuildLeft, false, false
+               :     :     :- BroadcastExchange HashedRelationBroadcastMode(List(input[0, bigint, false]),false), [plan_id=3099]
+               :     :     :  +- Filter ((isnotnull(line_id#0L) AND isnotnull(customer_id#1L)) AND isnotnull(order_date#2))
+               :     :     :     +- FileScan parquet [line_id#0L,customer_id#1L,order_date#2,amount#3] Batched: true, DataFilters: [isnotnull(line_id#0L), isnotnull(customer_id#1L), isnotnull(order_date#2)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../sp04_line], PartitionFilters: [], PushedFilters: [IsNotNull(line_id), IsNotNull(customer_id), IsNotNull(order_date)], ReadSchema: struct<line_id:bigint,customer_id:bigint,order_date:date,amount:decimal(12,2)>
+               :     :     +- Filter isnotnull(line_id#4L)
+               :     :        +- FileScan parquet [line_id#4L,qty#6] Batched: true, DataFilters: [isnotnull(line_id#4L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../sp04_ship], PartitionFilters: [], PushedFilters: [IsNotNull(line_id)], ReadSchema: struct<line_id:bigint,qty:int>
+               :     +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, bigint, false]),false), [plan_id=3103]
+               :        +- Filter isnotnull(line_id#7L)
+               :           +- FileScan parquet [line_id#7L,refund_amount#9] Batched: true, DataFilters: [isnotnull(line_id#7L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../sp04_refund], PartitionFilters: [], PushedFilters: [IsNotNull(line_id)], ReadSchema: struct<line_id:bigint,refund_amount:decimal(12,2)>
+               +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, bigint, false]),false), [plan_id=3107]
+                  +- Filter ((isnotnull(customer_id#10L) AND isnotnull(valid_from#12)) AND isnotnull(valid_to#13))
+                     +- FileScan parquet [customer_id#10L,valid_from#12,valid_to#13] Batched: true, DataFilters: [isnotnull(customer_id#10L), isnotnull(valid_from#12), isnotnull(valid_to#13)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../sp04_cust], PartitionFilters: [], PushedFilters: [IsNotNull(customer_id), IsNotNull(valid_from), IsNotNull(valid_to)], ReadSchema: struct<customer_id:bigint,valid_from:date,valid_to:date>
+

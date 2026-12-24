@@ -1,0 +1,32 @@
+== Optimized Logical Plan ==
+Aggregate [region#1025], [region#1025, count(1) AS n#1031L, sum(amount#1020) AS sales#1032, sum(length(concat(payload#1021, email_hash#1026))) AS chk#1033L], Statistics(sizeInBytes=1691.1 TiB)
++- Project [amount#1020, payload#1021, region#1025, email_hash#1026], Statistics(sizeInBytes=2.1 PiB)
+   +- Join Inner, ((customer_id#1019L = customer_id#1024L) AND (salt#1023L = salt#1030L)), Statistics(sizeInBytes=3.0 PiB)
+      :- Project [customer_id#1019L, amount#1020, payload#1021, (((xxhash64(order_id#1018L, 42) % 16) + 16) % 16) AS salt#1023L], Statistics(sizeInBytes=213.8 MiB)
+      :  +- Filter (isnotnull(customer_id#1019L) AND isnotnull((((xxhash64(order_id#1018L, 42) % 16) + 16) % 16))), Statistics(sizeInBytes=213.8 MiB)
+      :     +- Relation [order_id#1018L,customer_id#1019L,amount#1020,payload#1021] parquet, Statistics(sizeInBytes=213.8 MiB)
+      +- Project [customer_id#1024L, region#1025, email_hash#1026, cast(salt#1029 as bigint) AS salt#1030L], Statistics(sizeInBytes=14.2 MiB)
+         +- Generate explode(org.apache.spark.sql.catalyst.expressions.UnsafeArrayData@f1dd012b), false, [salt#1029], Statistics(sizeInBytes=13.3 MiB)
+            +- Filter isnotnull(customer_id#1024L), Statistics(sizeInBytes=13.3 MiB)
+               +- Relation [customer_id#1024L,region#1025,email_hash#1026] parquet, Statistics(sizeInBytes=13.3 MiB)
+
+== Physical Plan ==
+*(6) HashAggregate(keys=[region#1025], functions=[count(1), sum(amount#1020), sum(length(concat(payload#1021, email_hash#1026)))], output=[region#1025, n#1031L, sales#1032, chk#1033L])
++- Exchange hashpartitioning(region#1025, 32), ENSURE_REQUIREMENTS, [plan_id=4210]
+   +- *(5) HashAggregate(keys=[region#1025], functions=[partial_count(1), partial_sum(amount#1020), partial_sum(length(concat(payload#1021, email_hash#1026)))], output=[region#1025, count#1048L, sum#1049, isEmpty#1050, sum#1051L])
+      +- *(5) Project [amount#1020, payload#1021, region#1025, email_hash#1026]
+         +- *(5) SortMergeJoin [customer_id#1019L, salt#1023L], [customer_id#1024L, salt#1030L], Inner
+            :- *(2) Sort [customer_id#1019L ASC NULLS FIRST, salt#1023L ASC NULLS FIRST], false, 0
+            :  +- Exchange hashpartitioning(customer_id#1019L, salt#1023L, 32), ENSURE_REQUIREMENTS, [plan_id=4190]
+            :     +- *(1) Project [customer_id#1019L, amount#1020, payload#1021, (((xxhash64(order_id#1018L, 42) % 16) + 16) % 16) AS salt#1023L]
+            :        +- *(1) Filter (isnotnull(customer_id#1019L) AND isnotnull((((xxhash64(order_id#1018L, 42) % 16) + 16) % 16)))
+            :           +- *(1) ColumnarToRow
+            :              +- FileScan parquet [order_id#1018L,customer_id#1019L,amount#1020,payload#1021] Batched: true, DataFilters: [isnotnull(customer_id#1019L), isnotnull((((xxhash64(order_id#1018L, 42) % 16) + 16) % 16))], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../sp01_fact3], PartitionFilters: [], PushedFilters: [IsNotNull(customer_id)], ReadSchema: struct<order_id:bigint,customer_id:bigint,amount:decimal(10,2),payload:string>
+            +- *(4) Sort [customer_id#1024L ASC NULLS FIRST, salt#1030L ASC NULLS FIRST], false, 0
+               +- Exchange hashpartitioning(customer_id#1024L, salt#1030L, 32), ENSURE_REQUIREMENTS, [plan_id=4201]
+                  +- *(3) Project [customer_id#1024L, region#1025, email_hash#1026, cast(salt#1029 as bigint) AS salt#1030L]
+                     +- *(3) Generate explode(org.apache.spark.sql.catalyst.expressions.UnsafeArrayData@f1dd012b), [customer_id#1024L, region#1025, email_hash#1026], false, [salt#1029]
+                        +- *(3) Filter isnotnull(customer_id#1024L)
+                           +- *(3) ColumnarToRow
+                              +- FileScan parquet [customer_id#1024L,region#1025,email_hash#1026] Batched: true, DataFilters: [isnotnull(customer_id#1024L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../sp01_dim2], PartitionFilters: [], PushedFilters: [IsNotNull(customer_id)], ReadSchema: struct<customer_id:bigint,region:string,email_hash:string>
+

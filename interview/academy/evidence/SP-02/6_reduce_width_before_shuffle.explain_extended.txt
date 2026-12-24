@@ -1,0 +1,41 @@
+== Parsed Logical Plan ==
+'Aggregate ['count(*) AS n#896, 'sum('event_seq) AS seq#897, 'sum('payload) AS len#898]
++- Filter (isnull(prev#895L) OR ((event_seq#891L - prev#895L) > cast(1000 as bigint)))
+   +- Project [id#889L, account_id#890L, event_seq#891L, payload#893, prev#895L]
+      +- Project [id#889L, account_id#890L, event_seq#891L, payload#893, prev#895L, prev#895L]
+         +- Window [lag(event_seq#891L, -1, null) windowspecdefinition(account_id#890L, event_seq#891L ASC NULLS FIRST, id#889L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS prev#895L], [account_id#890L], [event_seq#891L ASC NULLS FIRST, id#889L ASC NULLS FIRST]
+            +- Project [id#889L, account_id#890L, event_seq#891L, payload#893]
+               +- Project [id#889L, account_id#890L, event_seq#891L, length(payload#892) AS payload#893]
+                  +- Relation [id#889L,account_id#890L,event_seq#891L,payload#892] parquet
+
+== Analyzed Logical Plan ==
+n: bigint, seq: bigint, len: bigint
+Aggregate [count(1) AS n#896L, sum(event_seq#891L) AS seq#897L, sum(payload#893) AS len#898L]
++- Filter (isnull(prev#895L) OR ((event_seq#891L - prev#895L) > cast(1000 as bigint)))
+   +- Project [id#889L, account_id#890L, event_seq#891L, payload#893, prev#895L]
+      +- Project [id#889L, account_id#890L, event_seq#891L, payload#893, prev#895L, prev#895L]
+         +- Window [lag(event_seq#891L, -1, null) windowspecdefinition(account_id#890L, event_seq#891L ASC NULLS FIRST, id#889L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS prev#895L], [account_id#890L], [event_seq#891L ASC NULLS FIRST, id#889L ASC NULLS FIRST]
+            +- Project [id#889L, account_id#890L, event_seq#891L, payload#893]
+               +- Project [id#889L, account_id#890L, event_seq#891L, length(payload#892) AS payload#893]
+                  +- Relation [id#889L,account_id#890L,event_seq#891L,payload#892] parquet
+
+== Optimized Logical Plan ==
+Aggregate [count(1) AS n#896L, sum(event_seq#891L) AS seq#897L, sum(payload#893) AS len#898L]
++- Project [event_seq#891L, payload#893]
+   +- Filter (isnull(prev#895L) OR ((event_seq#891L - prev#895L) > 1000))
+      +- Window [lag(event_seq#891L, -1, null) windowspecdefinition(account_id#890L, event_seq#891L ASC NULLS FIRST, id#889L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS prev#895L], [account_id#890L], [event_seq#891L ASC NULLS FIRST, id#889L ASC NULLS FIRST]
+         +- Project [id#889L, account_id#890L, event_seq#891L, length(payload#892) AS payload#893]
+            +- Relation [id#889L,account_id#890L,event_seq#891L,payload#892] parquet
+
+== Physical Plan ==
+*(4) HashAggregate(keys=[], functions=[count(1), sum(event_seq#891L), sum(payload#893)], output=[n#896L, seq#897L, len#898L])
++- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=2917]
+   +- *(3) HashAggregate(keys=[], functions=[partial_count(1), partial_sum(event_seq#891L), partial_sum(payload#893)], output=[count#910L, sum#911L, sum#912L])
+      +- *(3) Project [event_seq#891L, payload#893]
+         +- *(3) Filter (isnull(prev#895L) OR ((event_seq#891L - prev#895L) > 1000))
+            +- Window [lag(event_seq#891L, -1, null) windowspecdefinition(account_id#890L, event_seq#891L ASC NULLS FIRST, id#889L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS prev#895L], [account_id#890L], [event_seq#891L ASC NULLS FIRST, id#889L ASC NULLS FIRST]
+               +- *(2) Sort [account_id#890L ASC NULLS FIRST, event_seq#891L ASC NULLS FIRST, id#889L ASC NULLS FIRST], false, 0
+                  +- Exchange hashpartitioning(account_id#890L, 4), ENSURE_REQUIREMENTS, [plan_id=2907]
+                     +- *(1) Project [id#889L, account_id#890L, event_seq#891L, length(payload#892) AS payload#893]
+                        +- *(1) ColumnarToRow
+                           +- FileScan parquet [id#889L,account_id#890L,event_seq#891L,payload#892] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../sp02_wide], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<id:bigint,account_id:bigint,event_seq:bigint,payload:string>

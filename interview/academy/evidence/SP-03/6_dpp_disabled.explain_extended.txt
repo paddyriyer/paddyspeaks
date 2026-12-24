@@ -1,0 +1,46 @@
+== Parsed Logical Plan ==
+'Aggregate [unresolvedordinal(1)], [('user_id % 10) AS bucket#778, 'count(1) AS n#779, 'sum('amount) AS amt#780]
++- 'Filter ('d.promo_code = VALENTINE)
+   +- 'Join Inner, ('e.event_date = 'd.event_date)
+      :- 'SubqueryAlias e
+      :  +- 'UnresolvedRelation [events], [], false
+      +- 'SubqueryAlias d
+         +- 'UnresolvedRelation [dim_date], [], false
+
+== Analyzed Logical Plan ==
+bucket: bigint, n: bigint, amt: decimal(20,2)
+Aggregate [(user_id#15L % cast(10 as bigint))], [(user_id#15L % cast(10 as bigint)) AS bucket#778L, count(1) AS n#779L, sum(amount#16) AS amt#780]
++- Filter (promo_code#21 = VALENTINE)
+   +- Join Inner, (event_date#18 = event_date#19)
+      :- SubqueryAlias e
+      :  +- SubqueryAlias events
+      :     +- View (`events`, [event_id#13L, event_ts#14, user_id#15L, amount#16, payload#17, event_date#18])
+      :        +- Relation [event_id#13L,event_ts#14,user_id#15L,amount#16,payload#17,event_date#18] parquet
+      +- SubqueryAlias d
+         +- SubqueryAlias dim_date
+            +- View (`dim_date`, [event_date#19, is_promo_day#20, promo_code#21])
+               +- Relation [event_date#19,is_promo_day#20,promo_code#21] parquet
+
+== Optimized Logical Plan ==
+Aggregate [_groupingexpression#783L], [_groupingexpression#783L AS bucket#778L, count(1) AS n#779L, sum(amount#16) AS amt#780]
++- Project [amount#16, (user_id#15L % 10) AS _groupingexpression#783L]
+   +- Join Inner, (event_date#18 = event_date#19)
+      :- Project [user_id#15L, amount#16, event_date#18]
+      :  +- Filter isnotnull(event_date#18)
+      :     +- Relation [event_id#13L,event_ts#14,user_id#15L,amount#16,payload#17,event_date#18] parquet
+      +- Project [event_date#19]
+         +- Filter ((isnotnull(promo_code#21) AND (promo_code#21 = VALENTINE)) AND isnotnull(event_date#19))
+            +- Relation [event_date#19,is_promo_day#20,promo_code#21] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[_groupingexpression#783L], functions=[count(1), sum(amount#16)], output=[bucket#778L, n#779L, amt#780])
+   +- Exchange hashpartitioning(_groupingexpression#783L, 8), ENSURE_REQUIREMENTS, [plan_id=3862]
+      +- HashAggregate(keys=[_groupingexpression#783L], functions=[partial_count(1), partial_sum(amount#16)], output=[_groupingexpression#783L, count#787L, sum#788, isEmpty#789])
+         +- Project [amount#16, (user_id#15L % 10) AS _groupingexpression#783L]
+            +- BroadcastHashJoin [event_date#18], [event_date#19], Inner, BuildRight, false, false
+               :- FileScan parquet [user_id#15L,amount#16,event_date#18] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../sp03_events], PartitionFilters: [isnotnull(event_date#18)], PushedFilters: [], ReadSchema: struct<user_id:bigint,amount:decimal(10,2)>
+               +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, date, true]),false), [plan_id=3857]
+                  +- Project [event_date#19]
+                     +- Filter ((isnotnull(promo_code#21) AND (promo_code#21 = VALENTINE)) AND isnotnull(event_date#19))
+                        +- FileScan parquet [event_date#19,promo_code#21] Batched: true, DataFilters: [isnotnull(promo_code#21), (promo_code#21 = VALENTINE), isnotnull(event_date#19)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../sp03_date_v2], PartitionFilters: [], PushedFilters: [IsNotNull(promo_code), EqualTo(promo_code,VALENTINE), IsNotNull(event_date)], ReadSchema: struct<event_date:date,promo_code:string>

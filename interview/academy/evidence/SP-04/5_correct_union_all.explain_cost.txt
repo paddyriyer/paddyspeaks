@@ -1,0 +1,23 @@
+== Optimized Logical Plan ==
+Aggregate [sum(sales#987) AS sales#990, sum(refunds#988) AS refunds#991, sum(qty#989) AS qty#992L], Statistics(sizeInBytes=48.0 B, rowCount=1)
++- Union false, false, Statistics(sizeInBytes=19.0 MiB)
+   :- Project [amount#3 AS sales#987, 0.00 AS refunds#988, 0 AS qty#989], Statistics(sizeInBytes=4.3 MiB)
+   :  +- Relation [line_id#0L,customer_id#1L,order_date#2,amount#3] parquet, Statistics(sizeInBytes=5.5 MiB)
+   :- Project [0.00 AS 0#997, refund_amount#9, 0 AS 0#994], Statistics(sizeInBytes=6.8 MiB)
+   :  +- Relation [line_id#7L,refund_no#8,refund_amount#9] parquet, Statistics(sizeInBytes=6.8 MiB)
+   +- Project [0.00 AS 0#998, 0.00 AS 0#999, qty#6], Statistics(sizeInBytes=7.9 MiB)
+      +- Relation [line_id#4L,shipment_no#5,qty#6] parquet, Statistics(sizeInBytes=6.8 MiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[sum(sales#987), sum(refunds#988), sum(qty#989)], output=[sales#990, refunds#991, qty#992L])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=8020]
+      +- HashAggregate(keys=[], functions=[partial_sum(sales#987), partial_sum(refunds#988), partial_sum(qty#989)], output=[sum#1008, isEmpty#1009, sum#1010, isEmpty#1011, sum#1012L])
+         +- Union
+            :- Project [amount#3 AS sales#987, 0.00 AS refunds#988, 0 AS qty#989]
+            :  +- FileScan parquet [amount#3] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../sp04_line], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<amount:decimal(12,2)>
+            :- Project [0.00 AS 0#997, refund_amount#9, 0 AS 0#994]
+            :  +- FileScan parquet [refund_amount#9] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../sp04_refund], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<refund_amount:decimal(12,2)>
+            +- Project [0.00 AS 0#998, 0.00 AS 0#999, qty#6]
+               +- FileScan parquet [qty#6] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../sp04_ship], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<qty:int>
+

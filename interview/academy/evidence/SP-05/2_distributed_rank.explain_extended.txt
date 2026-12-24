@@ -1,0 +1,89 @@
+== Parsed Logical Plan ==
+'Aggregate ['count(*) AS n#344, 'sum('`*`('rn, '`%`('sale_id, 97))) AS chk#345]
++- Project [pid#324, sale_id#319L, store_id#320L, revenue#321L, note#322, lrn#325, off#334L, (cast(lrn#325 as bigint) + off#334L) AS rn#343L]
+   +- Project [pid#324, sale_id#319L, store_id#320L, revenue#321L, note#322, lrn#325, off#334L]
+      +- Join Inner, (pid#324 = pid#341)
+         :- Project [sale_id#319L, store_id#320L, revenue#321L, note#322, pid#324, lrn#325]
+         :  +- Project [sale_id#319L, store_id#320L, revenue#321L, note#322, pid#324, lrn#325, lrn#325]
+         :     +- Window [row_number() windowspecdefinition(pid#324, revenue#321L DESC NULLS LAST, sale_id#319L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS lrn#325], [pid#324], [revenue#321L DESC NULLS LAST, sale_id#319L ASC NULLS FIRST]
+         :        +- Project [sale_id#319L, store_id#320L, revenue#321L, note#322, pid#324]
+         :           +- Project [sale_id#319L, store_id#320L, revenue#321L, note#322, SPARK_PARTITION_ID() AS pid#324]
+         :              +- RepartitionByExpression [revenue#321L DESC NULLS LAST, sale_id#319L ASC NULLS FIRST], 16
+         :                 +- Relation [sale_id#319L,store_id#320L,revenue#321L,note#322] parquet
+         +- ResolvedHint (strategy=broadcast)
+            +- Project [pid#341, off#334L]
+               +- Project [pid#341, count#327L, off#334L]
+                  +- Project [pid#341, count#327L, _we0#336L, coalesce(_we0#336L, cast(0 as bigint)) AS off#334L]
+                     +- Window [sum(count#327L) windowspecdefinition(pid#341 ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), -1)) AS _we0#336L], [pid#341 ASC NULLS FIRST]
+                        +- Project [pid#341, count#327L]
+                           +- Aggregate [pid#341], [pid#341, count(1) AS count#327L]
+                              +- Project [sale_id#337L, store_id#338L, revenue#339L, note#340, SPARK_PARTITION_ID() AS pid#341]
+                                 +- RepartitionByExpression [revenue#339L DESC NULLS LAST, sale_id#337L ASC NULLS FIRST], 16
+                                    +- Relation [sale_id#337L,store_id#338L,revenue#339L,note#340] parquet
+
+== Analyzed Logical Plan ==
+n: bigint, chk: bigint
+Aggregate [count(1) AS n#344L, sum((rn#343L * (sale_id#319L % cast(97 as bigint)))) AS chk#345L]
++- Project [pid#324, sale_id#319L, store_id#320L, revenue#321L, note#322, lrn#325, off#334L, (cast(lrn#325 as bigint) + off#334L) AS rn#343L]
+   +- Project [pid#324, sale_id#319L, store_id#320L, revenue#321L, note#322, lrn#325, off#334L]
+      +- Join Inner, (pid#324 = pid#341)
+         :- Project [sale_id#319L, store_id#320L, revenue#321L, note#322, pid#324, lrn#325]
+         :  +- Project [sale_id#319L, store_id#320L, revenue#321L, note#322, pid#324, lrn#325, lrn#325]
+         :     +- Window [row_number() windowspecdefinition(pid#324, revenue#321L DESC NULLS LAST, sale_id#319L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS lrn#325], [pid#324], [revenue#321L DESC NULLS LAST, sale_id#319L ASC NULLS FIRST]
+         :        +- Project [sale_id#319L, store_id#320L, revenue#321L, note#322, pid#324]
+         :           +- Project [sale_id#319L, store_id#320L, revenue#321L, note#322, SPARK_PARTITION_ID() AS pid#324]
+         :              +- RepartitionByExpression [revenue#321L DESC NULLS LAST, sale_id#319L ASC NULLS FIRST], 16
+         :                 +- Relation [sale_id#319L,store_id#320L,revenue#321L,note#322] parquet
+         +- ResolvedHint (strategy=broadcast)
+            +- Project [pid#341, off#334L]
+               +- Project [pid#341, count#327L, off#334L]
+                  +- Project [pid#341, count#327L, _we0#336L, coalesce(_we0#336L, cast(0 as bigint)) AS off#334L]
+                     +- Window [sum(count#327L) windowspecdefinition(pid#341 ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), -1)) AS _we0#336L], [pid#341 ASC NULLS FIRST]
+                        +- Project [pid#341, count#327L]
+                           +- Aggregate [pid#341], [pid#341, count(1) AS count#327L]
+                              +- Project [sale_id#337L, store_id#338L, revenue#339L, note#340, SPARK_PARTITION_ID() AS pid#341]
+                                 +- RepartitionByExpression [revenue#339L DESC NULLS LAST, sale_id#337L ASC NULLS FIRST], 16
+                                    +- Relation [sale_id#337L,store_id#338L,revenue#339L,note#340] parquet
+
+== Optimized Logical Plan ==
+Aggregate [count(1) AS n#344L, sum((rn#343L * (sale_id#319L % 97))) AS chk#345L]
++- Project [sale_id#319L, (cast(lrn#325 as bigint) + off#334L) AS rn#343L]
+   +- Join Inner, (pid#324 = pid#341), rightHint=(strategy=broadcast)
+      :- Project [sale_id#319L, pid#324, lrn#325]
+      :  +- Window [row_number() windowspecdefinition(pid#324, revenue#321L DESC NULLS LAST, sale_id#319L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS lrn#325], [pid#324], [revenue#321L DESC NULLS LAST, sale_id#319L ASC NULLS FIRST]
+      :     +- Project [sale_id#319L, revenue#321L, SPARK_PARTITION_ID() AS pid#324]
+      :        +- RepartitionByExpression [revenue#321L DESC NULLS LAST, sale_id#319L ASC NULLS FIRST], 16
+      :           +- Project [sale_id#319L, revenue#321L]
+      :              +- Relation [sale_id#319L,store_id#320L,revenue#321L,note#322] parquet
+      +- Project [pid#341, coalesce(_we0#336L, 0) AS off#334L]
+         +- Window [sum(count#327L) windowspecdefinition(pid#341 ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), -1)) AS _we0#336L], [pid#341 ASC NULLS FIRST]
+            +- Aggregate [pid#341], [pid#341, count(1) AS count#327L]
+               +- Project [SPARK_PARTITION_ID() AS pid#341]
+                  +- RepartitionByExpression [revenue#339L DESC NULLS LAST, sale_id#337L ASC NULLS FIRST], 16
+                     +- Project [sale_id#337L, revenue#339L]
+                        +- Relation [sale_id#337L,store_id#338L,revenue#339L,note#340] parquet
+
+== Physical Plan ==
+*(10) HashAggregate(keys=[], functions=[count(1), sum((rn#343L * (sale_id#319L % 97)))], output=[n#344L, chk#345L])
++- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1516]
+   +- *(9) HashAggregate(keys=[], functions=[partial_count(1), partial_sum((rn#343L * (sale_id#319L % 97)))], output=[count#358L, sum#359L])
+      +- *(9) Project [sale_id#319L, (cast(lrn#325 as bigint) + off#334L) AS rn#343L]
+         +- *(9) BroadcastHashJoin [pid#324], [pid#341], Inner, BuildRight, false, false
+            :- *(9) Project [sale_id#319L, pid#324, lrn#325]
+            :  +- Window [row_number() windowspecdefinition(pid#324, revenue#321L DESC NULLS LAST, sale_id#319L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS lrn#325], [pid#324], [revenue#321L DESC NULLS LAST, sale_id#319L ASC NULLS FIRST]
+            :     +- *(3) Sort [pid#324 ASC NULLS FIRST, revenue#321L DESC NULLS LAST, sale_id#319L ASC NULLS FIRST], false, 0
+            :        +- Exchange hashpartitioning(pid#324, 16), ENSURE_REQUIREMENTS, [plan_id=1414]
+            :           +- *(2) Project [sale_id#319L, revenue#321L, SPARK_PARTITION_ID() AS pid#324]
+            :              +- Exchange rangepartitioning(revenue#321L DESC NULLS LAST, sale_id#319L ASC NULLS FIRST, 16), REPARTITION_BY_NUM, [plan_id=1410]
+            :                 +- *(1) ColumnarToRow
+            :                    +- FileScan parquet [sale_id#319L,revenue#321L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../sp05_sales], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<sale_id:bigint,revenue:bigint>
+            +- BroadcastExchange HashedRelationBroadcastMode(List(cast(input[0, int, false] as bigint)),false), [plan_id=1499]
+               +- *(8) Project [pid#341, coalesce(_we0#336L, 0) AS off#334L]
+                  +- Window [sum(count#327L) windowspecdefinition(pid#341 ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), -1)) AS _we0#336L], [pid#341 ASC NULLS FIRST]
+                     +- *(7) Sort [pid#341 ASC NULLS FIRST], false, 0
+                        +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1486]
+                           +- *(6) HashAggregate(keys=[pid#341], functions=[count(1)], output=[pid#341, count#327L])
+                              +- Exchange hashpartitioning(pid#341, 16), ENSURE_REQUIREMENTS, [plan_id=1474]
+                                 +- *(5) HashAggregate(keys=[pid#341], functions=[partial_count(1)], output=[pid#341, count#361L])
+                                    +- *(5) Project [SPARK_PARTITION_ID() AS pid#341]
+                                       +- ReusedExchange [sale_id#337L, revenue#339L], Exchange rangepartitioning(revenue#321L DESC NULLS LAST, sale_id#319L ASC NULLS FIRST, 16), REPARTITION_BY_NUM, [plan_id=1410]

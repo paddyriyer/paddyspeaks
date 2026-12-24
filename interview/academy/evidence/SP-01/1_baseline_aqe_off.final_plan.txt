@@ -1,0 +1,90 @@
+== Physical Plan ==
+* HashAggregate (15)
++- Exchange (14)
+   +- * HashAggregate (13)
+      +- * Project (12)
+         +- * SortMergeJoin Inner (11)
+            :- * Sort (5)
+            :  +- Exchange (4)
+            :     +- * Filter (3)
+            :        +- * ColumnarToRow (2)
+            :           +- Scan parquet  (1)
+            +- * Sort (10)
+               +- Exchange (9)
+                  +- * Filter (8)
+                     +- * ColumnarToRow (7)
+                        +- Scan parquet  (6)
+
+
+(1) Scan parquet 
+Output [3]: [customer_id#103L, amount#104, payload#105]
+Batched: true
+Location: InMemoryFileIndex [file:/.../sp01_fact3]
+PushedFilters: [IsNotNull(customer_id)]
+ReadSchema: struct<customer_id:bigint,amount:decimal(10,2),payload:string>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [3]: [customer_id#103L, amount#104, payload#105]
+
+(3) Filter [codegen id : 1]
+Input [3]: [customer_id#103L, amount#104, payload#105]
+Condition : isnotnull(customer_id#103L)
+
+(4) Exchange
+Input [3]: [customer_id#103L, amount#104, payload#105]
+Arguments: hashpartitioning(customer_id#103L, 32), ENSURE_REQUIREMENTS, [plan_id=529]
+
+(5) Sort [codegen id : 2]
+Input [3]: [customer_id#103L, amount#104, payload#105]
+Arguments: [customer_id#103L ASC NULLS FIRST], false, 0
+
+(6) Scan parquet 
+Output [3]: [customer_id#106L, region#107, email_hash#108]
+Batched: true
+Location: InMemoryFileIndex [file:/.../sp01_dim2]
+PushedFilters: [IsNotNull(customer_id)]
+ReadSchema: struct<customer_id:bigint,region:string,email_hash:string>
+
+(7) ColumnarToRow [codegen id : 3]
+Input [3]: [customer_id#106L, region#107, email_hash#108]
+
+(8) Filter [codegen id : 3]
+Input [3]: [customer_id#106L, region#107, email_hash#108]
+Condition : isnotnull(customer_id#106L)
+
+(9) Exchange
+Input [3]: [customer_id#106L, region#107, email_hash#108]
+Arguments: hashpartitioning(customer_id#106L, 32), ENSURE_REQUIREMENTS, [plan_id=538]
+
+(10) Sort [codegen id : 4]
+Input [3]: [customer_id#106L, region#107, email_hash#108]
+Arguments: [customer_id#106L ASC NULLS FIRST], false, 0
+
+(11) SortMergeJoin [codegen id : 5]
+Left keys [1]: [customer_id#103L]
+Right keys [1]: [customer_id#106L]
+Join type: Inner
+Join condition: None
+
+(12) Project [codegen id : 5]
+Output [4]: [amount#104, payload#105, region#107, email_hash#108]
+Input [6]: [customer_id#103L, amount#104, payload#105, customer_id#106L, region#107, email_hash#108]
+
+(13) HashAggregate [codegen id : 5]
+Input [4]: [amount#104, payload#105, region#107, email_hash#108]
+Keys [1]: [region#107]
+Functions [3]: [partial_count(1), partial_sum(amount#104), partial_sum(length(concat(payload#105, email_hash#108)))]
+Aggregate Attributes [4]: [count#123L, sum#124, isEmpty#125, sum#126L]
+Results [5]: [region#107, count#127L, sum#128, isEmpty#129, sum#130L]
+
+(14) Exchange
+Input [5]: [region#107, count#127L, sum#128, isEmpty#129, sum#130L]
+Arguments: hashpartitioning(region#107, 32), ENSURE_REQUIREMENTS, [plan_id=547]
+
+(15) HashAggregate [codegen id : 6]
+Input [5]: [region#107, count#127L, sum#128, isEmpty#129, sum#130L]
+Keys [1]: [region#107]
+Functions [3]: [count(1), sum(amount#104), sum(length(concat(payload#105, email_hash#108)))]
+Aggregate Attributes [3]: [count(1)#120L, sum(amount#104)#121, sum(length(concat(payload#105, email_hash#108)))#122L]
+Results [4]: [region#107, count(1)#120L AS n#111L, sum(amount#104)#121 AS sales#112, sum(length(concat(payload#105, email_hash#108)))#122L AS chk#113L]
+
