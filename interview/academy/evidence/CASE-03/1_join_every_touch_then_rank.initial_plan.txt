@@ -1,0 +1,121 @@
+== Physical Plan ==
+AdaptiveSparkPlan (21)
++- HashAggregate (20)
+   +- Exchange (19)
+      +- HashAggregate (18)
+         +- Project (17)
+            +- Filter (16)
+               +- Window (15)
+                  +- WindowGroupLimit (14)
+                     +- Sort (13)
+                        +- Exchange (12)
+                           +- WindowGroupLimit (11)
+                              +- Sort (10)
+                                 +- Project (9)
+                                    +- SortMergeJoin LeftOuter (8)
+                                       :- Sort (3)
+                                       :  +- Exchange (2)
+                                       :     +- Scan parquet  (1)
+                                       +- Sort (7)
+                                          +- Exchange (6)
+                                             +- Filter (5)
+                                                +- Scan parquet  (4)
+
+
+(1) Scan parquet 
+Output [4]: [conv_id#4L, user_id#5L, ts#6L, value#7]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_ad_conv]
+ReadSchema: struct<conv_id:bigint,user_id:bigint,ts:bigint,value:decimal(12,2)>
+
+(2) Exchange
+Input [4]: [conv_id#4L, user_id#5L, ts#6L, value#7]
+Arguments: hashpartitioning(user_id#5L, 8), ENSURE_REQUIREMENTS, [plan_id=1738]
+
+(3) Sort
+Input [4]: [conv_id#4L, user_id#5L, ts#6L, value#7]
+Arguments: [user_id#5L ASC NULLS FIRST], false, 0
+
+(4) Scan parquet 
+Output [4]: [touch_id#0L, user_id#1L, ts#2L, channel#3L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_ad_touch]
+PushedFilters: [IsNotNull(user_id), IsNotNull(ts)]
+ReadSchema: struct<touch_id:bigint,user_id:bigint,ts:bigint,channel:bigint>
+
+(5) Filter
+Input [4]: [touch_id#0L, user_id#1L, ts#2L, channel#3L]
+Condition : (isnotnull(user_id#1L) AND isnotnull(ts#2L))
+
+(6) Exchange
+Input [4]: [touch_id#0L, user_id#1L, ts#2L, channel#3L]
+Arguments: hashpartitioning(user_id#1L, 8), ENSURE_REQUIREMENTS, [plan_id=1739]
+
+(7) Sort
+Input [4]: [touch_id#0L, user_id#1L, ts#2L, channel#3L]
+Arguments: [user_id#1L ASC NULLS FIRST], false, 0
+
+(8) SortMergeJoin
+Left keys [1]: [user_id#5L]
+Right keys [1]: [user_id#1L]
+Join type: LeftOuter
+Join condition: ((ts#2L <= ts#6L) AND (ts#2L >= (ts#6L - 604800)))
+
+(9) Project
+Output [5]: [conv_id#4L, value#7, channel#3L, ts#2L, touch_id#0L]
+Input [8]: [conv_id#4L, user_id#5L, ts#6L, value#7, touch_id#0L, user_id#1L, ts#2L, channel#3L]
+
+(10) Sort
+Input [5]: [conv_id#4L, value#7, channel#3L, ts#2L, touch_id#0L]
+Arguments: [conv_id#4L ASC NULLS FIRST, ts#2L DESC NULLS LAST, touch_id#0L DESC NULLS LAST], false, 0
+
+(11) WindowGroupLimit
+Input [5]: [conv_id#4L, value#7, channel#3L, ts#2L, touch_id#0L]
+Arguments: [conv_id#4L], [ts#2L DESC NULLS LAST, touch_id#0L DESC NULLS LAST], row_number(), 1, Partial
+
+(12) Exchange
+Input [5]: [conv_id#4L, value#7, channel#3L, ts#2L, touch_id#0L]
+Arguments: hashpartitioning(conv_id#4L, 8), ENSURE_REQUIREMENTS, [plan_id=1748]
+
+(13) Sort
+Input [5]: [conv_id#4L, value#7, channel#3L, ts#2L, touch_id#0L]
+Arguments: [conv_id#4L ASC NULLS FIRST, ts#2L DESC NULLS LAST, touch_id#0L DESC NULLS LAST], false, 0
+
+(14) WindowGroupLimit
+Input [5]: [conv_id#4L, value#7, channel#3L, ts#2L, touch_id#0L]
+Arguments: [conv_id#4L], [ts#2L DESC NULLS LAST, touch_id#0L DESC NULLS LAST], row_number(), 1, Final
+
+(15) Window
+Input [5]: [conv_id#4L, value#7, channel#3L, ts#2L, touch_id#0L]
+Arguments: [row_number() windowspecdefinition(conv_id#4L, ts#2L DESC NULLS LAST, touch_id#0L DESC NULLS LAST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#96], [conv_id#4L], [ts#2L DESC NULLS LAST, touch_id#0L DESC NULLS LAST]
+
+(16) Filter
+Input [6]: [conv_id#4L, value#7, channel#3L, ts#2L, touch_id#0L, rn#96]
+Condition : (rn#96 = 1)
+
+(17) Project
+Output [2]: [value#7, coalesce(channel#3L, -1) AS _groupingexpression#103L]
+Input [6]: [conv_id#4L, value#7, channel#3L, ts#2L, touch_id#0L, rn#96]
+
+(18) HashAggregate
+Input [2]: [value#7, _groupingexpression#103L]
+Keys [1]: [_groupingexpression#103L]
+Functions [2]: [partial_count(1), partial_sum(value#7)]
+Aggregate Attributes [3]: [count#104L, sum#105, isEmpty#106]
+Results [4]: [_groupingexpression#103L, count#107L, sum#108, isEmpty#109]
+
+(19) Exchange
+Input [4]: [_groupingexpression#103L, count#107L, sum#108, isEmpty#109]
+Arguments: hashpartitioning(_groupingexpression#103L, 8), ENSURE_REQUIREMENTS, [plan_id=1756]
+
+(20) HashAggregate
+Input [4]: [_groupingexpression#103L, count#107L, sum#108, isEmpty#109]
+Keys [1]: [_groupingexpression#103L]
+Functions [2]: [count(1), sum(value#7)]
+Aggregate Attributes [2]: [count(1)#101L, sum(value#7)#102]
+Results [3]: [_groupingexpression#103L AS channel#97L, count(1)#101L AS n#98L, sum(value#7)#102 AS value#99]
+
+(21) AdaptiveSparkPlan
+Output [3]: [channel#97L, n#98L, value#99]
+Arguments: isFinalPlan=false
+

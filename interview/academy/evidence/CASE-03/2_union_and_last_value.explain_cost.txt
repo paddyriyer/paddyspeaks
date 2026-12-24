@@ -1,0 +1,27 @@
+== Optimized Logical Plan ==
+Aggregate [_groupingexpression#401L], [_groupingexpression#401L AS channel#384L, count(1) AS n#385L, sum(value#393) AS value#386], Statistics(sizeInBytes=14.6 MiB)
++- Project [value#393, coalesce(CASE WHEN (last_ts#382L >= (ts#2L - 604800)) THEN last_channel#381L END, -1) AS _groupingexpression#401L], Statistics(sizeInBytes=8.8 MiB)
+   +- Filter (is_conv#376 = 1), Statistics(sizeInBytes=27.7 MiB)
+      +- Window [last_value(channel#3L, true) windowspecdefinition(user_id#1L, ts#2L ASC NULLS FIRST, is_conv#376 ASC NULLS FIRST, k#377L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS last_channel#381L, last_value(touch_ts#378L, true) windowspecdefinition(user_id#1L, ts#2L ASC NULLS FIRST, is_conv#376 ASC NULLS FIRST, k#377L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS last_ts#382L], [user_id#1L], [ts#2L ASC NULLS FIRST, is_conv#376 ASC NULLS FIRST, k#377L ASC NULLS FIRST], Statistics(sizeInBytes=27.7 MiB)
+         +- Union false, false, Statistics(sizeInBytes=21.9 MiB)
+            :- Project [user_id#1L, ts#2L, 0 AS is_conv#376, touch_id#0L AS k#377L, ts#2L AS touch_ts#378L, channel#3L, null AS value#393], Statistics(sizeInBytes=19.9 MiB)
+            :  +- Relation [touch_id#0L,user_id#1L,ts#2L,channel#3L] parquet, Statistics(sizeInBytes=13.3 MiB)
+            +- Project [user_id#5L, ts#6L, 1 AS 1#388, conv_id#4L, null AS NULL#395L, null AS NULL#396L, value#7], Statistics(sizeInBytes=2009.8 KiB)
+               +- Relation [conv_id#4L,user_id#5L,ts#6L,value#7] parquet, Statistics(sizeInBytes=1339.8 KiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[_groupingexpression#401L], functions=[count(1), sum(value#393)], output=[channel#384L, n#385L, value#386])
+   +- Exchange hashpartitioning(_groupingexpression#401L, 8), ENSURE_REQUIREMENTS, [plan_id=2599]
+      +- HashAggregate(keys=[_groupingexpression#401L], functions=[partial_count(1), partial_sum(value#393)], output=[_groupingexpression#401L, count#405L, sum#406, isEmpty#407])
+         +- Project [value#393, coalesce(CASE WHEN (last_ts#382L >= (ts#2L - 604800)) THEN last_channel#381L END, -1) AS _groupingexpression#401L]
+            +- Filter (is_conv#376 = 1)
+               +- Window [last_value(channel#3L, true) windowspecdefinition(user_id#1L, ts#2L ASC NULLS FIRST, is_conv#376 ASC NULLS FIRST, k#377L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS last_channel#381L, last_value(touch_ts#378L, true) windowspecdefinition(user_id#1L, ts#2L ASC NULLS FIRST, is_conv#376 ASC NULLS FIRST, k#377L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS last_ts#382L], [user_id#1L], [ts#2L ASC NULLS FIRST, is_conv#376 ASC NULLS FIRST, k#377L ASC NULLS FIRST]
+                  +- Sort [user_id#1L ASC NULLS FIRST, ts#2L ASC NULLS FIRST, is_conv#376 ASC NULLS FIRST, k#377L ASC NULLS FIRST], false, 0
+                     +- Exchange hashpartitioning(user_id#1L, 8), ENSURE_REQUIREMENTS, [plan_id=2592]
+                        +- Union
+                           :- Project [user_id#1L, ts#2L, 0 AS is_conv#376, touch_id#0L AS k#377L, ts#2L AS touch_ts#378L, channel#3L, null AS value#393]
+                           :  +- FileScan parquet [touch_id#0L,user_id#1L,ts#2L,channel#3L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_ad_touch], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<touch_id:bigint,user_id:bigint,ts:bigint,channel:bigint>
+                           +- Project [user_id#5L, ts#6L, 1 AS 1#388, conv_id#4L, null AS NULL#395L, null AS NULL#396L, value#7]
+                              +- FileScan parquet [conv_id#4L,user_id#5L,ts#6L,value#7] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_ad_conv], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<conv_id:bigint,user_id:bigint,ts:bigint,value:decimal(12,2)>
+

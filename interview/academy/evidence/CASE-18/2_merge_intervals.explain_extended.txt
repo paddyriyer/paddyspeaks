@@ -1,0 +1,57 @@
+== Parsed Logical Plan ==
+'Project ['sum(('e - 's)) AS minutes#189]
++- 'SubqueryAlias __auto_generated_subquery_name
+   +- 'Aggregate ['profile_id, 'grp], ['profile_id, 'grp, 'min('s) AS s#187, 'max('e) AS e#188]
+      +- 'SubqueryAlias __auto_generated_subquery_name
+         +- 'Project [*, 'sum('is_new) windowspecdefinition('profile_id, 's ASC NULLS FIRST, 'e ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS grp#186]
+            +- 'SubqueryAlias __auto_generated_subquery_name
+               +- 'Project [*, CASE WHEN ('s <= 'max('e) windowspecdefinition('profile_id, 's ASC NULLS FIRST, 'e ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), -1))) THEN 0 ELSE 1 END AS is_new#185]
+                  +- 'SubqueryAlias __auto_generated_subquery_name
+                     +- 'Project ['profile_id, 's, ('s + 'len) AS e#184]
+                        +- 'UnresolvedRelation [play], [], false
+
+== Analyzed Logical Plan ==
+minutes: bigint
+Aggregate [sum((e#188L - s#187L)) AS minutes#189L]
++- SubqueryAlias __auto_generated_subquery_name
+   +- Aggregate [profile_id#4L, grp#186L], [profile_id#4L, grp#186L, min(s#5L) AS s#187L, max(e#184L) AS e#188L]
+      +- SubqueryAlias __auto_generated_subquery_name
+         +- Project [profile_id#4L, s#5L, e#184L, is_new#185, grp#186L]
+            +- Project [profile_id#4L, s#5L, e#184L, is_new#185, grp#186L, grp#186L]
+               +- Window [sum(is_new#185) windowspecdefinition(profile_id#4L, s#5L ASC NULLS FIRST, e#184L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS grp#186L], [profile_id#4L], [s#5L ASC NULLS FIRST, e#184L ASC NULLS FIRST]
+                  +- Project [profile_id#4L, s#5L, e#184L, is_new#185]
+                     +- SubqueryAlias __auto_generated_subquery_name
+                        +- Project [profile_id#4L, s#5L, e#184L, is_new#185]
+                           +- Project [profile_id#4L, s#5L, e#184L, _we0#191L, CASE WHEN (s#5L <= _we0#191L) THEN 0 ELSE 1 END AS is_new#185]
+                              +- Window [max(e#184L) windowspecdefinition(profile_id#4L, s#5L ASC NULLS FIRST, e#184L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), -1)) AS _we0#191L], [profile_id#4L], [s#5L ASC NULLS FIRST, e#184L ASC NULLS FIRST]
+                                 +- Project [profile_id#4L, s#5L, e#184L]
+                                    +- SubqueryAlias __auto_generated_subquery_name
+                                       +- Project [profile_id#4L, s#5L, (s#5L + len#6L) AS e#184L]
+                                          +- SubqueryAlias play
+                                             +- View (`play`, [profile_id#4L, s#5L, len#6L])
+                                                +- Relation [profile_id#4L,s#5L,len#6L] parquet
+
+== Optimized Logical Plan ==
+Aggregate [sum((e#188L - s#187L)) AS minutes#189L]
++- Aggregate [profile_id#4L, grp#186L], [min(s#5L) AS s#187L, max(e#184L) AS e#188L]
+   +- Project [profile_id#4L, s#5L, e#184L, grp#186L]
+      +- Window [sum(is_new#185) windowspecdefinition(profile_id#4L, s#5L ASC NULLS FIRST, e#184L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS grp#186L], [profile_id#4L], [s#5L ASC NULLS FIRST, e#184L ASC NULLS FIRST]
+         +- Project [profile_id#4L, s#5L, e#184L, CASE WHEN (s#5L <= _we0#191L) THEN 0 ELSE 1 END AS is_new#185]
+            +- Window [max(e#184L) windowspecdefinition(profile_id#4L, s#5L ASC NULLS FIRST, e#184L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), -1)) AS _we0#191L], [profile_id#4L], [s#5L ASC NULLS FIRST, e#184L ASC NULLS FIRST]
+               +- Project [profile_id#4L, s#5L, (s#5L + len#6L) AS e#184L]
+                  +- Relation [profile_id#4L,s#5L,len#6L] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[sum((e#188L - s#187L))], output=[minutes#189L])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1242]
+      +- HashAggregate(keys=[], functions=[partial_sum((e#188L - s#187L))], output=[sum#197L])
+         +- HashAggregate(keys=[profile_id#4L, grp#186L], functions=[min(s#5L), max(e#184L)], output=[s#187L, e#188L])
+            +- Project [profile_id#4L, s#5L, e#184L, grp#186L]
+               +- Window [sum(is_new#185) windowspecdefinition(profile_id#4L, s#5L ASC NULLS FIRST, e#184L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS grp#186L], [profile_id#4L], [s#5L ASC NULLS FIRST, e#184L ASC NULLS FIRST]
+                  +- Project [profile_id#4L, s#5L, e#184L, CASE WHEN (s#5L <= _we0#191L) THEN 0 ELSE 1 END AS is_new#185]
+                     +- Window [max(e#184L) windowspecdefinition(profile_id#4L, s#5L ASC NULLS FIRST, e#184L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), -1)) AS _we0#191L], [profile_id#4L], [s#5L ASC NULLS FIRST, e#184L ASC NULLS FIRST]
+                        +- Sort [profile_id#4L ASC NULLS FIRST, s#5L ASC NULLS FIRST, e#184L ASC NULLS FIRST], false, 0
+                           +- Exchange hashpartitioning(profile_id#4L, 8), ENSURE_REQUIREMENTS, [plan_id=1228]
+                              +- Project [profile_id#4L, s#5L, (s#5L + len#6L) AS e#184L]
+                                 +- FileScan parquet [profile_id#4L,s#5L,len#6L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_play], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<profile_id:bigint,s:bigint,len:bigint>

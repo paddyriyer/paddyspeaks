@@ -1,0 +1,87 @@
+== Physical Plan ==
+AdaptiveSparkPlan (14)
++- HashAggregate (13)
+   +- Exchange (12)
+      +- HashAggregate (11)
+         +- Project (10)
+            +- Generate (9)
+               +- Project (8)
+                  +- Window (7)
+                     +- Sort (6)
+                        +- Exchange (5)
+                           +- HashAggregate (4)
+                              +- Exchange (3)
+                                 +- HashAggregate (2)
+                                    +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [3]: [account_id#4L, value_date#5, cents#6L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_posting]
+ReadSchema: struct<account_id:bigint,value_date:date,cents:bigint>
+
+(2) HashAggregate
+Input [3]: [account_id#4L, value_date#5, cents#6L]
+Keys [2]: [account_id#4L, value_date#5]
+Functions [1]: [partial_sum(cents#6L)]
+Aggregate Attributes [1]: [sum#138L]
+Results [3]: [account_id#4L, value_date#5, sum#139L]
+
+(3) Exchange
+Input [3]: [account_id#4L, value_date#5, sum#139L]
+Arguments: hashpartitioning(account_id#4L, value_date#5, 8), ENSURE_REQUIREMENTS, [plan_id=1107]
+
+(4) HashAggregate
+Input [3]: [account_id#4L, value_date#5, sum#139L]
+Keys [2]: [account_id#4L, value_date#5]
+Functions [1]: [sum(cents#6L)]
+Aggregate Attributes [1]: [sum(cents#6L)#129L]
+Results [3]: [account_id#4L, value_date#5, sum(cents#6L)#129L AS _w0#131L]
+
+(5) Exchange
+Input [3]: [account_id#4L, value_date#5, _w0#131L]
+Arguments: hashpartitioning(account_id#4L, 8), ENSURE_REQUIREMENTS, [plan_id=1110]
+
+(6) Sort
+Input [3]: [account_id#4L, value_date#5, _w0#131L]
+Arguments: [account_id#4L ASC NULLS FIRST, value_date#5 ASC NULLS FIRST], false, 0
+
+(7) Window
+Input [3]: [account_id#4L, value_date#5, _w0#131L]
+Arguments: [sum(_w0#131L) windowspecdefinition(account_id#4L, value_date#5 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS balance#123L, lead(value_date#5, 1, null) windowspecdefinition(account_id#4L, value_date#5 ASC NULLS FIRST, specifiedwindowframe(RowFrame, 1, 1)) AS _we0#132], [account_id#4L], [value_date#5 ASC NULLS FIRST]
+
+(8) Project
+Output [3]: [value_date#5 AS f#124, coalesce(_we0#132, 2026-01-01) AS t#125, balance#123L]
+Input [5]: [account_id#4L, value_date#5, _w0#131L, balance#123L, _we0#132]
+
+(9) Generate
+Input [3]: [f#124, t#125, balance#123L]
+Arguments: explode(sequence(f#124, date_sub(t#125, 1), None, Some(UTC))), [balance#123L], false, [d#133]
+
+(10) Project
+Output [2]: [balance#123L, month(d#133) AS _groupingexpression#135]
+Input [2]: [balance#123L, d#133]
+
+(11) HashAggregate
+Input [2]: [balance#123L, _groupingexpression#135]
+Keys [1]: [_groupingexpression#135]
+Functions [1]: [partial_sum(balance#123L)]
+Aggregate Attributes [1]: [sum#136L]
+Results [2]: [_groupingexpression#135, sum#137L]
+
+(12) Exchange
+Input [2]: [_groupingexpression#135, sum#137L]
+Arguments: hashpartitioning(_groupingexpression#135, 8), ENSURE_REQUIREMENTS, [plan_id=1118]
+
+(13) HashAggregate
+Input [2]: [_groupingexpression#135, sum#137L]
+Keys [1]: [_groupingexpression#135]
+Functions [1]: [sum(balance#123L)]
+Aggregate Attributes [1]: [sum(balance#123L)#134L]
+Results [2]: [_groupingexpression#135 AS month#127, sum(balance#123L)#134L AS balance_days#128L]
+
+(14) AdaptiveSparkPlan
+Output [2]: [month#127, balance_days#128L]
+Arguments: isFinalPlan=false
+

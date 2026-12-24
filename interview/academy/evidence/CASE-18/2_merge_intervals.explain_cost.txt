@@ -1,0 +1,25 @@
+== Optimized Logical Plan ==
+Aggregate [sum((e#206L - s#205L)) AS minutes#207L], Statistics(sizeInBytes=16.0 B, rowCount=1)
++- Aggregate [profile_id#4L, grp#204L], [min(s#5L) AS s#205L, max(e#202L) AS e#206L], Statistics(sizeInBytes=4.6 MiB)
+   +- Project [profile_id#4L, s#5L, e#202L, grp#204L], Statistics(sizeInBytes=7.6 MiB)
+      +- Window [sum(is_new#203) windowspecdefinition(profile_id#4L, s#5L ASC NULLS FIRST, e#202L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS grp#204L], [profile_id#4L], [s#5L ASC NULLS FIRST, e#202L ASC NULLS FIRST], Statistics(sizeInBytes=8.4 MiB)
+         +- Project [profile_id#4L, s#5L, e#202L, CASE WHEN (s#5L <= _we0#209L) THEN 0 ELSE 1 END AS is_new#203], Statistics(sizeInBytes=6.9 MiB)
+            +- Window [max(e#202L) windowspecdefinition(profile_id#4L, s#5L ASC NULLS FIRST, e#202L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), -1)) AS _we0#209L], [profile_id#4L], [s#5L ASC NULLS FIRST, e#202L ASC NULLS FIRST], Statistics(sizeInBytes=7.6 MiB)
+               +- Project [profile_id#4L, s#5L, (s#5L + len#6L) AS e#202L], Statistics(sizeInBytes=6.1 MiB)
+                  +- Relation [profile_id#4L,s#5L,len#6L] parquet, Statistics(sizeInBytes=6.1 MiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[sum((e#206L - s#205L))], output=[minutes#207L])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1295]
+      +- HashAggregate(keys=[], functions=[partial_sum((e#206L - s#205L))], output=[sum#215L])
+         +- HashAggregate(keys=[profile_id#4L, grp#204L], functions=[min(s#5L), max(e#202L)], output=[s#205L, e#206L])
+            +- Project [profile_id#4L, s#5L, e#202L, grp#204L]
+               +- Window [sum(is_new#203) windowspecdefinition(profile_id#4L, s#5L ASC NULLS FIRST, e#202L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS grp#204L], [profile_id#4L], [s#5L ASC NULLS FIRST, e#202L ASC NULLS FIRST]
+                  +- Project [profile_id#4L, s#5L, e#202L, CASE WHEN (s#5L <= _we0#209L) THEN 0 ELSE 1 END AS is_new#203]
+                     +- Window [max(e#202L) windowspecdefinition(profile_id#4L, s#5L ASC NULLS FIRST, e#202L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), -1)) AS _we0#209L], [profile_id#4L], [s#5L ASC NULLS FIRST, e#202L ASC NULLS FIRST]
+                        +- Sort [profile_id#4L ASC NULLS FIRST, s#5L ASC NULLS FIRST, e#202L ASC NULLS FIRST], false, 0
+                           +- Exchange hashpartitioning(profile_id#4L, 8), ENSURE_REQUIREMENTS, [plan_id=1281]
+                              +- Project [profile_id#4L, s#5L, (s#5L + len#6L) AS e#202L]
+                                 +- FileScan parquet [profile_id#4L,s#5L,len#6L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_play], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<profile_id:bigint,s:bigint,len:bigint>
+

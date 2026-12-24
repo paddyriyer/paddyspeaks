@@ -1,0 +1,332 @@
+[
+ {
+  "id": "CASE-02",
+  "title": "SaaS subscriptions: where did the recurring revenue go?",
+  "area": "Subscriptions and finance",
+  "minutes": 75,
+  "summary": "An upgrade that looks like a lost customer, an annual invoice that looks like growth, and a bridge that must close.",
+  "labs": [
+   "sql/20_saas_mrr.sql",
+   "python/cases/rules.py",
+   "python/cases/runtime.py",
+   "python/tests/test_cases.py",
+   "spark/case_plans.py",
+   "evidence/CASE-02/EVIDENCE.md"
+  ],
+  "deck": "decks/case-02.pptx",
+  "phases": [
+   {
+    "title": "Business requirements",
+    "competency": "Business requirements and grain",
+    "points": 15,
+    "ask": "<p>A software company with 250,000 business customers sells monthly and annual plans. The CFO opens the board pack and sees March churn double. Sales says no large customer left. Finance says revenue is up.</p><p>They ask you for one trusted view of <strong>monthly recurring revenue (MRR), churn and net retention</strong>. Sources: a billing system (invoices), a subscription service (plan changes, sometimes days late), and a CRM. The board pack closes on the third working day.</p><p>What do you ask before you design anything?</p>"
+   },
+   {
+    "title": "Data modeling",
+    "competency": "Dimensional modeling and architecture",
+    "points": 12,
+    "ask": "<p>Design the model. State the grain of every table, how you keep history, and which measures are additive. Then handle this: <strong>a customer cancels one plan and starts another on the same day.</strong></p>"
+   },
+   {
+    "title": "SQL",
+    "competency": "Advanced SQL correctness",
+    "points": 20,
+    "ask": "<p>Using <code>sub_version(subscription_id, customer_id, valid_from, valid_to, mrr)</code>, produce the MRR movements by month: new, expansion, contraction, churn and reactivation. Customer C1 moved from a $100 plan to a $250 plan on 10 March, as a new subscription.</p><p>Say which plausible query would give the CFO's doubled churn.</p>"
+   },
+   {
+    "title": "Python pipeline",
+    "competency": "Python and pipeline engineering",
+    "points": 15,
+    "ask": "<p>Build the pipeline that maintains the movements. Plan changes arrive late, twice, and corrected. A change dated February can arrive in April. How do you process it without rebuilding every customer, and how do you prove it?</p>"
+   },
+   {
+    "title": "Distributed performance",
+    "competency": "Execution-plan interpretation and performance",
+    "points": 15,
+    "ask": "<p>The month spine is joined with <code>valid_from &lt;= m and valid_to &gt; m</code>. At 400,000 subscriptions and 36 months the plan contains a <code>BroadcastNestedLoopJoin</code>. What does that mean, will it scale, and what's the alternative?</p>"
+   },
+   {
+    "title": "Dashboard and semantic layer",
+    "competency": "Dashboard and communication",
+    "points": 5,
+    "ask": "<p>Design the board view. One page. Which visuals, which definitions, and what must a reader <em>not</em> be able to do?</p>"
+   },
+   {
+    "title": "Production incident",
+    "competency": "Data quality and recovery",
+    "points": 10,
+    "ask": "<p>On 2 April, an engineer reruns the March job after a timeout. On 3 April, the board pack shows March MRR $41,000 above Finance's figure. Closing MRR no longer equals opening plus movements. Diagnose and recover.</p>"
+   },
+   {
+    "title": "Architectural defense",
+    "competency": "Dimensional modeling and architecture",
+    "points": 8,
+    "ask": "<p>Defend it. \"Why not calculate this in the BI tool from invoices? Why keep a snapshot <em>and</em> movements? What changes at 50 million customers?\"</p>"
+   }
+  ]
+ },
+ {
+  "id": "CASE-03",
+  "title": "Advertising: every channel claims the same sale",
+  "area": "Marketing measurement",
+  "minutes": 75,
+  "summary": "Channel revenue adds up to more than the company sold. Choose one touch, keep the unattributed, and survive a bot.",
+  "labs": [
+   "sql/21_ads_attribution.sql",
+   "python/cases/rules.py",
+   "python/cases/runtime.py",
+   "python/tests/test_cases.py",
+   "spark/case_plans.py",
+   "evidence/CASE-03/EVIDENCE.md"
+  ],
+  "deck": "decks/case-03.pptx",
+  "phases": [
+   {
+    "title": "Business requirements",
+    "competency": "Business requirements and grain",
+    "points": 15,
+    "ask": "<p>Marketing adds up the revenue reported by its advertising channels and gets 43% more than the company sold. The CMO wants to move budget next week and asks for \"correct attribution\".</p><p>Sources: ad impressions and clicks from three platforms (billions of rows a month, late by up to 48 hours), and web conversions. What do you ask, and what do you tell the CMO this system can't answer?</p>"
+   },
+   {
+    "title": "Data modeling",
+    "competency": "Dimensional modeling and architecture",
+    "points": 12,
+    "ask": "<p>Design the model. A conversion may have forty touches or none. Then handle this: <strong>the CMO wants to compare last-click with position-based attribution, side by side.</strong></p>"
+   },
+   {
+    "title": "SQL",
+    "competency": "Advanced SQL correctness",
+    "points": 20,
+    "ask": "<p>Write last-touch attribution under the agreed rule. Include a conversion with no touches, one with several, and one exactly at the 7-day boundary. First show the query that produces the CMO's inflated number.</p>"
+   },
+   {
+    "title": "Python pipeline",
+    "competency": "Python and pipeline engineering",
+    "points": 15,
+    "ask": "<p>Touches arrive up to 48 hours late, so a conversion attributed on Monday may have a different winner on Wednesday. Build the incremental step.</p>"
+   },
+   {
+    "title": "Distributed performance",
+    "competency": "Execution-plan interpretation and performance",
+    "points": 15,
+    "ask": "<p>In Spark, the last-touch query joins touches to conversions on <code>user_id</code> with a time condition, then ranks. One user, a bot, has 50,000 touches and 1,000 conversions. What happens, and how do you restructure the query?</p>"
+   },
+   {
+    "title": "Dashboard and semantic layer",
+    "competency": "Dashboard and communication",
+    "points": 5,
+    "ask": "<p>Design the page the CMO uses to move budget. What do you show beside return on ad spend, and what do you refuse to show?</p>"
+   },
+   {
+    "title": "Production incident",
+    "competency": "Data quality and recovery",
+    "points": 10,
+    "ask": "<p>On Thursday, social revenue drops 60% overnight. Total conversion value is normal. Unattributed is up by the same amount. The pipeline is green. What do you do?</p>"
+   },
+   {
+    "title": "Architectural defense",
+    "competency": "Dimensional modeling and architecture",
+    "points": 8,
+    "ask": "<p>Defend it. \"Why not let the ad platform do attribution? Why not real time? Why not machine-learned attribution?\"</p>"
+   }
+  ]
+ },
+ {
+  "id": "CASE-05",
+  "title": "Banking: the balance that depends on when you ask",
+  "area": "Finance and history",
+  "minutes": 75,
+  "summary": "Balances don't add up over days, quiet accounts disappear, and a back-dated posting changes a month you already reported.",
+  "labs": [
+   "sql/22_bank_balances.sql",
+   "python/cases/rules.py",
+   "python/cases/runtime.py",
+   "python/tests/test_cases.py",
+   "spark/case_plans.py",
+   "evidence/CASE-05/EVIDENCE.md"
+  ],
+  "deck": "decks/case-05.pptx",
+  "phases": [
+   {
+    "title": "Business requirements",
+    "competency": "Business requirements and grain",
+    "points": 15,
+    "ask": "<p>A bank wants one deposit balance for Finance, Risk and the branch dashboard. Today the three show different figures for 31 March. There are 100 million accounts and most have no activity on a given day.</p><p>The regulator requires that any reported figure can be reproduced exactly, years later. Balances must be ready by 07:00. What do you ask?</p>"
+   },
+   {
+    "title": "Data modeling",
+    "competency": "Dimensional modeling and architecture",
+    "points": 12,
+    "ask": "<p>Design it. Then handle this: <strong>on 2 April a $100 debit is posted with value date 8 March. March has already been reported.</strong></p>"
+   },
+   {
+    "title": "SQL",
+    "competency": "Advanced SQL correctness",
+    "points": 20,
+    "ask": "<p>Write the 31 March balance by account, then the average daily balance for March. Account A3 has had no activity since February. Show at least two plausible wrong answers.</p>"
+   },
+   {
+    "title": "Python pipeline",
+    "competency": "Python and pipeline engineering",
+    "points": 15,
+    "ask": "<p>Build the pipeline that maintains the intervals. A back-dated posting changes every later balance of the account. How do you process that safely, and which checks run before publication?</p>"
+   },
+   {
+    "title": "Distributed performance",
+    "competency": "Execution-plan interpretation and performance",
+    "points": 15,
+    "ask": "<p>Risk asks for daily balances for all accounts for a year. The first version writes one row per account per day. In the lab that's 100,000 accounts × 365 days. What does the plan do, and is there another way?</p>"
+   },
+   {
+    "title": "Dashboard and semantic layer",
+    "competency": "Dashboard and communication",
+    "points": 5,
+    "ask": "<p>Design the balance dashboard for the CFO and the branches. How do you stop someone from adding balances over days?</p>"
+   },
+   {
+    "title": "Production incident",
+    "competency": "Data quality and recovery",
+    "points": 10,
+    "ask": "<p>At 06:40, the total deposit balance is $2.1 billion below yesterday. No alert fired, because the job succeeded. Publication is at 07:00. What do you do in 20 minutes, and afterwards?</p>"
+   },
+   {
+    "title": "Architectural defense",
+    "competency": "Dimensional modeling and architecture",
+    "points": 8,
+    "ask": "<p>Defend it. \"Why not just store the balance per day? It's simple.\" \"Isn't bitemporal overkill?\" \"Why not read the core banking system directly?\"</p>"
+   }
+  ]
+ },
+ {
+  "id": "CASE-13",
+  "title": "Fraud: the model that could see the future",
+  "area": "Machine-learning data",
+  "minutes": 75,
+  "summary": "Excellent offline, useless in production. Point-in-time features, labels that arrive weeks later, and one card with 4,000 payments.",
+  "labs": [
+   "sql/23_fraud_features.sql",
+   "python/cases/rules.py",
+   "python/cases/runtime.py",
+   "python/tests/test_cases.py",
+   "spark/case_plans.py",
+   "evidence/CASE-13/EVIDENCE.md"
+  ],
+  "deck": "decks/case-13.pptx",
+  "phases": [
+   {
+    "title": "Business requirements",
+    "competency": "Business requirements and grain",
+    "points": 15,
+    "ask": "<p>A payment company's new fraud model finds 94% of fraud in testing and 51% in production. (These two numbers are invented for the case.) The data science lead suspects \"data drift\" and asks you to rebuild the feature pipeline.</p><p>Scoring must answer within 50 ms. Fraud is confirmed by chargebacks, usually weeks later. What do you ask?</p>"
+   },
+   {
+    "title": "Data modeling",
+    "competency": "Dimensional modeling and architecture",
+    "points": 12,
+    "ask": "<p>Design the data model for training and serving. Then handle this: <strong>a payment labelled legitimate in March's training set becomes a chargeback in April.</strong></p>"
+   },
+   {
+    "title": "SQL",
+    "competency": "Advanced SQL correctness",
+    "points": 20,
+    "ask": "<p>Write the feature \"number and amount of payments on this card in the previous 24 hours\". Two payments share the same timestamp. Then write the label status for a training cut. Show the leak.</p>"
+   },
+   {
+    "title": "Python pipeline",
+    "competency": "Python and pipeline engineering",
+    "points": 15,
+    "ask": "<p>Build the feature step so that training and production can't disagree. How do you prove it?</p>"
+   },
+   {
+    "title": "Distributed performance",
+    "competency": "Execution-plan interpretation and performance",
+    "points": 15,
+    "ask": "<p>The self join on <code>card_id</code> with a 24-hour condition is slow. One merchant test card has 4,000 of the 1 million payments. Explain, and choose an alternative.</p>"
+   },
+   {
+    "title": "Dashboard and semantic layer",
+    "competency": "Dashboard and communication",
+    "points": 5,
+    "ask": "<p>Design the monitoring page for the fraud lead. Why isn't the detection rate for yesterday on it?</p>"
+   },
+   {
+    "title": "Production incident",
+    "competency": "Data quality and recovery",
+    "points": 10,
+    "ask": "<p>On Saturday the share of blocked payments triples. Customers complain. The model hasn't changed. What do you check, and what do you do first?</p>"
+   },
+   {
+    "title": "Architectural defense",
+    "competency": "Dimensional modeling and architecture",
+    "points": 8,
+    "ask": "<p>Defend it. \"Isn't a feature store the answer?\" \"Why not stream everything?\" \"Can we use chargebacks from the first week to train faster?\"</p>"
+   }
+  ]
+ },
+ {
+  "id": "CASE-18",
+  "title": "Streaming media: a day with 27 hours of viewing",
+  "area": "Events and intervals",
+  "minutes": 75,
+  "summary": "Overlapping devices, an islands query that is almost right, and two definitions of watch time that both have a customer.",
+  "labs": [
+   "sql/24_streaming_watch.sql",
+   "python/cases/rules.py",
+   "python/cases/runtime.py",
+   "python/tests/test_cases.py",
+   "spark/case_plans.py",
+   "evidence/CASE-18/EVIDENCE.md"
+  ],
+  "deck": "decks/case-18.pptx",
+  "phases": [
+   {
+    "title": "Business requirements",
+    "competency": "Business requirements and grain",
+    "points": 15,
+    "ask": "<p>A video service reports that some profiles watch 27 hours in a day. Product, Content and Finance each use \"watch time\": to improve recommendations, to value a series, and to pay rights holders.</p><p>Players send a heartbeat every 30 seconds. Phones can be offline for days. There are 80 million profiles. What do you ask?</p>"
+   },
+   {
+    "title": "Data modeling",
+    "competency": "Dimensional modeling and architecture",
+    "points": 12,
+    "ask": "<p>Design the model from heartbeat to dashboard. Then handle this: <strong>one account with four profiles, and a family member who watches on someone else's profile.</strong></p>"
+   },
+   {
+    "title": "SQL",
+    "competency": "Advanced SQL correctness",
+    "points": 20,
+    "ask": "<p>Write viewing minutes per profile from play sessions that overlap, contain one another and cross midnight. Most candidates write an islands query with <code>lag()</code>. Show why it fails.</p>"
+   },
+   {
+    "title": "Python pipeline",
+    "competency": "Python and pipeline engineering",
+    "points": 15,
+    "ask": "<p>A phone reconnects after three days and uploads its plays. One fills the gap between two existing intervals, so two become one. Build the incremental step.</p>"
+   },
+   {
+    "title": "Distributed performance",
+    "competency": "Execution-plan interpretation and performance",
+    "points": 15,
+    "ask": "<p>An engineer avoids the interval logic: explode every play into one row per minute, then count distinct minutes per profile. It's correct and easy to read. What's the cost, and when would you accept it?</p>"
+   },
+   {
+    "title": "Dashboard and semantic layer",
+    "competency": "Dashboard and communication",
+    "points": 5,
+    "ask": "<p>Design one page that serves Product, Content and Finance without letting them compare the wrong numbers.</p>"
+   },
+   {
+    "title": "Production incident",
+    "competency": "Data quality and recovery",
+    "points": 10,
+    "ask": "<p>After a mobile app release, viewing minutes rise 9% in two days. Product is delighted. You're not sure. What do you check?</p>"
+   },
+   {
+    "title": "Architectural defense",
+    "competency": "Dimensional modeling and architecture",
+    "points": 8,
+    "ask": "<p>Defend it. \"Why two metrics? Executives want one.\" \"Why not count in the player and send totals?\" \"Why not do all of this in the stream processor?\"</p>"
+   }
+  ]
+ }
+]

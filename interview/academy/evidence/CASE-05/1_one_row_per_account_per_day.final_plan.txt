@@ -1,0 +1,201 @@
+== Physical Plan ==
+AdaptiveSparkPlan (34)
++- == Final Plan ==
+   ResultQueryStage (21)
+   +- * HashAggregate (20)
+      +- AQEShuffleRead (19), coalesced
+         +- ShuffleQueryStage (18), Statistics(sizeInBytes=1152.0 B, rowCount=48)
+            +- Exchange (17)
+               +- * HashAggregate (16)
+                  +- * Project (15)
+                     +- * Generate (14)
+                        +- * Project (13)
+                           +- Window (12)
+                              +- * Sort (11)
+                                 +- AQEShuffleRead (10), coalesced
+                                    +- ShuffleQueryStage (9), Statistics(sizeInBytes=30.1 MiB, rowCount=9.88E+5)
+                                       +- Exchange (8)
+                                          +- * HashAggregate (7)
+                                             +- AQEShuffleRead (6), coalesced
+                                                +- ShuffleQueryStage (5), Statistics(sizeInBytes=30.5 MiB, rowCount=9.98E+5)
+                                                   +- Exchange (4)
+                                                      +- * HashAggregate (3)
+                                                         +- * ColumnarToRow (2)
+                                                            +- Scan parquet  (1)
++- == Initial Plan ==
+   HashAggregate (33)
+   +- Exchange (32)
+      +- HashAggregate (31)
+         +- Project (30)
+            +- Generate (29)
+               +- Project (28)
+                  +- Window (27)
+                     +- Sort (26)
+                        +- Exchange (25)
+                           +- HashAggregate (24)
+                              +- Exchange (23)
+                                 +- HashAggregate (22)
+                                    +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [3]: [account_id#4L, value_date#5, cents#6L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_posting]
+ReadSchema: struct<account_id:bigint,value_date:date,cents:bigint>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [3]: [account_id#4L, value_date#5, cents#6L]
+
+(3) HashAggregate [codegen id : 1]
+Input [3]: [account_id#4L, value_date#5, cents#6L]
+Keys [2]: [account_id#4L, value_date#5]
+Functions [1]: [partial_sum(cents#6L)]
+Aggregate Attributes [1]: [sum#109L]
+Results [3]: [account_id#4L, value_date#5, sum#110L]
+
+(4) Exchange
+Input [3]: [account_id#4L, value_date#5, sum#110L]
+Arguments: hashpartitioning(account_id#4L, value_date#5, 8), ENSURE_REQUIREMENTS, [plan_id=891]
+
+(5) ShuffleQueryStage
+Output [3]: [account_id#4L, value_date#5, sum#110L]
+Arguments: 0
+
+(6) AQEShuffleRead
+Input [3]: [account_id#4L, value_date#5, sum#110L]
+Arguments: coalesced
+
+(7) HashAggregate [codegen id : 2]
+Input [3]: [account_id#4L, value_date#5, sum#110L]
+Keys [2]: [account_id#4L, value_date#5]
+Functions [1]: [sum(cents#6L)]
+Aggregate Attributes [1]: [sum(cents#6L)#100L]
+Results [3]: [account_id#4L, value_date#5, sum(cents#6L)#100L AS _w0#102L]
+
+(8) Exchange
+Input [3]: [account_id#4L, value_date#5, _w0#102L]
+Arguments: hashpartitioning(account_id#4L, 8), ENSURE_REQUIREMENTS, [plan_id=965]
+
+(9) ShuffleQueryStage
+Output [3]: [account_id#4L, value_date#5, _w0#102L]
+Arguments: 1
+
+(10) AQEShuffleRead
+Input [3]: [account_id#4L, value_date#5, _w0#102L]
+Arguments: coalesced
+
+(11) Sort [codegen id : 3]
+Input [3]: [account_id#4L, value_date#5, _w0#102L]
+Arguments: [account_id#4L ASC NULLS FIRST, value_date#5 ASC NULLS FIRST], false, 0
+
+(12) Window
+Input [3]: [account_id#4L, value_date#5, _w0#102L]
+Arguments: [sum(_w0#102L) windowspecdefinition(account_id#4L, value_date#5 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS balance#94L, lead(value_date#5, 1, null) windowspecdefinition(account_id#4L, value_date#5 ASC NULLS FIRST, specifiedwindowframe(RowFrame, 1, 1)) AS _we0#103], [account_id#4L], [value_date#5 ASC NULLS FIRST]
+
+(13) Project [codegen id : 4]
+Output [3]: [value_date#5 AS f#95, coalesce(_we0#103, 2026-01-01) AS t#96, balance#94L]
+Input [5]: [account_id#4L, value_date#5, _w0#102L, balance#94L, _we0#103]
+
+(14) Generate [codegen id : 4]
+Input [3]: [f#95, t#96, balance#94L]
+Arguments: explode(sequence(f#95, date_sub(t#96, 1), None, Some(UTC))), [balance#94L], false, [d#104]
+
+(15) Project [codegen id : 4]
+Output [2]: [balance#94L, month(d#104) AS _groupingexpression#106]
+Input [2]: [balance#94L, d#104]
+
+(16) HashAggregate [codegen id : 4]
+Input [2]: [balance#94L, _groupingexpression#106]
+Keys [1]: [_groupingexpression#106]
+Functions [1]: [partial_sum(balance#94L)]
+Aggregate Attributes [1]: [sum#107L]
+Results [2]: [_groupingexpression#106, sum#108L]
+
+(17) Exchange
+Input [2]: [_groupingexpression#106, sum#108L]
+Arguments: hashpartitioning(_groupingexpression#106, 8), ENSURE_REQUIREMENTS, [plan_id=1043]
+
+(18) ShuffleQueryStage
+Output [2]: [_groupingexpression#106, sum#108L]
+Arguments: 2
+
+(19) AQEShuffleRead
+Input [2]: [_groupingexpression#106, sum#108L]
+Arguments: coalesced
+
+(20) HashAggregate [codegen id : 5]
+Input [2]: [_groupingexpression#106, sum#108L]
+Keys [1]: [_groupingexpression#106]
+Functions [1]: [sum(balance#94L)]
+Aggregate Attributes [1]: [sum(balance#94L)#105L]
+Results [2]: [_groupingexpression#106 AS month#98, sum(balance#94L)#105L AS balance_days#99L]
+
+(21) ResultQueryStage
+Output [2]: [month#98, balance_days#99L]
+Arguments: 3
+
+(22) HashAggregate
+Input [3]: [account_id#4L, value_date#5, cents#6L]
+Keys [2]: [account_id#4L, value_date#5]
+Functions [1]: [partial_sum(cents#6L)]
+Aggregate Attributes [1]: [sum#109L]
+Results [3]: [account_id#4L, value_date#5, sum#110L]
+
+(23) Exchange
+Input [3]: [account_id#4L, value_date#5, sum#110L]
+Arguments: hashpartitioning(account_id#4L, value_date#5, 8), ENSURE_REQUIREMENTS, [plan_id=844]
+
+(24) HashAggregate
+Input [3]: [account_id#4L, value_date#5, sum#110L]
+Keys [2]: [account_id#4L, value_date#5]
+Functions [1]: [sum(cents#6L)]
+Aggregate Attributes [1]: [sum(cents#6L)#100L]
+Results [3]: [account_id#4L, value_date#5, sum(cents#6L)#100L AS _w0#102L]
+
+(25) Exchange
+Input [3]: [account_id#4L, value_date#5, _w0#102L]
+Arguments: hashpartitioning(account_id#4L, 8), ENSURE_REQUIREMENTS, [plan_id=847]
+
+(26) Sort
+Input [3]: [account_id#4L, value_date#5, _w0#102L]
+Arguments: [account_id#4L ASC NULLS FIRST, value_date#5 ASC NULLS FIRST], false, 0
+
+(27) Window
+Input [3]: [account_id#4L, value_date#5, _w0#102L]
+Arguments: [sum(_w0#102L) windowspecdefinition(account_id#4L, value_date#5 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS balance#94L, lead(value_date#5, 1, null) windowspecdefinition(account_id#4L, value_date#5 ASC NULLS FIRST, specifiedwindowframe(RowFrame, 1, 1)) AS _we0#103], [account_id#4L], [value_date#5 ASC NULLS FIRST]
+
+(28) Project
+Output [3]: [value_date#5 AS f#95, coalesce(_we0#103, 2026-01-01) AS t#96, balance#94L]
+Input [5]: [account_id#4L, value_date#5, _w0#102L, balance#94L, _we0#103]
+
+(29) Generate
+Input [3]: [f#95, t#96, balance#94L]
+Arguments: explode(sequence(f#95, date_sub(t#96, 1), None, Some(UTC))), [balance#94L], false, [d#104]
+
+(30) Project
+Output [2]: [balance#94L, month(d#104) AS _groupingexpression#106]
+Input [2]: [balance#94L, d#104]
+
+(31) HashAggregate
+Input [2]: [balance#94L, _groupingexpression#106]
+Keys [1]: [_groupingexpression#106]
+Functions [1]: [partial_sum(balance#94L)]
+Aggregate Attributes [1]: [sum#107L]
+Results [2]: [_groupingexpression#106, sum#108L]
+
+(32) Exchange
+Input [2]: [_groupingexpression#106, sum#108L]
+Arguments: hashpartitioning(_groupingexpression#106, 8), ENSURE_REQUIREMENTS, [plan_id=855]
+
+(33) HashAggregate
+Input [2]: [_groupingexpression#106, sum#108L]
+Keys [1]: [_groupingexpression#106]
+Functions [1]: [sum(balance#94L)]
+Aggregate Attributes [1]: [sum(balance#94L)#105L]
+Results [2]: [_groupingexpression#106 AS month#98, sum(balance#94L)#105L AS balance_days#99L]
+
+(34) AdaptiveSparkPlan
+Output [2]: [month#98, balance_days#99L]
+Arguments: isFinalPlan=true
+

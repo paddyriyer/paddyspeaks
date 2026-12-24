@@ -162,8 +162,8 @@ rounds, in Practice, Mock interview and Assessment modes.
 
 Read **`docs/ACADEMY.md`** before touching `interview.app/academy/` or `interview/academy/`.
 Modules for senior to principal candidates: question, follow-ups one at a time, then a
-reference built on code that ran. First batch: 11 modules; the doc holds the true status
-of the full curriculum.
+reference built on code that ran. Also eight-phase integrated cases and
+adaptive mock interviews. The doc holds the true status of the full curriculum.
 
 - **Sources are `interview/academy/`; `interview.app/academy/data/` and `decks/` are GENERATED**
   by `python3 interview/academy/build.py --decks` (CI `--check`). Never edit them.
@@ -171,7 +171,8 @@ of the full curriculum.
   `evidence/`, which only the Spark labs write. Run Spark labs one at a time.
 - Label evidence Executed · Published · Reconstructed · Hypothetical. DuckDB results prove
   correctness, never Spark performance; local Spark timings are not cluster timings.
-- Original practice problems, no company attribution. Answers never enter `modules.json`.
+- Original practice problems, no company attribution. Answers never enter `modules.json`,
+  `cases.json` or `mocks.json`. The page never claims to grade free text.
 
 ## Company Interview Loops (`/interview.app/company-loops/`)
 

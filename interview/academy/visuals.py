@@ -237,3 +237,68 @@ def bi01(m):
         y = 24 + i * 98
         p.box(20, y, 220, 66, a, h, size=15); p.arrow(240, y + 33, 296, y + 33, h); p.box(300, y, 260, 66, "\n".join(b.split("\n")), "grey"); p.arrow(560, y + 33, 596, y + 33, "green"); p.box(600, y, 240, 66, c, "green", size=14)
     return p
+
+
+def case02(m):
+    p = Pic(860, 330, "The same upgrade is churn per subscription and expansion per customer")
+    p.text(20, 28, "Customer C1, 10 March", "grey", 15, bold=True)
+    p.box(20, 44, 200, 54, "Subscription S1 ends\n$100 a month", "blue"); p.box(20, 116, 200, 54, "Subscription S2 starts\n$250 a month", "blue")
+    p.arrow(220, 71, 316, 71, "red"); p.arrow(220, 143, 316, 143, "red")
+    p.box(320, 44, 220, 54, "churn −100", "red", size=15); p.box(320, 116, 220, 54, "new +250", "red", size=15)
+    p.text(560, 98, "Classified per subscription:", "red", 14, bold=True); p.text(560, 118, "net +150, wrong story", "red", 14)
+    p.line(20, 196, 840, 196)
+    p.box(20, 226, 200, 60, "Sum to customer first\nC1: 100, then 250", "orange"); p.arrow(220, 256, 316, 256, "green"); p.box(320, 226, 220, 60, "expansion +150", "green", size=15)
+    p.text(560, 252, "Classified per customer:", "green", 14, bold=True); p.text(560, 272, "net +150, right story", "green", 14)
+    return p
+
+
+def case03(m):
+    p = Pic(860, 330, "Three touches claim one $100 sale; a rule picks one winner")
+    for i, (t, h) in enumerate((("search click\n1 March", "blue"), ("social click\n3 March, 09:00", "blue"), ("display view\n3 March, 20:00", "blue"))):
+        p.box(20 + i * 200, 40, 170, 56, t, h); p.arrow(105 + i * 200, 96, 660 if i == 2 else 640 - (2 - i) * 6, 150, "orange", dashed=True)
+    p.line(20, 24, 840, 24, "grey", False); p.text(840, 18, "time", "grey", 12, "end"); p.box(650, 40, 190, 56, "conversion V1\n4 March, $100", "green")
+    p.box(560, 152, 280, 50, "every touch claims it: 3 × $100", "red", size=14)
+    p.text(20, 178, "Join every touch in the window", "red", 15, bold=True)
+    p.line(20, 222, 840, 222)
+    p.text(20, 258, "Order by: click before view, then latest, then id", "green", 15, bold=True)
+    p.box(560, 238, 280, 50, "social gets $100, once", "green", size=14)
+    p.text(20, 310, "No eligible touch: keep the sale as “unattributed”, so the total never changes.", "grey", 14)
+    return p
+
+
+def case05(m):
+    p = Pic(860, 340, "One 31 March, two correct balances: when it counts and when we knew")
+    p.line(60, 250, 840, 250, "grey", False); p.text(840, 270, "value date in March", "grey", 12, "end")
+    x = lambda d: 60 + (d - 1) * 25
+    for a, b, h, t, hue in ((1, 8, 150, "1,000\n7 days", "blue"), (8, 10, 135, "900", "orange"), (10, 32, 75, "500, for 22 days", "blue")):
+        p.box(x(a), 250 - h, (b - a) * 25 - 2, h, t, hue)
+    p.arrow(x(9), 40, x(9), 112, "red"); p.text(x(9) + 12, 44, "−100, value date 8 March, booked 2 April", "red", 14, bold=True)
+    p.text(x(9) + 12, 66, "As reported on 1 April: 600.  As known today: 500.", "grey", 14)
+    p.text(60, 296, "Account A1. Average daily balance weights each bar by its width in days.", "green", 14, bold=True)
+    p.text(60, 320, "Quiet accounts have no new bar, but their last one continues. Never drop them.", "grey", 14)
+    return p
+
+
+def case13(m):
+    p = Pic(860, 330, "A daily total lets the first payment see the fraud that comes later")
+    p.line(20, 130, 840, 130, "grey", False)
+    for x, t, h in ((40, "T1  10:00\n$20", "blue"), (230, "T2  10:05\n$30", "blue"), (400, "T3  10:05\n$40", "blue"), (680, "T4  23:00\n$500 fraud", "red")):
+        p.box(x, 50, 140, 54, t, h); p.line(x + 70, 104, x + 70, 130, "grey", False)
+    p.text(315, 38, "same instant: neither is history for the other", "orange", 12)
+    p.arrow(750, 150, 114, 150, "red", dashed=True); p.text(20, 178, "Wrong: T1 uses the day's total, 4 payments and $590", "red", 15, bold=True)
+    p.line(20, 200, 840, 200)
+    p.box(40, 222, 640, 40, "24 hours before T4, ending just before it: T1, T2, T3 = 3 payments, $90", "green", size=14); p.arrow(680, 242, 746, 242, "green"); p.text(752, 247, "T4 scored", "green", 14, bold=True)
+    p.text(20, 300, "Labels have their own clock: T4 became known as fraud on 25 March, weeks after the payment.", "grey", 14)
+    return p
+
+
+def case18(m):
+    p = Pic(860, 330, "A short play inside a long one hides the overlap from lag()")
+    x = lambda minute: 90 + minute * 4.6                    # minute 0 = 20:00
+    for y, (n, a, b, h) in zip((30, 66, 102, 138, 174), (("S1", 0, 60, "blue"), ("S2", 30, 90, "blue"), ("S3", 45, 50, "orange"), ("S4", 80, 100, "red"), ("S5", 120, 150, "blue"))):
+        p.text(30, y + 19, n, "grey", 14, bold=True); p.box(round(x(a), 1), y, round((b - a) * 4.6, 1), 26, "", h)
+    p.text(345, 120, "inside S2; ends 20:50", "orange", 13); p.text(565, 156, "lag sees 20:50: “gap”", "red", 13, bold=True)
+    p.line(round(x(90), 1), 24, round(x(90), 1), 214); p.text(round(x(90), 1) + 6, 34, "running max(end) = 21:30", "green", 13, bold=True)
+    p.text(30, 245, "Result", "grey", 14, bold=True); p.box(90, 226, 460, 30, "20:00 to 21:40 = 100 min", "green"); p.box(round(x(120), 1), 226, 138, 30, "30 min", "green")
+    p.text(90, 290, "Stream minutes 175.  With lag() 140.  Viewing minutes 130.", "grey", 15, bold=True)
+    return p

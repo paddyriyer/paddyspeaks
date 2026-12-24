@@ -1,0 +1,62 @@
+== Physical Plan ==
+AdaptiveSparkPlan (9)
++- HashAggregate (8)
+   +- Exchange (7)
+      +- HashAggregate (6)
+         +- HashAggregate (5)
+            +- Exchange (4)
+               +- HashAggregate (3)
+                  +- Generate (2)
+                     +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [4]: [customer_id#1L, valid_from#2, valid_to#3, mrr#4]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_sub]
+ReadSchema: struct<customer_id:bigint,valid_from:date,valid_to:date,mrr:decimal(12,2)>
+
+(2) Generate
+Input [4]: [customer_id#1L, valid_from#2, valid_to#3, mrr#4]
+Arguments: explode(filter(transform(sequence(trunc(valid_from#2, MM), trunc(valid_to#3, MM), Some(INTERVAL '1' MONTH), Some(UTC)), lambdafunction(last_day(lambda x#310), lambda x#310, false)), lambdafunction((((lambda x#311 >= valid_from#2) AND (lambda x#311 < valid_to#3)) AND (lambda x#311 <= 2025-12-31)), lambda x#311, false))), [customer_id#1L, mrr#4], false, [m#312]
+
+(3) HashAggregate
+Input [3]: [customer_id#1L, mrr#4, m#312]
+Keys [2]: [m#312, customer_id#1L]
+Functions [1]: [partial_sum(mrr#4)]
+Aggregate Attributes [1]: [sum(mrr#4)#314]
+Results [4]: [m#312, customer_id#1L, sum#317, isEmpty#318]
+
+(4) Exchange
+Input [4]: [m#312, customer_id#1L, sum#317, isEmpty#318]
+Arguments: hashpartitioning(m#312, customer_id#1L, 8), ENSURE_REQUIREMENTS, [plan_id=1423]
+
+(5) HashAggregate
+Input [4]: [m#312, customer_id#1L, sum#317, isEmpty#318]
+Keys [2]: [m#312, customer_id#1L]
+Functions [1]: [merge_sum(mrr#4)]
+Aggregate Attributes [1]: [sum(mrr#4)#314]
+Results [4]: [m#312, customer_id#1L, sum#317, isEmpty#318]
+
+(6) HashAggregate
+Input [4]: [m#312, customer_id#1L, sum#317, isEmpty#318]
+Keys [1]: [m#312]
+Functions [2]: [merge_sum(mrr#4), partial_count(distinct customer_id#1L)]
+Aggregate Attributes [2]: [sum(mrr#4)#314, count(customer_id#1L)#313L]
+Results [4]: [m#312, sum#317, isEmpty#318, count#321L]
+
+(7) Exchange
+Input [4]: [m#312, sum#317, isEmpty#318, count#321L]
+Arguments: hashpartitioning(m#312, 8), ENSURE_REQUIREMENTS, [plan_id=1427]
+
+(8) HashAggregate
+Input [4]: [m#312, sum#317, isEmpty#318, count#321L]
+Keys [1]: [m#312]
+Functions [2]: [sum(mrr#4), count(distinct customer_id#1L)]
+Aggregate Attributes [2]: [sum(mrr#4)#314, count(customer_id#1L)#313L]
+Results [3]: [m#312, count(customer_id#1L)#313L AS customers#308L, sum(mrr#4)#314 AS mrr#309]
+
+(9) AdaptiveSparkPlan
+Output [3]: [m#312, customers#308L, mrr#309]
+Arguments: isFinalPlan=false
+

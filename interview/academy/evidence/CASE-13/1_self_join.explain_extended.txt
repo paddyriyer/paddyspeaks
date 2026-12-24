@@ -1,0 +1,52 @@
+== Parsed Logical Plan ==
+'Project ['sum('n) AS n#219, 'sum('s) AS s#220, 'max('n) AS max_n#221]
++- 'SubqueryAlias __auto_generated_subquery_name
+   +- 'Aggregate ['a.txn_id], ['a.txn_id, 'count('b.txn_id) AS n#217, 'coalesce('sum('b.cents), 0) AS s#218]
+      +- 'Join LeftOuter, ((('a.card_id = 'b.card_id) AND ('b.ts < 'a.ts)) AND ('b.ts >= ('a.ts - 86400)))
+         :- 'SubqueryAlias a
+         :  +- 'UnresolvedRelation [txn], [], false
+         +- 'SubqueryAlias b
+            +- 'UnresolvedRelation [txn], [], false
+
+== Analyzed Logical Plan ==
+n: bigint, s: bigint, max_n: bigint
+Aggregate [sum(n#217L) AS n#219L, sum(s#218L) AS s#220L, max(n#217L) AS max_n#221L]
++- SubqueryAlias __auto_generated_subquery_name
+   +- Aggregate [txn_id#5L], [txn_id#5L, count(txn_id#222L) AS n#217L, coalesce(sum(cents#225L), cast(0 as bigint)) AS s#218L]
+      +- Join LeftOuter, (((card_id#6L = card_id#223L) AND (ts#224L < ts#7L)) AND (ts#224L >= (ts#7L - cast(86400 as bigint))))
+         :- SubqueryAlias a
+         :  +- SubqueryAlias txn
+         :     +- View (`txn`, [txn_id#5L, card_id#6L, ts#7L, cents#8L])
+         :        +- Relation [txn_id#5L,card_id#6L,ts#7L,cents#8L] parquet
+         +- SubqueryAlias b
+            +- SubqueryAlias txn
+               +- View (`txn`, [txn_id#222L, card_id#223L, ts#224L, cents#225L])
+                  +- Relation [txn_id#222L,card_id#223L,ts#224L,cents#225L] parquet
+
+== Optimized Logical Plan ==
+Aggregate [sum(n#217L) AS n#219L, sum(s#218L) AS s#220L, max(n#217L) AS max_n#221L]
++- Aggregate [txn_id#5L], [count(txn_id#222L) AS n#217L, coalesce(sum(cents#225L), 0) AS s#218L]
+   +- Project [txn_id#5L, txn_id#222L, cents#225L]
+      +- Join LeftOuter, (((card_id#6L = card_id#223L) AND (ts#224L < ts#7L)) AND (ts#224L >= (ts#7L - 86400)))
+         :- Project [txn_id#5L, card_id#6L, ts#7L]
+         :  +- Relation [txn_id#5L,card_id#6L,ts#7L,cents#8L] parquet
+         +- Filter (isnotnull(card_id#223L) AND isnotnull(ts#224L))
+            +- Relation [txn_id#222L,card_id#223L,ts#224L,cents#225L] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[sum(n#217L), sum(s#218L), max(n#217L)], output=[n#219L, s#220L, max_n#221L])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1291]
+      +- HashAggregate(keys=[], functions=[partial_sum(n#217L), partial_sum(s#218L), partial_max(n#217L)], output=[sum#234L, sum#235L, max#236L])
+         +- HashAggregate(keys=[txn_id#5L], functions=[count(txn_id#222L), sum(cents#225L)], output=[n#217L, s#218L])
+            +- Exchange hashpartitioning(txn_id#5L, 8), ENSURE_REQUIREMENTS, [plan_id=1287]
+               +- HashAggregate(keys=[txn_id#5L], functions=[partial_count(txn_id#222L), partial_sum(cents#225L)], output=[txn_id#5L, count#239L, sum#240L])
+                  +- Project [txn_id#5L, txn_id#222L, cents#225L]
+                     +- SortMergeJoin [card_id#6L], [card_id#223L], LeftOuter, ((ts#224L < ts#7L) AND (ts#224L >= (ts#7L - 86400)))
+                        :- Sort [card_id#6L ASC NULLS FIRST], false, 0
+                        :  +- Exchange hashpartitioning(card_id#6L, 8), ENSURE_REQUIREMENTS, [plan_id=1279]
+                        :     +- FileScan parquet [txn_id#5L,card_id#6L,ts#7L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_txn], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<txn_id:bigint,card_id:bigint,ts:bigint>
+                        +- Sort [card_id#223L ASC NULLS FIRST], false, 0
+                           +- Exchange hashpartitioning(card_id#223L, 8), ENSURE_REQUIREMENTS, [plan_id=1280]
+                              +- Filter (isnotnull(card_id#223L) AND isnotnull(ts#224L))
+                                 +- FileScan parquet [txn_id#222L,card_id#223L,ts#224L,cents#225L] Batched: true, DataFilters: [isnotnull(card_id#223L), isnotnull(ts#224L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_txn], PartitionFilters: [], PushedFilters: [IsNotNull(card_id), IsNotNull(ts)], ReadSchema: struct<txn_id:bigint,card_id:bigint,ts:bigint,cents:bigint>

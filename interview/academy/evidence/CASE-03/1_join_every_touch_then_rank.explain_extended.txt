@@ -1,0 +1,64 @@
+== Parsed Logical Plan ==
+'Aggregate [unresolvedordinal(1)], ['coalesce('channel, -1) AS channel#111, 'count(1) AS n#112, 'sum('value) AS value#113]
++- 'Filter ('rn = 1)
+   +- 'SubqueryAlias __auto_generated_subquery_name
+      +- 'Project ['conv_id, 'value, 'channel, 'row_number() windowspecdefinition('conv_id, 't.ts DESC NULLS LAST, 'touch_id DESC NULLS LAST, unspecifiedframe$()) AS rn#110]
+         +- 'Join LeftOuter, ((('t.user_id = 'c.user_id) AND ('t.ts <= 'c.ts)) AND ('t.ts >= ('c.ts - 604800)))
+            :- 'SubqueryAlias c
+            :  +- 'UnresolvedRelation [ad_conv], [], false
+            +- 'SubqueryAlias t
+               +- 'UnresolvedRelation [ad_touch], [], false
+
+== Analyzed Logical Plan ==
+channel: bigint, n: bigint, value: decimal(22,2)
+Aggregate [coalesce(channel#3L, cast(-1 as bigint))], [coalesce(channel#3L, cast(-1 as bigint)) AS channel#111L, count(1) AS n#112L, sum(value#7) AS value#113]
++- Filter (rn#110 = 1)
+   +- SubqueryAlias __auto_generated_subquery_name
+      +- Project [conv_id#4L, value#7, channel#3L, rn#110]
+         +- Project [conv_id#4L, value#7, channel#3L, ts#2L, touch_id#0L, rn#110, rn#110]
+            +- Window [row_number() windowspecdefinition(conv_id#4L, ts#2L DESC NULLS LAST, touch_id#0L DESC NULLS LAST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#110], [conv_id#4L], [ts#2L DESC NULLS LAST, touch_id#0L DESC NULLS LAST]
+               +- Project [conv_id#4L, value#7, channel#3L, ts#2L, touch_id#0L]
+                  +- Join LeftOuter, (((user_id#1L = user_id#5L) AND (ts#2L <= ts#6L)) AND (ts#2L >= (ts#6L - cast(604800 as bigint))))
+                     :- SubqueryAlias c
+                     :  +- SubqueryAlias ad_conv
+                     :     +- View (`ad_conv`, [conv_id#4L, user_id#5L, ts#6L, value#7])
+                     :        +- Relation [conv_id#4L,user_id#5L,ts#6L,value#7] parquet
+                     +- SubqueryAlias t
+                        +- SubqueryAlias ad_touch
+                           +- View (`ad_touch`, [touch_id#0L, user_id#1L, ts#2L, channel#3L])
+                              +- Relation [touch_id#0L,user_id#1L,ts#2L,channel#3L] parquet
+
+== Optimized Logical Plan ==
+Aggregate [_groupingexpression#117L], [_groupingexpression#117L AS channel#111L, count(1) AS n#112L, sum(value#7) AS value#113]
++- Project [value#7, coalesce(channel#3L, -1) AS _groupingexpression#117L]
+   +- Filter (rn#110 = 1)
+      +- Window [row_number() windowspecdefinition(conv_id#4L, ts#2L DESC NULLS LAST, touch_id#0L DESC NULLS LAST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#110], [conv_id#4L], [ts#2L DESC NULLS LAST, touch_id#0L DESC NULLS LAST]
+         +- WindowGroupLimit [conv_id#4L], [ts#2L DESC NULLS LAST, touch_id#0L DESC NULLS LAST], row_number(), 1
+            +- Project [conv_id#4L, value#7, channel#3L, ts#2L, touch_id#0L]
+               +- Join LeftOuter, (((user_id#1L = user_id#5L) AND (ts#2L <= ts#6L)) AND (ts#2L >= (ts#6L - 604800)))
+                  :- Relation [conv_id#4L,user_id#5L,ts#6L,value#7] parquet
+                  +- Filter (isnotnull(user_id#1L) AND isnotnull(ts#2L))
+                     +- Relation [touch_id#0L,user_id#1L,ts#2L,channel#3L] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[_groupingexpression#117L], functions=[count(1), sum(value#7)], output=[channel#111L, n#112L, value#113])
+   +- Exchange hashpartitioning(_groupingexpression#117L, 8), ENSURE_REQUIREMENTS, [plan_id=1834]
+      +- HashAggregate(keys=[_groupingexpression#117L], functions=[partial_count(1), partial_sum(value#7)], output=[_groupingexpression#117L, count#121L, sum#122, isEmpty#123])
+         +- Project [value#7, coalesce(channel#3L, -1) AS _groupingexpression#117L]
+            +- Filter (rn#110 = 1)
+               +- Window [row_number() windowspecdefinition(conv_id#4L, ts#2L DESC NULLS LAST, touch_id#0L DESC NULLS LAST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#110], [conv_id#4L], [ts#2L DESC NULLS LAST, touch_id#0L DESC NULLS LAST]
+                  +- WindowGroupLimit [conv_id#4L], [ts#2L DESC NULLS LAST, touch_id#0L DESC NULLS LAST], row_number(), 1, Final
+                     +- Sort [conv_id#4L ASC NULLS FIRST, ts#2L DESC NULLS LAST, touch_id#0L DESC NULLS LAST], false, 0
+                        +- Exchange hashpartitioning(conv_id#4L, 8), ENSURE_REQUIREMENTS, [plan_id=1826]
+                           +- WindowGroupLimit [conv_id#4L], [ts#2L DESC NULLS LAST, touch_id#0L DESC NULLS LAST], row_number(), 1, Partial
+                              +- Sort [conv_id#4L ASC NULLS FIRST, ts#2L DESC NULLS LAST, touch_id#0L DESC NULLS LAST], false, 0
+                                 +- Project [conv_id#4L, value#7, channel#3L, ts#2L, touch_id#0L]
+                                    +- SortMergeJoin [user_id#5L], [user_id#1L], LeftOuter, ((ts#2L <= ts#6L) AND (ts#2L >= (ts#6L - 604800)))
+                                       :- Sort [user_id#5L ASC NULLS FIRST], false, 0
+                                       :  +- Exchange hashpartitioning(user_id#5L, 8), ENSURE_REQUIREMENTS, [plan_id=1816]
+                                       :     +- FileScan parquet [conv_id#4L,user_id#5L,ts#6L,value#7] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_ad_conv], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<conv_id:bigint,user_id:bigint,ts:bigint,value:decimal(12,2)>
+                                       +- Sort [user_id#1L ASC NULLS FIRST], false, 0
+                                          +- Exchange hashpartitioning(user_id#1L, 8), ENSURE_REQUIREMENTS, [plan_id=1817]
+                                             +- Filter (isnotnull(user_id#1L) AND isnotnull(ts#2L))
+                                                +- FileScan parquet [touch_id#0L,user_id#1L,ts#2L,channel#3L] Batched: true, DataFilters: [isnotnull(user_id#1L), isnotnull(ts#2L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_ad_touch], PartitionFilters: [], PushedFilters: [IsNotNull(user_id), IsNotNull(ts)], ReadSchema: struct<touch_id:bigint,user_id:bigint,ts:bigint,channel:bigint>

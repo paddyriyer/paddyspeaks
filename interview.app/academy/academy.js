@@ -5,7 +5,8 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 const view = $("#view");
 const LEVELS = ["Could not start", "Partly right, with gaps", "Right, but needed the reference", "Right and complete, unaided"];
 
-let store = { answers: {}, attempts: {}, cards: {} };
+const empty = () => ({ answers: {}, attempts: {}, cards: {}, cases: {}, mocks: [], live: null });
+let store = empty();
 try { store = Object.assign(store, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch { /* storage unavailable: work without it */ }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { /* same */ } };
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -19,7 +20,8 @@ export function mastery(attempts = []) {
 }
 
 const get = (f) => fetch(`data/${f}`).then((r) => { if (!r.ok) throw new Error(`${f}: HTTP ${r.status}`); return r.json(); });
-let modules = [], solutions = null, cards = null, mode = "modules", current = null, deckFilter = "all", queue = [];
+let modules = [], cases = [], mocks = [], solutions = null, caseAnswers = null, mockAnswers = null, cards = null;
+let mode = "modules", current = null, currentCase = null, interview = null, timer = null, deckFilter = "all", queue = [];
 
 function moduleList() {
   const areas = [...new Set(modules.map((m) => m.area))];
@@ -75,19 +77,151 @@ async function reference(id) {
   $("#ref h2").focus();
 }
 
+// ---- Integrated cases: eight phases; each answer opens on its own, and each phase is self-scored against the 100-point rubric.
+const SHARE = [0, 0.4, 0.7, 1];
+const casePoints = (c) => { const s = store.cases[c.id]?.scores || {}; return c.phases.reduce((t, p, i) => t + (i in s ? Math.round(p.points * SHARE[s[i]]) : 0), 0); };
+const caseDone = (c) => Object.keys(store.cases[c.id]?.scores || {}).length;
+
+function showCase(id, focus) {
+  currentCase = id;
+  const c = cases.find((x) => x.id === id), saved = (store.cases[id] ??= { answers: {}, scores: {} });
+  view.innerHTML = `<div class="lp-grid"><div class="lp-list"><nav aria-label="Cases"><h3>Cases</h3>${cases.map((x) =>
+    `<button data-id="${x.id}" ${x.id === id ? 'aria-current="true"' : ""}><span class="id">${x.id.slice(5)}</span><span>${esc(x.title)}</span><span class="st">${caseDone(x) === 8 ? "●" : ""}</span></button>`).join("")}</nav></div>
+    <article class="lp-q"><div class="lp-chips"><span class="lp-chip">${c.id}</span><span class="lp-chip">${c.minutes} min</span><span class="lp-chip" id="pts"></span></div>
+    <h2 tabindex="-1">${esc(c.title)}</h2><p class="lp-meta">${esc(c.summary)}</p>
+    ${c.phases.map((p, i) => `<details class="ac-phase" data-i="${i}" ${i === 0 ? "open" : ""}><summary><span>${i + 1}. ${esc(p.title)}</span><span class="lp-muted lp-small" data-sc="${i}"></span></summary>
+      <div class="lp-body">${p.ask}</div><label for="ph${i}"><strong>Your answer</strong></label><textarea id="ph${i}" class="ac-answer">${esc(saved.answers[i] || "")}</textarea>
+      <div class="ac-row"><button class="ac-btn main" data-show="${i}">Compare with a strong answer</button></div><div data-ans="${i}"></div></details>`).join("")}
+    <p><a class="ac-btn" href="${esc(c.deck)}" download>Download the editable deck, answers included (PowerPoint)</a></p>
+    <p class="lp-small"><strong>Evidence:</strong> SQL executed on DuckDB, Python tested, Spark 4.3.0 measured on 4 local cores. The company and its figures are invented. <strong>Labs:</strong> ${c.labs.map((l) => `<a href="https://github.com/paddyriyer/paddyspeaks/blob/main/interview/academy/${esc(l)}">${esc(l)}</a>`).join(", ")}</p></article></div>`;
+  const status = () => {
+    $("#pts").textContent = caseDone(c) ? `${casePoints(c)} of 100, ${caseDone(c)} of 8 phases scored` : "Not scored";
+    c.phases.forEach((p, i) => { view.querySelector(`[data-sc="${i}"]`).textContent = i in saved.scores ? `${Math.round(p.points * SHARE[saved.scores[i]])} of ${p.points} points` : `${p.points} points`; });
+  };
+  status();
+  view.querySelectorAll(".lp-list button").forEach((b) => { b.onclick = () => { history.replaceState(null, "", "#" + b.dataset.id.toLowerCase()); showCase(b.dataset.id, true); }; });
+  c.phases.forEach((p, i) => { $(`#ph${i}`).oninput = (e) => { saved.answers[i] = e.target.value; save(); }; });
+  view.querySelectorAll("[data-show]").forEach((b) => { b.onclick = guard(async () => {
+    caseAnswers ??= await get("case_answers.json");
+    const i = +b.dataset.show, a = caseAnswers[id], box = view.querySelector(`[data-ans="${i}"]`);
+    box.innerHTML = `<div class="lp-body ac-fu"><h3 tabindex="-1">A strong answer</h3>${i === 2 ? `<figure class="ac-fig" tabindex="0">${a.svg}<figcaption>${esc(a.claim)}</figcaption></figure>` : ""}${a.answers[i]}${i === 7 ? `<h3>References</h3>${a.refs}` : ""}</div>
+      <fieldset class="ac-score"><legend>${esc(c.phases[i].competency)}: how did you do?</legend><div class="ac-row">${LEVELS.map((l, k) => `<button class="ac-btn" data-s="${k}">${l}</button>`).join("")}</div><p role="status"></p></fieldset>`;
+    b.parentElement.remove();
+    box.querySelectorAll("[data-s]").forEach((s) => { s.onclick = () => {
+      saved.scores[i] = +s.dataset.s; save(); status();
+      box.querySelectorAll("[data-s]").forEach((x) => x.setAttribute("aria-pressed", String(x === s)));
+      $("[role=status]", box).textContent = `Saved: ${view.querySelector(`[data-sc="${i}"]`).textContent}.`;
+      const next = view.querySelector(`details[data-i="${i + 1}"]`); if (next) next.open = true;
+    }; });
+    $("h3", box).focus();
+  }); });
+  if (focus) $("h2", view).focus();
+}
+
+// ---- Mock interview. One question at a time; the next question depends on how much of the checklist the candidate says they covered.
+// The page never grades free text. It only matches a few words to choose a challenge the interviewer would raise.
+function mockMenu() {
+  view.innerHTML = `<article class="lp-q"><h2>Choose an interview</h2><p>Answer aloud, then note your main points. The interviewer may challenge a claim you made, then shows what a strong answer covers. You mark what you covered, and that decides whether the follow-up clarifies or gets harder.</p>
+    <div class="ac-mocks">${mocks.map((m) => `<section><h3>${esc(m.title)}</h3><p class="lp-muted lp-small">${esc(m.level)} · ${m.minutes} min · ${m.questions.length} questions</p><p>${esc(m.summary)}</p><button class="ac-btn main" data-m="${m.id}">Start<span class="ac-sr"> ${esc(m.title)}</span></button></section>`).join("")}</div></article>`;
+  view.querySelectorAll("[data-m]").forEach((b) => { b.onclick = guard(() => startMock(b.dataset.m)); });
+}
+async function startMock(id) {
+  interview = { id, i: 0, started: Date.now(), used: [], results: [], notes: [] };
+  store.live = interview; save(); await ask();
+}
+function clock() {
+  clearInterval(timer);
+  const tick = () => {
+    const el = $("#clock"); if (!el || !interview) { clearInterval(timer); return; }
+    const m = mocks.find((x) => x.id === interview.id), left = m.minutes * 60 - Math.floor((Date.now() - interview.started) / 1000), a = Math.abs(left);
+    el.textContent = `${left < 0 ? "Over time by " : ""}${Math.floor(a / 60)}:${String(a % 60).padStart(2, "0")}${left < 0 ? "" : " left"}`;
+  };
+  tick(); timer = setInterval(tick, 1000);
+}
+async function ask() {
+  const m = mocks.find((x) => x.id === interview.id), n = interview.i;
+  if (n >= m.questions.length) return report(finishMock());
+  const q = m.questions[n];
+  view.innerHTML = `<article class="lp-q"><div class="lp-chips"><span class="lp-chip">${esc(m.title)}</span><span class="lp-chip">Question ${n + 1} of ${m.questions.length}</span><span class="lp-chip" id="clock"></span></div>
+    <h2 tabindex="-1">${esc(q.competency)}</h2><div class="lp-body">${q.ask}</div><label for="ma"><strong>Your main points</strong></label><textarea id="ma" class="ac-answer">${esc(interview.notes[n] || "")}</textarea>
+    <div class="ac-row"><button class="ac-btn main" id="done">I have answered</button><button class="ac-btn" id="quit">End the interview</button></div><div id="turn2"></div></article>`;
+  $("#ma").oninput = (e) => { interview.notes[n] = e.target.value; save(); };
+  $("#quit").onclick = guard(() => (interview.results.length ? report(finishMock()) : (interview = store.live = null, save(), mockMenu())));
+  $("#done").onclick = guard(async () => {
+    mockAnswers ??= await get("mock_answers.json");
+    const text = $("#ma").value, c = mockAnswers.challenges.find((x) => !interview.used.includes(x.id) && new RegExp(x.pattern, "i").test(text));
+    $("#done").parentElement.remove(); $("#ma").readOnly = true;
+    if (!c) return marks(n);
+    interview.used.push(c.id); save();
+    $("#turn2").innerHTML = `<section class="ac-fu"><h3 tabindex="-1">The interviewer pushes back</h3><p>${esc(c.ask)}</p><label for="ca"><strong>Your reply</strong></label><textarea id="ca" class="ac-answer"></textarea><button class="ac-btn main" id="cgo">I have replied</button></section>`;
+    $("#cgo").onclick = () => { $("#ca").readOnly = true; $("#cgo").outerHTML = `<div class="ac-ref"><strong>A good reply:</strong> ${esc(c.good)}</div>`; marks(n); };
+    $("#turn2 h3").focus();
+  });
+  clock(); $("h2", view).focus();
+}
+const addTurn = (html) => { const s = document.createElement("section"); s.className = "ac-fu lp-body"; s.innerHTML = html; $("#turn2").append(s); $("h3", s).focus(); return s; };
+function marks(n) {
+  const a = mockAnswers.answers[interview.id][n];
+  const s = addTurn(`<fieldset class="ac-score"><legend><h3 tabindex="-1">What did you say, before seeing this list?</h3></legend>${a.checks.map((c, i) => `<label class="ac-check"><input type="checkbox" value="${i}"><span>${c.replace(/^<p>|<\/p>$/g, "")}</span></label>`).join("")}</fieldset><button class="ac-btn main">Continue</button>`);
+  $("button", s).onclick = (e) => {
+    const got = [...s.querySelectorAll("input")].map((x) => x.checked), hit = got.filter(Boolean).length, strong = hit / got.length >= 0.7;
+    s.querySelectorAll("input").forEach((x) => { x.disabled = true; }); e.target.remove();
+    const f = addTurn(`<h3 tabindex="-1">${strong ? "Good. A harder one" : "Let me go back to that"}</h3>${strong ? a.hard : a.probe}<button class="ac-btn main">Compare</button>`);
+    $("button", f).onclick = (ev) => {
+      ev.target.outerHTML = `<div class="ac-ref">${strong ? a.hard_answer : a.probe_answer}</div>`;
+      const z = addTurn(`<h3 tabindex="-1">A strong answer to the original question</h3>${a.strong}<fieldset class="ac-score"><legend>How did you handle the follow-up?</legend><div class="ac-row"><button class="ac-btn" data-f="0">Missed it</button><button class="ac-btn" data-f="1">Partly</button><button class="ac-btn" data-f="2">Well</button></div></fieldset>`);
+      z.querySelectorAll("[data-f]").forEach((b) => { b.onclick = guard(async () => {
+        // checklist 70%, follow-up 30%; doing well on the harder follow-up is the only way to full marks
+        const fu = +b.dataset.f / 2 * (strong ? 1 : 0.6);
+        interview.results.push({ q: n, hit, of: got.length, missed: got.flatMap((g, i) => (g ? [] : [i])), hard: strong, score: Math.round(100 * (0.7 * hit / got.length + 0.3 * fu)) });
+        interview.i = n + 1; save(); await ask();
+      }); });
+    };
+  };
+}
+function finishMock() {
+  clearInterval(timer);
+  const r = { id: interview.id, day: today(), minutes: Math.round((Date.now() - interview.started) / 60000), results: interview.results };
+  store.mocks.push(r); interview = store.live = null; save(); return r;
+}
+const mean = (v) => Math.round(v.reduce((a, b) => a + b, 0) / v.length);
+async function report(r) {
+  mockAnswers ??= await get("mock_answers.json");
+  const m = mocks.find((x) => x.id === r.id), ans = mockAnswers.answers[r.id], by = {};
+  r.results.forEach((x) => (by[m.questions[x.q].competency] ??= []).push(x));
+  const weak = r.results.filter((x) => x.score < 70), todo = [...new Set(weak.flatMap((x) => ans[x.q].revise))];
+  const title = (id) => (modules.find((x) => x.id === id) || cases.find((x) => x.id === id)).title;
+  view.innerHTML = `<article class="lp-q"><h2 tabindex="-1">Interview report: ${esc(m.title)}</h2><p>${r.results.length} of ${m.questions.length} questions in ${r.minutes} minutes (planned ${m.minutes}). Your own marks average <strong>${mean(r.results.map((x) => x.score))} of 100</strong>.</p>
+    <div class="lp-table"><table class="ac-prog"><thead><tr><th>Competency</th><th>Your mark</th><th>Harder follow-ups reached</th></tr></thead><tbody>${Object.entries(by).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${mean(v.map((x) => x.score))}</td><td>${v.filter((x) => x.hard).length} of ${v.length}</td></tr>`).join("")}</tbody></table></div>
+    <h3>What you left out</h3>${r.results.some((x) => x.missed.length) ? `<ul>${r.results.filter((x) => x.missed.length).map((x) => `<li>Question ${x.q + 1}<ul>${x.missed.map((i) => `<li>${ans[x.q].checks[i].replace(/^<p>|<\/p>$/g, "")}</li>`).join("")}</ul></li>`).join("")}</ul>` : "<p>Nothing on the checklists.</p>"}
+    <h3>Revise next</h3>${todo.length ? `<ul>${todo.map((id) => `<li><a href="#${id.toLowerCase()}">${id}: ${esc(title(id))}</a></li>`).join("")}</ul>` : "<p>No question fell below 70. Repeat this interview another day, or choose a harder one.</p>"}
+    <p class="lp-muted lp-small">These are your own marks. They do not predict the result of a real interview.</p><div class="ac-row"><button class="ac-btn main" id="again">Choose another interview</button></div></article>`;
+  $("#again").onclick = mockMenu; $("h2", view).focus();
+}
+function showMocks() {
+  if (!interview && store.live && mocks.some((m) => m.id === store.live.id)) {
+    const m = mocks.find((x) => x.id === store.live.id);
+    view.innerHTML = `<article class="lp-q"><h2>Unfinished interview</h2><p>${esc(m.title)}, question ${store.live.i + 1} of ${m.questions.length}. The clock kept running.</p><div class="ac-row"><button class="ac-btn main" id="res">Resume</button><button class="ac-btn" id="drop">Discard it</button></div></article>`;
+    $("#res").onclick = guard(() => { interview = store.live; return ask(); });
+    $("#drop").onclick = () => { store.live = null; save(); mockMenu(); };
+    return;
+  }
+  return interview ? ask() : mockMenu();
+}
+
 const due = (c) => { const s = store.cards[c.id]; return !s || s.due <= today(); };
 async function showCards() {
   cards ??= await get("cards.json");
   const pool = cards.filter((c) => deckFilter === "all" || c.module === deckFilter);
   queue = pool.filter(due);
-  view.innerHTML = `<article class="lp-q"><div class="ac-row"><label for="pick">Module</label><select id="pick"><option value="all">All modules</option>${modules.map((m) => `<option value="${m.id}" ${m.id === deckFilter ? "selected" : ""}>${m.id} ${esc(m.title)}</option>`).join("")}</select><span id="left" class="lp-muted"></span></div><div id="card" aria-live="polite"></div></article>`;
+  view.innerHTML = `<article class="lp-q"><div class="ac-row"><label for="pick">Topic</label><select id="pick"><option value="all">All topics</option>${[...modules, ...cases].map((m) => `<option value="${m.id}" ${m.id === deckFilter ? "selected" : ""}>${m.id} ${esc(m.title)}</option>`).join("")}</select><span id="left" class="lp-muted"></span></div><div id="card" aria-live="polite"></div></article>`;
   $("#pick").onchange = (e) => { deckFilter = e.target.value; showCards(); };
   nextCard();
 }
 function nextCard() {
   const c = queue[0];
   $("#left").textContent = `${queue.length} due`;
-  if (!c) { $("#card").innerHTML = "<p>No cards are due here. Come back tomorrow, or choose another module.</p>"; return; }
+  if (!c) { $("#card").innerHTML = "<p>No cards are due here. Come back tomorrow, or choose another topic.</p>"; return; }
   $("#card").innerHTML = `<div class="ac-card"><div class="lp-chips"><span class="lp-chip">${esc(c.type)}</span><span class="lp-chip">${c.module}</span></div><div>${esc(c.q)}</div><div id="back"></div></div><div class="ac-row" id="acts"><button class="ac-btn main" id="turn">Turn the card</button></div>`;
   $("#turn").onclick = () => {
     $("#back").innerHTML = `<div class="a">${esc(c.a)}</div>`;
@@ -110,7 +244,10 @@ async function showProgress() {
   view.innerHTML = `<article class="lp-q"><h2>Your progress</h2><div class="lp-table"><table class="ac-prog"><thead><tr><th>Module</th><th>Status</th><th>Attempts</th><th>Cards known</th></tr></thead><tbody>${modules.map((m) => {
     const cs = cards.filter((c) => c.module === m.id);
     return `<tr><td>${m.id} ${esc(m.title)}</td><td>${mastery(store.attempts[m.id])}</td><td>${(store.attempts[m.id] || []).length}</td><td>${cs.filter((c) => store.cards[c.id]?.days > 0).length} of ${cs.length}</td></tr>`; }).join("")}</tbody></table></div>
+    <h3>Integrated cases</h3><div class="lp-table"><table class="ac-prog"><thead><tr><th>Case</th><th>Phases scored</th><th>Points</th></tr></thead><tbody>${cases.map((c) => `<tr><td>${c.id} ${esc(c.title)}</td><td>${caseDone(c)} of 8</td><td>${caseDone(c) ? `${casePoints(c)} of 100` : "Not scored"}</td></tr>`).join("")}</tbody></table></div>
+    <h3>Mock interviews</h3>${store.mocks.length ? `<ul>${store.mocks.map((r, i) => `<li>${r.day}: <button type="button" class="lp-link" data-r="${i}">${esc(mocks.find((m) => m.id === r.id)?.title || r.id)}</button>, ${mean(r.results.map((x) => x.score))} of 100</li>`).reverse().join("")}</ul>` : "<p>None yet.</p>"}
     <p class="lp-muted lp-small">These are your own scores, not a prediction of any interview result.</p></article>`;
+  view.querySelectorAll("[data-r]").forEach((b) => { b.onclick = guard(() => report(store.mocks[+b.dataset.r])); });
 }
 
 const fail = (e) => { view.innerHTML = `<div class="lp-banner bad">Could not load the academy (${esc(e.message)}). Reload to try again.</div>`; };
@@ -119,14 +256,21 @@ function setMode(m) {
   mode = m;
   document.querySelectorAll(".lp-modes button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.mode === m)));
   view.setAttribute("aria-labelledby", "tab-" + m);
-  guard(m === "modules" ? () => showModule(current || modules[0].id) : m === "cards" ? showCards : showProgress)();
+  guard({ modules: () => showModule(current || modules[0].id), cases: () => showCase(currentCase || cases[0].id), mocks: showMocks, cards: showCards, progress: showProgress }[m])();
 }
 document.querySelectorAll(".lp-modes button").forEach((b) => { b.onclick = () => setMode(b.dataset.mode); });
 let armed = false;
 $("#reset").onclick = (e) => {
   if (!armed) { armed = true; e.target.textContent = "Press again to erase all answers and scores"; return; }
-  store = { answers: {}, attempts: {}, cards: {} }; save(); armed = false; e.target.textContent = "Erased"; setMode(mode);
+  store = empty(); interview = null; save(); armed = false; e.target.textContent = "Erased"; setMode(mode);
 };
-const fromHash = () => modules.find((m) => m.id.toLowerCase() === location.hash.slice(1))?.id;
-addEventListener("hashchange", () => { const id = fromHash(); if (id && id !== current) { current = id; setMode("modules"); } });
-get("modules.json").then((m) => { modules = m; current = fromHash() || m[0].id; setMode("modules"); }).catch(fail);
+// #sp-01 opens a module, #case-02 a case, #mocks (or another mode name) a mode
+function route(first) {
+  const h = location.hash.slice(1), is = (x) => x.id.toLowerCase() === h;
+  if (modules.some(is)) { current = modules.find(is).id; return setMode("modules"); }
+  if (cases.some(is)) { currentCase = cases.find(is).id; return setMode("cases"); }
+  if (["cases", "mocks", "cards", "progress"].includes(h)) return setMode(h);
+  if (first === true || !h) setMode("modules");
+}
+addEventListener("hashchange", route);
+Promise.all(["modules.json", "cases.json", "mocks.json"].map(get)).then(([m, c, k]) => { [modules, cases, mocks] = [m, c, k]; route(true); }).catch(fail);

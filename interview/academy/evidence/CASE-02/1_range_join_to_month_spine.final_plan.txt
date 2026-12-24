@@ -1,0 +1,201 @@
+== Physical Plan ==
+AdaptiveSparkPlan (33)
++- == Final Plan ==
+   ResultQueryStage (21)
+   +- * HashAggregate (20)
+      +- AQEShuffleRead (19), coalesced
+         +- ShuffleQueryStage (18), Statistics(sizeInBytes=7.9 KiB, rowCount=144)
+            +- Exchange (17)
+               +- * HashAggregate (16)
+                  +- * HashAggregate (15)
+                     +- AQEShuffleRead (14), coalesced
+                        +- ShuffleQueryStage (13), Statistics(sizeInBytes=226.5 MiB, rowCount=4.24E+6)
+                           +- Exchange (12)
+                              +- * HashAggregate (11)
+                                 +- * Project (10)
+                                    +- * BroadcastNestedLoopJoin Inner BuildRight (9)
+                                       :- * Filter (3)
+                                       :  +- * ColumnarToRow (2)
+                                       :     +- Scan parquet  (1)
+                                       +- BroadcastQueryStage (8), Statistics(sizeInBytes=576.0 B, rowCount=36)
+                                          +- BroadcastExchange (7)
+                                             +- * Project (6)
+                                                +- * Generate (5)
+                                                   +- * Scan OneRowRelation (4)
++- == Initial Plan ==
+   HashAggregate (32)
+   +- Exchange (31)
+      +- HashAggregate (30)
+         +- HashAggregate (29)
+            +- Exchange (28)
+               +- HashAggregate (27)
+                  +- Project (26)
+                     +- BroadcastNestedLoopJoin Inner BuildRight (25)
+                        :- Filter (23)
+                        :  +- Scan parquet  (22)
+                        +- BroadcastExchange (24)
+                           +- Project (6)
+                              +- Generate (5)
+                                 +- Scan OneRowRelation (4)
+
+
+(1) Scan parquet 
+Output [4]: [customer_id#1L, valid_from#2, valid_to#3, mrr#4]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_sub]
+PushedFilters: [IsNotNull(valid_from), IsNotNull(valid_to)]
+ReadSchema: struct<customer_id:bigint,valid_from:date,valid_to:date,mrr:decimal(12,2)>
+
+(2) ColumnarToRow [codegen id : 2]
+Input [4]: [customer_id#1L, valid_from#2, valid_to#3, mrr#4]
+
+(3) Filter [codegen id : 2]
+Input [4]: [customer_id#1L, valid_from#2, valid_to#3, mrr#4]
+Condition : (isnotnull(valid_from#2) AND isnotnull(valid_to#3))
+
+(4) Scan OneRowRelation [codegen id : 1]
+Output: []
+
+(5) Generate [codegen id : 1]
+Input: []
+Arguments: explode(org.apache.spark.sql.catalyst.expressions.UnsafeArrayData@6c61037e), false, [d#136]
+
+(6) Project [codegen id : 1]
+Output [1]: [last_day(d#136) AS m#135]
+Input [1]: [d#136]
+
+(7) BroadcastExchange
+Input [1]: [m#135]
+Arguments: IdentityBroadcastMode, [plan_id=760]
+
+(8) BroadcastQueryStage
+Output [1]: [m#135]
+Arguments: 0
+
+(9) BroadcastNestedLoopJoin [codegen id : 2]
+Join type: Inner
+Join condition: ((valid_from#2 <= m#135) AND (valid_to#3 > m#135))
+
+(10) Project [codegen id : 2]
+Output [3]: [customer_id#1L, mrr#4, m#135]
+Input [5]: [customer_id#1L, valid_from#2, valid_to#3, mrr#4, m#135]
+
+(11) HashAggregate [codegen id : 2]
+Input [3]: [customer_id#1L, mrr#4, m#135]
+Keys [2]: [m#135, customer_id#1L]
+Functions [1]: [partial_sum(mrr#4)]
+Aggregate Attributes [1]: [sum(mrr#4)#138]
+Results [4]: [m#135, customer_id#1L, sum#141, isEmpty#142]
+
+(12) Exchange
+Input [4]: [m#135, customer_id#1L, sum#141, isEmpty#142]
+Arguments: hashpartitioning(m#135, customer_id#1L, 8), ENSURE_REQUIREMENTS, [plan_id=840]
+
+(13) ShuffleQueryStage
+Output [4]: [m#135, customer_id#1L, sum#141, isEmpty#142]
+Arguments: 1
+
+(14) AQEShuffleRead
+Input [4]: [m#135, customer_id#1L, sum#141, isEmpty#142]
+Arguments: coalesced
+
+(15) HashAggregate [codegen id : 3]
+Input [4]: [m#135, customer_id#1L, sum#141, isEmpty#142]
+Keys [2]: [m#135, customer_id#1L]
+Functions [1]: [merge_sum(mrr#4)]
+Aggregate Attributes [1]: [sum(mrr#4)#138]
+Results [4]: [m#135, customer_id#1L, sum#141, isEmpty#142]
+
+(16) HashAggregate [codegen id : 3]
+Input [4]: [m#135, customer_id#1L, sum#141, isEmpty#142]
+Keys [1]: [m#135]
+Functions [2]: [merge_sum(mrr#4), partial_count(distinct customer_id#1L)]
+Aggregate Attributes [2]: [sum(mrr#4)#138, count(customer_id#1L)#137L]
+Results [4]: [m#135, sum#141, isEmpty#142, count#145L]
+
+(17) Exchange
+Input [4]: [m#135, sum#141, isEmpty#142, count#145L]
+Arguments: hashpartitioning(m#135, 8), ENSURE_REQUIREMENTS, [plan_id=878]
+
+(18) ShuffleQueryStage
+Output [4]: [m#135, sum#141, isEmpty#142, count#145L]
+Arguments: 2
+
+(19) AQEShuffleRead
+Input [4]: [m#135, sum#141, isEmpty#142, count#145L]
+Arguments: coalesced
+
+(20) HashAggregate [codegen id : 4]
+Input [4]: [m#135, sum#141, isEmpty#142, count#145L]
+Keys [1]: [m#135]
+Functions [2]: [sum(mrr#4), count(distinct customer_id#1L)]
+Aggregate Attributes [2]: [sum(mrr#4)#138, count(customer_id#1L)#137L]
+Results [3]: [m#135, count(customer_id#1L)#137L AS customers#131L, sum(mrr#4)#138 AS mrr#132]
+
+(21) ResultQueryStage
+Output [3]: [m#135, customers#131L, mrr#132]
+Arguments: 3
+
+(22) Scan parquet 
+Output [4]: [customer_id#1L, valid_from#2, valid_to#3, mrr#4]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_sub]
+PushedFilters: [IsNotNull(valid_from), IsNotNull(valid_to)]
+ReadSchema: struct<customer_id:bigint,valid_from:date,valid_to:date,mrr:decimal(12,2)>
+
+(23) Filter
+Input [4]: [customer_id#1L, valid_from#2, valid_to#3, mrr#4]
+Condition : (isnotnull(valid_from#2) AND isnotnull(valid_to#3))
+
+(24) BroadcastExchange
+Input [1]: [m#135]
+Arguments: IdentityBroadcastMode, [plan_id=722]
+
+(25) BroadcastNestedLoopJoin
+Join type: Inner
+Join condition: ((valid_from#2 <= m#135) AND (valid_to#3 > m#135))
+
+(26) Project
+Output [3]: [customer_id#1L, mrr#4, m#135]
+Input [5]: [customer_id#1L, valid_from#2, valid_to#3, mrr#4, m#135]
+
+(27) HashAggregate
+Input [3]: [customer_id#1L, mrr#4, m#135]
+Keys [2]: [m#135, customer_id#1L]
+Functions [1]: [partial_sum(mrr#4)]
+Aggregate Attributes [1]: [sum(mrr#4)#138]
+Results [4]: [m#135, customer_id#1L, sum#141, isEmpty#142]
+
+(28) Exchange
+Input [4]: [m#135, customer_id#1L, sum#141, isEmpty#142]
+Arguments: hashpartitioning(m#135, customer_id#1L, 8), ENSURE_REQUIREMENTS, [plan_id=727]
+
+(29) HashAggregate
+Input [4]: [m#135, customer_id#1L, sum#141, isEmpty#142]
+Keys [2]: [m#135, customer_id#1L]
+Functions [1]: [merge_sum(mrr#4)]
+Aggregate Attributes [1]: [sum(mrr#4)#138]
+Results [4]: [m#135, customer_id#1L, sum#141, isEmpty#142]
+
+(30) HashAggregate
+Input [4]: [m#135, customer_id#1L, sum#141, isEmpty#142]
+Keys [1]: [m#135]
+Functions [2]: [merge_sum(mrr#4), partial_count(distinct customer_id#1L)]
+Aggregate Attributes [2]: [sum(mrr#4)#138, count(customer_id#1L)#137L]
+Results [4]: [m#135, sum#141, isEmpty#142, count#145L]
+
+(31) Exchange
+Input [4]: [m#135, sum#141, isEmpty#142, count#145L]
+Arguments: hashpartitioning(m#135, 8), ENSURE_REQUIREMENTS, [plan_id=731]
+
+(32) HashAggregate
+Input [4]: [m#135, sum#141, isEmpty#142, count#145L]
+Keys [1]: [m#135]
+Functions [2]: [sum(mrr#4), count(distinct customer_id#1L)]
+Aggregate Attributes [2]: [sum(mrr#4)#138, count(customer_id#1L)#137L]
+Results [3]: [m#135, count(customer_id#1L)#137L AS customers#131L, sum(mrr#4)#138 AS mrr#132]
+
+(33) AdaptiveSparkPlan
+Output [3]: [m#135, customers#131L, mrr#132]
+Arguments: isFinalPlan=true
+

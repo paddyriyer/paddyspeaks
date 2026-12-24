@@ -1,0 +1,56 @@
+== Physical Plan ==
+AdaptiveSparkPlan (9)
++- HashAggregate (8)
+   +- Exchange (7)
+      +- HashAggregate (6)
+         +- Project (5)
+            +- Window (4)
+               +- Sort (3)
+                  +- Exchange (2)
+                     +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [3]: [card_id#6L, ts#7L, cents#8L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_txn]
+ReadSchema: struct<card_id:bigint,ts:bigint,cents:bigint>
+
+(2) Exchange
+Input [3]: [card_id#6L, ts#7L, cents#8L]
+Arguments: hashpartitioning(card_id#6L, 8), ENSURE_REQUIREMENTS, [plan_id=1758]
+
+(3) Sort
+Input [3]: [card_id#6L, ts#7L, cents#8L]
+Arguments: [card_id#6L ASC NULLS FIRST, ts#7L ASC NULLS FIRST], false, 0
+
+(4) Window
+Input [3]: [card_id#6L, ts#7L, cents#8L]
+Arguments: [count(1) windowspecdefinition(card_id#6L, ts#7L ASC NULLS FIRST, specifiedwindowframe(RangeFrame, -86400, -1)) AS n#373L, sum(cents#8L) windowspecdefinition(card_id#6L, ts#7L ASC NULLS FIRST, specifiedwindowframe(RangeFrame, -86400, -1)) AS _we1#380L], [card_id#6L], [ts#7L ASC NULLS FIRST]
+
+(5) Project
+Output [2]: [n#373L, coalesce(_we1#380L, 0) AS s#374L]
+Input [5]: [card_id#6L, ts#7L, cents#8L, n#373L, _we1#380L]
+
+(6) HashAggregate
+Input [2]: [n#373L, s#374L]
+Keys: []
+Functions [3]: [partial_sum(n#373L), partial_sum(s#374L), partial_max(n#373L)]
+Aggregate Attributes [3]: [sum#384L, sum#385L, max#386L]
+Results [3]: [sum#387L, sum#388L, max#389L]
+
+(7) Exchange
+Input [3]: [sum#387L, sum#388L, max#389L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1764]
+
+(8) HashAggregate
+Input [3]: [sum#387L, sum#388L, max#389L]
+Keys: []
+Functions [3]: [sum(n#373L), sum(s#374L), max(n#373L)]
+Aggregate Attributes [3]: [sum(n#373L)#381L, sum(s#374L)#382L, max(n#373L)#383L]
+Results [3]: [sum(n#373L)#381L AS n#375L, sum(s#374L)#382L AS s#376L, max(n#373L)#383L AS max_n#377L]
+
+(9) AdaptiveSparkPlan
+Output [3]: [n#375L, s#376L, max_n#377L]
+Arguments: isFinalPlan=false
+

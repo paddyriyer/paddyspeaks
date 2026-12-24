@@ -1,0 +1,28 @@
+== Optimized Logical Plan ==
+Aggregate [sum(n#241L) AS n#243L, sum(s#242L) AS s#244L, max(n#241L) AS max_n#245L], Statistics(sizeInBytes=32.0 B, rowCount=1)
++- Aggregate [txn_id#5L], [count(txn_id#246L) AS n#241L, coalesce(sum(cents#249L), 0) AS s#242L], Statistics(sizeInBytes=79.6 TiB)
+   +- Project [txn_id#5L, txn_id#246L, cents#249L], Statistics(sizeInBytes=106.2 TiB)
+      +- Join LeftOuter, (((card_id#6L = card_id#247L) AND (ts#248L < ts#7L)) AND (ts#248L >= (ts#7L - 86400))), Statistics(sizeInBytes=212.4 TiB)
+         :- Project [txn_id#5L, card_id#6L, ts#7L], Statistics(sizeInBytes=13.0 MiB)
+         :  +- Relation [txn_id#5L,card_id#6L,ts#7L,cents#8L] parquet, Statistics(sizeInBytes=16.3 MiB)
+         +- Filter (isnotnull(card_id#247L) AND isnotnull(ts#248L)), Statistics(sizeInBytes=16.3 MiB)
+            +- Relation [txn_id#246L,card_id#247L,ts#248L,cents#249L] parquet, Statistics(sizeInBytes=16.3 MiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[sum(n#241L), sum(s#242L), max(n#241L)], output=[n#243L, s#244L, max_n#245L])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1348]
+      +- HashAggregate(keys=[], functions=[partial_sum(n#241L), partial_sum(s#242L), partial_max(n#241L)], output=[sum#258L, sum#259L, max#260L])
+         +- HashAggregate(keys=[txn_id#5L], functions=[count(txn_id#246L), sum(cents#249L)], output=[n#241L, s#242L])
+            +- Exchange hashpartitioning(txn_id#5L, 8), ENSURE_REQUIREMENTS, [plan_id=1344]
+               +- HashAggregate(keys=[txn_id#5L], functions=[partial_count(txn_id#246L), partial_sum(cents#249L)], output=[txn_id#5L, count#263L, sum#264L])
+                  +- Project [txn_id#5L, txn_id#246L, cents#249L]
+                     +- SortMergeJoin [card_id#6L], [card_id#247L], LeftOuter, ((ts#248L < ts#7L) AND (ts#248L >= (ts#7L - 86400)))
+                        :- Sort [card_id#6L ASC NULLS FIRST], false, 0
+                        :  +- Exchange hashpartitioning(card_id#6L, 8), ENSURE_REQUIREMENTS, [plan_id=1336]
+                        :     +- FileScan parquet [txn_id#5L,card_id#6L,ts#7L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_txn], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<txn_id:bigint,card_id:bigint,ts:bigint>
+                        +- Sort [card_id#247L ASC NULLS FIRST], false, 0
+                           +- Exchange hashpartitioning(card_id#247L, 8), ENSURE_REQUIREMENTS, [plan_id=1337]
+                              +- Filter (isnotnull(card_id#247L) AND isnotnull(ts#248L))
+                                 +- FileScan parquet [txn_id#246L,card_id#247L,ts#248L,cents#249L] Batched: true, DataFilters: [isnotnull(card_id#247L), isnotnull(ts#248L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_txn], PartitionFilters: [], PushedFilters: [IsNotNull(card_id), IsNotNull(ts)], ReadSchema: struct<txn_id:bigint,card_id:bigint,ts:bigint,cents:bigint>
+

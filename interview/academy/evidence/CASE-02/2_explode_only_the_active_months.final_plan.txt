@@ -1,0 +1,141 @@
+== Physical Plan ==
+AdaptiveSparkPlan (22)
++- == Final Plan ==
+   ResultQueryStage (14)
+   +- * HashAggregate (13)
+      +- AQEShuffleRead (12), coalesced
+         +- ShuffleQueryStage (11), Statistics(sizeInBytes=7.9 KiB, rowCount=144)
+            +- Exchange (10)
+               +- * HashAggregate (9)
+                  +- * HashAggregate (8)
+                     +- AQEShuffleRead (7), coalesced
+                        +- ShuffleQueryStage (6), Statistics(sizeInBytes=226.5 MiB, rowCount=4.24E+6)
+                           +- Exchange (5)
+                              +- * HashAggregate (4)
+                                 +- * Generate (3)
+                                    +- * ColumnarToRow (2)
+                                       +- Scan parquet  (1)
++- == Initial Plan ==
+   HashAggregate (21)
+   +- Exchange (20)
+      +- HashAggregate (19)
+         +- HashAggregate (18)
+            +- Exchange (17)
+               +- HashAggregate (16)
+                  +- Generate (15)
+                     +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [4]: [customer_id#1L, valid_from#2, valid_to#3, mrr#4]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_sub]
+ReadSchema: struct<customer_id:bigint,valid_from:date,valid_to:date,mrr:decimal(12,2)>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [4]: [customer_id#1L, valid_from#2, valid_to#3, mrr#4]
+
+(3) Generate [codegen id : 1]
+Input [4]: [customer_id#1L, valid_from#2, valid_to#3, mrr#4]
+Arguments: explode(filter(transform(sequence(trunc(valid_from#2, MM), trunc(valid_to#3, MM), Some(INTERVAL '1' MONTH), Some(UTC)), lambdafunction(last_day(lambda x#281), lambda x#281, false)), lambdafunction((((lambda x#282 >= valid_from#2) AND (lambda x#282 < valid_to#3)) AND (lambda x#282 <= 2025-12-31)), lambda x#282, false))), [customer_id#1L, mrr#4], false, [m#283]
+
+(4) HashAggregate [codegen id : 1]
+Input [3]: [customer_id#1L, mrr#4, m#283]
+Keys [2]: [m#283, customer_id#1L]
+Functions [1]: [partial_sum(mrr#4)]
+Aggregate Attributes [1]: [sum(mrr#4)#285]
+Results [4]: [m#283, customer_id#1L, sum#288, isEmpty#289]
+
+(5) Exchange
+Input [4]: [m#283, customer_id#1L, sum#288, isEmpty#289]
+Arguments: hashpartitioning(m#283, customer_id#1L, 8), ENSURE_REQUIREMENTS, [plan_id=1349]
+
+(6) ShuffleQueryStage
+Output [4]: [m#283, customer_id#1L, sum#288, isEmpty#289]
+Arguments: 0
+
+(7) AQEShuffleRead
+Input [4]: [m#283, customer_id#1L, sum#288, isEmpty#289]
+Arguments: coalesced
+
+(8) HashAggregate [codegen id : 2]
+Input [4]: [m#283, customer_id#1L, sum#288, isEmpty#289]
+Keys [2]: [m#283, customer_id#1L]
+Functions [1]: [merge_sum(mrr#4)]
+Aggregate Attributes [1]: [sum(mrr#4)#285]
+Results [4]: [m#283, customer_id#1L, sum#288, isEmpty#289]
+
+(9) HashAggregate [codegen id : 2]
+Input [4]: [m#283, customer_id#1L, sum#288, isEmpty#289]
+Keys [1]: [m#283]
+Functions [2]: [merge_sum(mrr#4), partial_count(distinct customer_id#1L)]
+Aggregate Attributes [2]: [sum(mrr#4)#285, count(customer_id#1L)#284L]
+Results [4]: [m#283, sum#288, isEmpty#289, count#292L]
+
+(10) Exchange
+Input [4]: [m#283, sum#288, isEmpty#289, count#292L]
+Arguments: hashpartitioning(m#283, 8), ENSURE_REQUIREMENTS, [plan_id=1382]
+
+(11) ShuffleQueryStage
+Output [4]: [m#283, sum#288, isEmpty#289, count#292L]
+Arguments: 1
+
+(12) AQEShuffleRead
+Input [4]: [m#283, sum#288, isEmpty#289, count#292L]
+Arguments: coalesced
+
+(13) HashAggregate [codegen id : 3]
+Input [4]: [m#283, sum#288, isEmpty#289, count#292L]
+Keys [1]: [m#283]
+Functions [2]: [sum(mrr#4), count(distinct customer_id#1L)]
+Aggregate Attributes [2]: [sum(mrr#4)#285, count(customer_id#1L)#284L]
+Results [3]: [m#283, count(customer_id#1L)#284L AS customers#279L, sum(mrr#4)#285 AS mrr#280]
+
+(14) ResultQueryStage
+Output [3]: [m#283, customers#279L, mrr#280]
+Arguments: 2
+
+(15) Generate
+Input [4]: [customer_id#1L, valid_from#2, valid_to#3, mrr#4]
+Arguments: explode(filter(transform(sequence(trunc(valid_from#2, MM), trunc(valid_to#3, MM), Some(INTERVAL '1' MONTH), Some(UTC)), lambdafunction(last_day(lambda x#281), lambda x#281, false)), lambdafunction((((lambda x#282 >= valid_from#2) AND (lambda x#282 < valid_to#3)) AND (lambda x#282 <= 2025-12-31)), lambda x#282, false))), [customer_id#1L, mrr#4], false, [m#283]
+
+(16) HashAggregate
+Input [3]: [customer_id#1L, mrr#4, m#283]
+Keys [2]: [m#283, customer_id#1L]
+Functions [1]: [partial_sum(mrr#4)]
+Aggregate Attributes [1]: [sum(mrr#4)#285]
+Results [4]: [m#283, customer_id#1L, sum#288, isEmpty#289]
+
+(17) Exchange
+Input [4]: [m#283, customer_id#1L, sum#288, isEmpty#289]
+Arguments: hashpartitioning(m#283, customer_id#1L, 8), ENSURE_REQUIREMENTS, [plan_id=1317]
+
+(18) HashAggregate
+Input [4]: [m#283, customer_id#1L, sum#288, isEmpty#289]
+Keys [2]: [m#283, customer_id#1L]
+Functions [1]: [merge_sum(mrr#4)]
+Aggregate Attributes [1]: [sum(mrr#4)#285]
+Results [4]: [m#283, customer_id#1L, sum#288, isEmpty#289]
+
+(19) HashAggregate
+Input [4]: [m#283, customer_id#1L, sum#288, isEmpty#289]
+Keys [1]: [m#283]
+Functions [2]: [merge_sum(mrr#4), partial_count(distinct customer_id#1L)]
+Aggregate Attributes [2]: [sum(mrr#4)#285, count(customer_id#1L)#284L]
+Results [4]: [m#283, sum#288, isEmpty#289, count#292L]
+
+(20) Exchange
+Input [4]: [m#283, sum#288, isEmpty#289, count#292L]
+Arguments: hashpartitioning(m#283, 8), ENSURE_REQUIREMENTS, [plan_id=1321]
+
+(21) HashAggregate
+Input [4]: [m#283, sum#288, isEmpty#289, count#292L]
+Keys [1]: [m#283]
+Functions [2]: [sum(mrr#4), count(distinct customer_id#1L)]
+Aggregate Attributes [2]: [sum(mrr#4)#285, count(customer_id#1L)#284L]
+Results [3]: [m#283, count(customer_id#1L)#284L AS customers#279L, sum(mrr#4)#285 AS mrr#280]
+
+(22) AdaptiveSparkPlan
+Output [3]: [m#283, customers#279L, mrr#280]
+Arguments: isFinalPlan=true
+

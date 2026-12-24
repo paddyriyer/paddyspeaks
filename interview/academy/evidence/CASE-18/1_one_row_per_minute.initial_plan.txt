@@ -1,0 +1,62 @@
+== Physical Plan ==
+AdaptiveSparkPlan (9)
++- HashAggregate (8)
+   +- Exchange (7)
+      +- HashAggregate (6)
+         +- HashAggregate (5)
+            +- Exchange (4)
+               +- HashAggregate (3)
+                  +- Generate (2)
+                     +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [3]: [profile_id#4L, s#5L, len#6L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_play]
+ReadSchema: struct<profile_id:bigint,s:bigint,len:bigint>
+
+(2) Generate
+Input [3]: [profile_id#4L, s#5L, len#6L]
+Arguments: explode(sequence(s#5L, ((s#5L + len#6L) - 1), None, Some(UTC))), [profile_id#4L], false, [m#34L]
+
+(3) HashAggregate
+Input [2]: [profile_id#4L, m#34L]
+Keys [2]: [profile_id#4L, m#34L]
+Functions: []
+Aggregate Attributes: []
+Results [2]: [profile_id#4L, m#34L]
+
+(4) Exchange
+Input [2]: [profile_id#4L, m#34L]
+Arguments: hashpartitioning(profile_id#4L, m#34L, 8), ENSURE_REQUIREMENTS, [plan_id=459]
+
+(5) HashAggregate
+Input [2]: [profile_id#4L, m#34L]
+Keys [2]: [profile_id#4L, m#34L]
+Functions: []
+Aggregate Attributes: []
+Results: []
+
+(6) HashAggregate
+Input: []
+Keys: []
+Functions [1]: [partial_count(1)]
+Aggregate Attributes [1]: [count#35L]
+Results [1]: [count#36L]
+
+(7) Exchange
+Input [1]: [count#36L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=463]
+
+(8) HashAggregate
+Input [1]: [count#36L]
+Keys: []
+Functions [1]: [count(1)]
+Aggregate Attributes [1]: [count(1)#33L]
+Results [1]: [count(1)#33L AS minutes#32L]
+
+(9) AdaptiveSparkPlan
+Output [1]: [minutes#32L]
+Arguments: isFinalPlan=false
+

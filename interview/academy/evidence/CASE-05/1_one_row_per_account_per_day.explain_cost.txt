@@ -1,0 +1,25 @@
+== Optimized Logical Plan ==
+Aggregate [_groupingexpression#169], [_groupingexpression#169 AS month#161, sum(balance#157L) AS balance_days#162L], Statistics(sizeInBytes=6.0 MiB)
++- Project [balance#157L, month(d#167) AS _groupingexpression#169], Statistics(sizeInBytes=6.0 MiB)
+   +- Generate explode(sequence(f#158, date_sub(t#159, 1), None, Some(UTC))), [0, 1], false, [d#167], Statistics(sizeInBytes=6.0 MiB)
+      +- Project [value_date#5 AS f#158, coalesce(_we0#166, 2026-01-01) AS t#159, balance#157L], Statistics(sizeInBytes=6.0 MiB)
+         +- Window [sum(_w0#165L) windowspecdefinition(account_id#4L, value_date#5 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS balance#157L, lead(value_date#5, 1, null) windowspecdefinition(account_id#4L, value_date#5 ASC NULLS FIRST, specifiedwindowframe(RowFrame, 1, 1)) AS _we0#166], [account_id#4L], [value_date#5 ASC NULLS FIRST], Statistics(sizeInBytes=10.0 MiB)
+            +- Aggregate [account_id#4L, value_date#5], [account_id#4L, value_date#5, sum(cents#6L) AS _w0#165L], Statistics(sizeInBytes=7.0 MiB)
+               +- Relation [account_id#4L,value_date#5,cents#6L] parquet, Statistics(sizeInBytes=7.0 MiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[_groupingexpression#169], functions=[sum(balance#157L)], output=[month#161, balance_days#162L])
+   +- Exchange hashpartitioning(_groupingexpression#169, 8), ENSURE_REQUIREMENTS, [plan_id=1220]
+      +- HashAggregate(keys=[_groupingexpression#169], functions=[partial_sum(balance#157L)], output=[_groupingexpression#169, sum#171L])
+         +- Project [balance#157L, month(d#167) AS _groupingexpression#169]
+            +- Generate explode(sequence(f#158, date_sub(t#159, 1), None, Some(UTC))), [balance#157L], false, [d#167]
+               +- Project [value_date#5 AS f#158, coalesce(_we0#166, 2026-01-01) AS t#159, balance#157L]
+                  +- Window [sum(_w0#165L) windowspecdefinition(account_id#4L, value_date#5 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS balance#157L, lead(value_date#5, 1, null) windowspecdefinition(account_id#4L, value_date#5 ASC NULLS FIRST, specifiedwindowframe(RowFrame, 1, 1)) AS _we0#166], [account_id#4L], [value_date#5 ASC NULLS FIRST]
+                     +- Sort [account_id#4L ASC NULLS FIRST, value_date#5 ASC NULLS FIRST], false, 0
+                        +- Exchange hashpartitioning(account_id#4L, 8), ENSURE_REQUIREMENTS, [plan_id=1212]
+                           +- HashAggregate(keys=[account_id#4L, value_date#5], functions=[sum(cents#6L)], output=[account_id#4L, value_date#5, _w0#165L])
+                              +- Exchange hashpartitioning(account_id#4L, value_date#5, 8), ENSURE_REQUIREMENTS, [plan_id=1209]
+                                 +- HashAggregate(keys=[account_id#4L, value_date#5], functions=[partial_sum(cents#6L)], output=[account_id#4L, value_date#5, sum#173L])
+                                    +- FileScan parquet [account_id#4L,value_date#5,cents#6L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_posting], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<account_id:bigint,value_date:date,cents:bigint>
+

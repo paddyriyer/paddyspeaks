@@ -1,0 +1,81 @@
+== Physical Plan ==
+AdaptiveSparkPlan (14)
++- HashAggregate (13)
+   +- Exchange (12)
+      +- HashAggregate (11)
+         +- Project (10)
+            +- Filter (9)
+               +- Window (8)
+                  +- Sort (7)
+                     +- Exchange (6)
+                        +- Union (5)
+                           :- Project (2)
+                           :  +- Scan parquet  (1)
+                           +- Project (4)
+                              +- Scan parquet  (3)
+
+
+(1) Scan parquet 
+Output [4]: [touch_id#0L, user_id#1L, ts#2L, channel#3L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_ad_touch]
+ReadSchema: struct<touch_id:bigint,user_id:bigint,ts:bigint,channel:bigint>
+
+(2) Project
+Output [7]: [user_id#1L, ts#2L, 0 AS is_conv#312, touch_id#0L AS k#313L, ts#2L AS touch_ts#314L, channel#3L, null AS value#329]
+Input [4]: [touch_id#0L, user_id#1L, ts#2L, channel#3L]
+
+(3) Scan parquet 
+Output [4]: [conv_id#4L, user_id#5L, ts#6L, value#7]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_ad_conv]
+ReadSchema: struct<conv_id:bigint,user_id:bigint,ts:bigint,value:decimal(12,2)>
+
+(4) Project
+Output [7]: [user_id#5L, ts#6L, 1 AS 1#324, conv_id#4L, null AS NULL#331L, null AS NULL#332L, value#7]
+Input [4]: [conv_id#4L, user_id#5L, ts#6L, value#7]
+
+(5) Union
+
+(6) Exchange
+Input [7]: [user_id#1L, ts#2L, is_conv#312, k#313L, touch_ts#314L, channel#3L, value#329]
+Arguments: hashpartitioning(user_id#1L, 8), ENSURE_REQUIREMENTS, [plan_id=2500]
+
+(7) Sort
+Input [7]: [user_id#1L, ts#2L, is_conv#312, k#313L, touch_ts#314L, channel#3L, value#329]
+Arguments: [user_id#1L ASC NULLS FIRST, ts#2L ASC NULLS FIRST, is_conv#312 ASC NULLS FIRST, k#313L ASC NULLS FIRST], false, 0
+
+(8) Window
+Input [7]: [user_id#1L, ts#2L, is_conv#312, k#313L, touch_ts#314L, channel#3L, value#329]
+Arguments: [last_value(channel#3L, true) windowspecdefinition(user_id#1L, ts#2L ASC NULLS FIRST, is_conv#312 ASC NULLS FIRST, k#313L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS last_channel#317L, last_value(touch_ts#314L, true) windowspecdefinition(user_id#1L, ts#2L ASC NULLS FIRST, is_conv#312 ASC NULLS FIRST, k#313L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS last_ts#318L], [user_id#1L], [ts#2L ASC NULLS FIRST, is_conv#312 ASC NULLS FIRST, k#313L ASC NULLS FIRST]
+
+(9) Filter
+Input [9]: [user_id#1L, ts#2L, is_conv#312, k#313L, touch_ts#314L, channel#3L, value#329, last_channel#317L, last_ts#318L]
+Condition : (is_conv#312 = 1)
+
+(10) Project
+Output [2]: [value#329, coalesce(CASE WHEN (last_ts#318L >= (ts#2L - 604800)) THEN last_channel#317L END, -1) AS _groupingexpression#337L]
+Input [9]: [user_id#1L, ts#2L, is_conv#312, k#313L, touch_ts#314L, channel#3L, value#329, last_channel#317L, last_ts#318L]
+
+(11) HashAggregate
+Input [2]: [value#329, _groupingexpression#337L]
+Keys [1]: [_groupingexpression#337L]
+Functions [2]: [partial_count(1), partial_sum(value#329)]
+Aggregate Attributes [3]: [count#338L, sum#339, isEmpty#340]
+Results [4]: [_groupingexpression#337L, count#341L, sum#342, isEmpty#343]
+
+(12) Exchange
+Input [4]: [_groupingexpression#337L, count#341L, sum#342, isEmpty#343]
+Arguments: hashpartitioning(_groupingexpression#337L, 8), ENSURE_REQUIREMENTS, [plan_id=2507]
+
+(13) HashAggregate
+Input [4]: [_groupingexpression#337L, count#341L, sum#342, isEmpty#343]
+Keys [1]: [_groupingexpression#337L]
+Functions [2]: [count(1), sum(value#329)]
+Aggregate Attributes [2]: [count(1)#323L, sum(value#329)#336]
+Results [3]: [_groupingexpression#337L AS channel#320L, count(1)#323L AS n#321L, sum(value#329)#336 AS value#322]
+
+(14) AdaptiveSparkPlan
+Output [3]: [channel#320L, n#321L, value#322]
+Arguments: isFinalPlan=false
+

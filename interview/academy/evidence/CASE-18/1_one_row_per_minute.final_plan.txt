@@ -1,0 +1,136 @@
+== Physical Plan ==
+AdaptiveSparkPlan (21)
++- == Final Plan ==
+   ResultQueryStage (13)
+   +- * HashAggregate (12)
+      +- ShuffleQueryStage (11), Statistics(sizeInBytes=64.0 B, rowCount=4)
+         +- Exchange (10)
+            +- * HashAggregate (9)
+               +- * HashAggregate (8)
+                  +- AQEShuffleRead (7), coalesced
+                     +- ShuffleQueryStage (6), Statistics(sizeInBytes=831.6 MiB, rowCount=3.63E+7)
+                        +- Exchange (5)
+                           +- * HashAggregate (4)
+                              +- * Generate (3)
+                                 +- * ColumnarToRow (2)
+                                    +- Scan parquet  (1)
++- == Initial Plan ==
+   HashAggregate (20)
+   +- Exchange (19)
+      +- HashAggregate (18)
+         +- HashAggregate (17)
+            +- Exchange (16)
+               +- HashAggregate (15)
+                  +- Generate (14)
+                     +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [3]: [profile_id#4L, s#5L, len#6L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_play]
+ReadSchema: struct<profile_id:bigint,s:bigint,len:bigint>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [3]: [profile_id#4L, s#5L, len#6L]
+
+(3) Generate [codegen id : 1]
+Input [3]: [profile_id#4L, s#5L, len#6L]
+Arguments: explode(sequence(s#5L, ((s#5L + len#6L) - 1), None, Some(UTC))), [profile_id#4L], false, [m#28L]
+
+(4) HashAggregate [codegen id : 1]
+Input [2]: [profile_id#4L, m#28L]
+Keys [2]: [profile_id#4L, m#28L]
+Functions: []
+Aggregate Attributes: []
+Results [2]: [profile_id#4L, m#28L]
+
+(5) Exchange
+Input [2]: [profile_id#4L, m#28L]
+Arguments: hashpartitioning(profile_id#4L, m#28L, 8), ENSURE_REQUIREMENTS, [plan_id=384]
+
+(6) ShuffleQueryStage
+Output [2]: [profile_id#4L, m#28L]
+Arguments: 0
+
+(7) AQEShuffleRead
+Input [2]: [profile_id#4L, m#28L]
+Arguments: coalesced
+
+(8) HashAggregate [codegen id : 2]
+Input [2]: [profile_id#4L, m#28L]
+Keys [2]: [profile_id#4L, m#28L]
+Functions: []
+Aggregate Attributes: []
+Results: []
+
+(9) HashAggregate [codegen id : 2]
+Input: []
+Keys: []
+Functions [1]: [partial_count(1)]
+Aggregate Attributes [1]: [count#29L]
+Results [1]: [count#30L]
+
+(10) Exchange
+Input [1]: [count#30L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=421]
+
+(11) ShuffleQueryStage
+Output [1]: [count#30L]
+Arguments: 1
+
+(12) HashAggregate [codegen id : 3]
+Input [1]: [count#30L]
+Keys: []
+Functions [1]: [count(1)]
+Aggregate Attributes [1]: [count(1)#27L]
+Results [1]: [count(1)#27L AS minutes#26L]
+
+(13) ResultQueryStage
+Output [1]: [minutes#26L]
+Arguments: 2
+
+(14) Generate
+Input [3]: [profile_id#4L, s#5L, len#6L]
+Arguments: explode(sequence(s#5L, ((s#5L + len#6L) - 1), None, Some(UTC))), [profile_id#4L], false, [m#28L]
+
+(15) HashAggregate
+Input [2]: [profile_id#4L, m#28L]
+Keys [2]: [profile_id#4L, m#28L]
+Functions: []
+Aggregate Attributes: []
+Results [2]: [profile_id#4L, m#28L]
+
+(16) Exchange
+Input [2]: [profile_id#4L, m#28L]
+Arguments: hashpartitioning(profile_id#4L, m#28L, 8), ENSURE_REQUIREMENTS, [plan_id=355]
+
+(17) HashAggregate
+Input [2]: [profile_id#4L, m#28L]
+Keys [2]: [profile_id#4L, m#28L]
+Functions: []
+Aggregate Attributes: []
+Results: []
+
+(18) HashAggregate
+Input: []
+Keys: []
+Functions [1]: [partial_count(1)]
+Aggregate Attributes [1]: [count#29L]
+Results [1]: [count#30L]
+
+(19) Exchange
+Input [1]: [count#30L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=359]
+
+(20) HashAggregate
+Input [1]: [count#30L]
+Keys: []
+Functions [1]: [count(1)]
+Aggregate Attributes [1]: [count(1)#27L]
+Results [1]: [count(1)#27L AS minutes#26L]
+
+(21) AdaptiveSparkPlan
+Output [1]: [minutes#26L]
+Arguments: isFinalPlan=true
+
