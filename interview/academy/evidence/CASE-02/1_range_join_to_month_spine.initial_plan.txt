@@ -1,0 +1,92 @@
+== Physical Plan ==
+AdaptiveSparkPlan (15)
++- HashAggregate (14)
+   +- Exchange (13)
+      +- HashAggregate (12)
+         +- HashAggregate (11)
+            +- Exchange (10)
+               +- HashAggregate (9)
+                  +- Project (8)
+                     +- BroadcastNestedLoopJoin Inner BuildRight (7)
+                        :- Filter (2)
+                        :  +- Scan parquet  (1)
+                        +- BroadcastExchange (6)
+                           +- Project (5)
+                              +- Generate (4)
+                                 +- Scan OneRowRelation (3)
+
+
+(1) Scan parquet 
+Output [4]: [customer_id#1L, valid_from#2, valid_to#3, mrr#4]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_sub]
+PushedFilters: [IsNotNull(valid_from), IsNotNull(valid_to)]
+ReadSchema: struct<customer_id:bigint,valid_from:date,valid_to:date,mrr:decimal(12,2)>
+
+(2) Filter
+Input [4]: [customer_id#1L, valid_from#2, valid_to#3, mrr#4]
+Condition : (isnotnull(valid_from#2) AND isnotnull(valid_to#3))
+
+(3) Scan OneRowRelation
+Output: []
+
+(4) Generate
+Input: []
+Arguments: explode(org.apache.spark.sql.catalyst.expressions.UnsafeArrayData@6c61037e), false, [d#177]
+
+(5) Project
+Output [1]: [last_day(d#177) AS m#176]
+Input [1]: [d#177]
+
+(6) BroadcastExchange
+Input [1]: [m#176]
+Arguments: IdentityBroadcastMode, [plan_id=945]
+
+(7) BroadcastNestedLoopJoin
+Join type: Inner
+Join condition: ((valid_from#2 <= m#176) AND (valid_to#3 > m#176))
+
+(8) Project
+Output [3]: [customer_id#1L, mrr#4, m#176]
+Input [5]: [customer_id#1L, valid_from#2, valid_to#3, mrr#4, m#176]
+
+(9) HashAggregate
+Input [3]: [customer_id#1L, mrr#4, m#176]
+Keys [2]: [m#176, customer_id#1L]
+Functions [1]: [partial_sum(mrr#4)]
+Aggregate Attributes [1]: [sum(mrr#4)#179]
+Results [4]: [m#176, customer_id#1L, sum#182, isEmpty#183]
+
+(10) Exchange
+Input [4]: [m#176, customer_id#1L, sum#182, isEmpty#183]
+Arguments: hashpartitioning(m#176, customer_id#1L, 8), ENSURE_REQUIREMENTS, [plan_id=950]
+
+(11) HashAggregate
+Input [4]: [m#176, customer_id#1L, sum#182, isEmpty#183]
+Keys [2]: [m#176, customer_id#1L]
+Functions [1]: [merge_sum(mrr#4)]
+Aggregate Attributes [1]: [sum(mrr#4)#179]
+Results [4]: [m#176, customer_id#1L, sum#182, isEmpty#183]
+
+(12) HashAggregate
+Input [4]: [m#176, customer_id#1L, sum#182, isEmpty#183]
+Keys [1]: [m#176]
+Functions [2]: [merge_sum(mrr#4), partial_count(distinct customer_id#1L)]
+Aggregate Attributes [2]: [sum(mrr#4)#179, count(customer_id#1L)#178L]
+Results [4]: [m#176, sum#182, isEmpty#183, count#186L]
+
+(13) Exchange
+Input [4]: [m#176, sum#182, isEmpty#183, count#186L]
+Arguments: hashpartitioning(m#176, 8), ENSURE_REQUIREMENTS, [plan_id=954]
+
+(14) HashAggregate
+Input [4]: [m#176, sum#182, isEmpty#183, count#186L]
+Keys [1]: [m#176]
+Functions [2]: [sum(mrr#4), count(distinct customer_id#1L)]
+Aggregate Attributes [2]: [sum(mrr#4)#179, count(customer_id#1L)#178L]
+Results [3]: [m#176, count(customer_id#1L)#178L AS customers#172L, sum(mrr#4)#179 AS mrr#173]
+
+(15) AdaptiveSparkPlan
+Output [3]: [m#176, customers#172L, mrr#173]
+Arguments: isFinalPlan=false
+

@@ -1,0 +1,28 @@
+== Optimized Logical Plan ==
+Aggregate [m#208], [m#208, count(distinct customer_id#1L) AS customers#204L, sum(mrr#4) AS mrr#205], Statistics(sizeInBytes=3.3 MiB)
++- Project [customer_id#1L, mrr#4, m#208], Statistics(sizeInBytes=2.6 MiB)
+   +- Join Inner, ((valid_from#2 <= m#208) AND (valid_to#3 > m#208)), Statistics(sizeInBytes=3.3 MiB)
+      :- Project [customer_id#1L, valid_from#2, valid_to#3, mrr#4], Statistics(sizeInBytes=3.3 MiB)
+      :  +- Filter (isnotnull(valid_from#2) AND isnotnull(valid_to#3)), Statistics(sizeInBytes=4.1 MiB)
+      :     +- Relation [sub_id#0L,customer_id#1L,valid_from#2,valid_to#3,mrr#4] parquet, Statistics(sizeInBytes=4.1 MiB)
+      +- Project [last_day(d#209) AS m#208], Statistics(sizeInBytes=1.0 B)
+         +- Generate explode(org.apache.spark.sql.catalyst.expressions.UnsafeArrayData@6c61037e), false, [d#209], Statistics(sizeInBytes=1.0 B)
+            +- OneRowRelation, Statistics(sizeInBytes=1.0 B)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[m#208], functions=[sum(mrr#4), count(distinct customer_id#1L)], output=[m#208, customers#204L, mrr#205])
+   +- Exchange hashpartitioning(m#208, 8), ENSURE_REQUIREMENTS, [plan_id=1078]
+      +- HashAggregate(keys=[m#208], functions=[merge_sum(mrr#4), partial_count(distinct customer_id#1L)], output=[m#208, sum#214, isEmpty#215, count#218L])
+         +- HashAggregate(keys=[m#208, customer_id#1L], functions=[merge_sum(mrr#4)], output=[m#208, customer_id#1L, sum#214, isEmpty#215])
+            +- Exchange hashpartitioning(m#208, customer_id#1L, 8), ENSURE_REQUIREMENTS, [plan_id=1074]
+               +- HashAggregate(keys=[m#208, customer_id#1L], functions=[partial_sum(mrr#4)], output=[m#208, customer_id#1L, sum#214, isEmpty#215])
+                  +- Project [customer_id#1L, mrr#4, m#208]
+                     +- BroadcastNestedLoopJoin BuildRight, Inner, ((valid_from#2 <= m#208) AND (valid_to#3 > m#208))
+                        :- Filter (isnotnull(valid_from#2) AND isnotnull(valid_to#3))
+                        :  +- FileScan parquet [customer_id#1L,valid_from#2,valid_to#3,mrr#4] Batched: true, DataFilters: [isnotnull(valid_from#2), isnotnull(valid_to#3)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_sub], PartitionFilters: [], PushedFilters: [IsNotNull(valid_from), IsNotNull(valid_to)], ReadSchema: struct<customer_id:bigint,valid_from:date,valid_to:date,mrr:decimal(12,2)>
+                        +- BroadcastExchange IdentityBroadcastMode, [plan_id=1069]
+                           +- Project [last_day(d#209) AS m#208]
+                              +- Generate explode(org.apache.spark.sql.catalyst.expressions.UnsafeArrayData@6c61037e), false, [d#209]
+                                 +- Scan OneRowRelation[]
+

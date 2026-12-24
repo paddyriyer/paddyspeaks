@@ -1,0 +1,79 @@
+== Physical Plan ==
+AdaptiveSparkPlan (13)
++- HashAggregate (12)
+   +- Exchange (11)
+      +- HashAggregate (10)
+         +- HashAggregate (9)
+            +- Project (8)
+               +- Window (7)
+                  +- Project (6)
+                     +- Window (5)
+                        +- Sort (4)
+                           +- Exchange (3)
+                              +- Project (2)
+                                 +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [3]: [profile_id#4L, s#5L, len#6L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_play]
+ReadSchema: struct<profile_id:bigint,s:bigint,len:bigint>
+
+(2) Project
+Output [3]: [profile_id#4L, s#5L, (s#5L + len#6L) AS e#166L]
+Input [3]: [profile_id#4L, s#5L, len#6L]
+
+(3) Exchange
+Input [3]: [profile_id#4L, s#5L, e#166L]
+Arguments: hashpartitioning(profile_id#4L, 8), ENSURE_REQUIREMENTS, [plan_id=1175]
+
+(4) Sort
+Input [3]: [profile_id#4L, s#5L, e#166L]
+Arguments: [profile_id#4L ASC NULLS FIRST, s#5L ASC NULLS FIRST, e#166L ASC NULLS FIRST], false, 0
+
+(5) Window
+Input [3]: [profile_id#4L, s#5L, e#166L]
+Arguments: [max(e#166L) windowspecdefinition(profile_id#4L, s#5L ASC NULLS FIRST, e#166L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), -1)) AS _we0#173L], [profile_id#4L], [s#5L ASC NULLS FIRST, e#166L ASC NULLS FIRST]
+
+(6) Project
+Output [4]: [profile_id#4L, s#5L, e#166L, CASE WHEN (s#5L <= _we0#173L) THEN 0 ELSE 1 END AS is_new#167]
+Input [4]: [profile_id#4L, s#5L, e#166L, _we0#173L]
+
+(7) Window
+Input [4]: [profile_id#4L, s#5L, e#166L, is_new#167]
+Arguments: [sum(is_new#167) windowspecdefinition(profile_id#4L, s#5L ASC NULLS FIRST, e#166L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS grp#168L], [profile_id#4L], [s#5L ASC NULLS FIRST, e#166L ASC NULLS FIRST]
+
+(8) Project
+Output [4]: [profile_id#4L, s#5L, e#166L, grp#168L]
+Input [5]: [profile_id#4L, s#5L, e#166L, is_new#167, grp#168L]
+
+(9) HashAggregate
+Input [4]: [profile_id#4L, s#5L, e#166L, grp#168L]
+Keys [2]: [profile_id#4L, grp#168L]
+Functions [2]: [min(s#5L), max(e#166L)]
+Aggregate Attributes [2]: [min(s#5L)#175L, max(e#166L)#176L]
+Results [2]: [min(s#5L)#175L AS s#169L, max(e#166L)#176L AS e#170L]
+
+(10) HashAggregate
+Input [2]: [s#169L, e#170L]
+Keys: []
+Functions [1]: [partial_sum((e#170L - s#169L))]
+Aggregate Attributes [1]: [sum#178L]
+Results [1]: [sum#179L]
+
+(11) Exchange
+Input [1]: [sum#179L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1189]
+
+(12) HashAggregate
+Input [1]: [sum#179L]
+Keys: []
+Functions [1]: [sum((e#170L - s#169L))]
+Aggregate Attributes [1]: [sum((e#170L - s#169L))#177L]
+Results [1]: [sum((e#170L - s#169L))#177L AS minutes#171L]
+
+(13) AdaptiveSparkPlan
+Output [1]: [minutes#171L]
+Arguments: isFinalPlan=false
+

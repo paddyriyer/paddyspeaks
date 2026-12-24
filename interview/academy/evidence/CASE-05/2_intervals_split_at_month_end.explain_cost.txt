@@ -1,0 +1,25 @@
+== Optimized Logical Plan ==
+Aggregate [_groupingexpression#307], [_groupingexpression#307 AS month#299, sum((balance#295L * cast(datediff(least(t#297, add_months(ms#305, 1)), greatest(f#296, ms#305)) as bigint))) AS balance_days#300L], Statistics(sizeInBytes=4.3 MiB)
++- Project [f#296, t#297, balance#295L, ms#305, month(ms#305) AS _groupingexpression#307], Statistics(sizeInBytes=6.9 MiB)
+   +- Generate explode(sequence(trunc(f#296, MM), trunc(date_sub(t#297, 1), MM), Some(INTERVAL '1' MONTH), Some(UTC))), false, [ms#305], Statistics(sizeInBytes=6.0 MiB)
+      +- Project [value_date#5 AS f#296, coalesce(_we0#304, 2026-01-01) AS t#297, balance#295L], Statistics(sizeInBytes=6.0 MiB)
+         +- Window [sum(_w0#303L) windowspecdefinition(account_id#4L, value_date#5 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS balance#295L, lead(value_date#5, 1, null) windowspecdefinition(account_id#4L, value_date#5 ASC NULLS FIRST, specifiedwindowframe(RowFrame, 1, 1)) AS _we0#304], [account_id#4L], [value_date#5 ASC NULLS FIRST], Statistics(sizeInBytes=10.0 MiB)
+            +- Aggregate [account_id#4L, value_date#5], [account_id#4L, value_date#5, sum(cents#6L) AS _w0#303L], Statistics(sizeInBytes=7.0 MiB)
+               +- Relation [account_id#4L,value_date#5,cents#6L] parquet, Statistics(sizeInBytes=7.0 MiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[_groupingexpression#307], functions=[sum((balance#295L * cast(datediff(least(t#297, add_months(ms#305, 1)), greatest(f#296, ms#305)) as bigint)))], output=[month#299, balance_days#300L])
+   +- Exchange hashpartitioning(_groupingexpression#307, 8), ENSURE_REQUIREMENTS, [plan_id=2162]
+      +- HashAggregate(keys=[_groupingexpression#307], functions=[partial_sum((balance#295L * cast(datediff(least(t#297, add_months(ms#305, 1)), greatest(f#296, ms#305)) as bigint)))], output=[_groupingexpression#307, sum#309L])
+         +- Project [f#296, t#297, balance#295L, ms#305, month(ms#305) AS _groupingexpression#307]
+            +- Generate explode(sequence(trunc(f#296, MM), trunc(date_sub(t#297, 1), MM), Some(INTERVAL '1' MONTH), Some(UTC))), [f#296, t#297, balance#295L], false, [ms#305]
+               +- Project [value_date#5 AS f#296, coalesce(_we0#304, 2026-01-01) AS t#297, balance#295L]
+                  +- Window [sum(_w0#303L) windowspecdefinition(account_id#4L, value_date#5 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS balance#295L, lead(value_date#5, 1, null) windowspecdefinition(account_id#4L, value_date#5 ASC NULLS FIRST, specifiedwindowframe(RowFrame, 1, 1)) AS _we0#304], [account_id#4L], [value_date#5 ASC NULLS FIRST]
+                     +- Sort [account_id#4L ASC NULLS FIRST, value_date#5 ASC NULLS FIRST], false, 0
+                        +- Exchange hashpartitioning(account_id#4L, 8), ENSURE_REQUIREMENTS, [plan_id=2154]
+                           +- HashAggregate(keys=[account_id#4L, value_date#5], functions=[sum(cents#6L)], output=[account_id#4L, value_date#5, _w0#303L])
+                              +- Exchange hashpartitioning(account_id#4L, value_date#5, 8), ENSURE_REQUIREMENTS, [plan_id=2151]
+                                 +- HashAggregate(keys=[account_id#4L, value_date#5], functions=[partial_sum(cents#6L)], output=[account_id#4L, value_date#5, sum#311L])
+                                    +- FileScan parquet [account_id#4L,value_date#5,cents#6L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_posting], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<account_id:bigint,value_date:date,cents:bigint>
+

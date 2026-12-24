@@ -1,0 +1,18 @@
+== Optimized Logical Plan ==
+Aggregate [sum(n#407L) AS n#409L, sum(s#408L) AS s#410L, max(n#407L) AS max_n#411L], Statistics(sizeInBytes=32.0 B, rowCount=1)
++- Project [n#407L, coalesce(_we1#414L, 0) AS s#408L], Statistics(sizeInBytes=9.8 MiB)
+   +- Window [count(1) windowspecdefinition(card_id#6L, ts#7L ASC NULLS FIRST, specifiedwindowframe(RangeFrame, -86400, -1)) AS n#407L, sum(cents#8L) windowspecdefinition(card_id#6L, ts#7L ASC NULLS FIRST, specifiedwindowframe(RangeFrame, -86400, -1)) AS _we1#414L], [card_id#6L], [ts#7L ASC NULLS FIRST], Statistics(sizeInBytes=19.6 MiB)
+      +- Project [card_id#6L, ts#7L, cents#8L], Statistics(sizeInBytes=13.0 MiB)
+         +- Relation [txn_id#5L,card_id#6L,ts#7L,cents#8L] parquet, Statistics(sizeInBytes=16.3 MiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[sum(n#407L), sum(s#408L), max(n#407L)], output=[n#409L, s#410L, max_n#411L])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1830]
+      +- HashAggregate(keys=[], functions=[partial_sum(n#407L), partial_sum(s#408L), partial_max(n#407L)], output=[sum#421L, sum#422L, max#423L])
+         +- Project [n#407L, coalesce(_we1#414L, 0) AS s#408L]
+            +- Window [count(1) windowspecdefinition(card_id#6L, ts#7L ASC NULLS FIRST, specifiedwindowframe(RangeFrame, -86400, -1)) AS n#407L, sum(cents#8L) windowspecdefinition(card_id#6L, ts#7L ASC NULLS FIRST, specifiedwindowframe(RangeFrame, -86400, -1)) AS _we1#414L], [card_id#6L], [ts#7L ASC NULLS FIRST]
+               +- Sort [card_id#6L ASC NULLS FIRST, ts#7L ASC NULLS FIRST], false, 0
+                  +- Exchange hashpartitioning(card_id#6L, 8), ENSURE_REQUIREMENTS, [plan_id=1824]
+                     +- FileScan parquet [card_id#6L,ts#7L,cents#8L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_txn], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<card_id:bigint,ts:bigint,cents:bigint>
+

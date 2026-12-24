@@ -6,18 +6,21 @@ reference built on code that ran.
 
 ## Rules
 
-- **Sources are `interview/academy/modules/*.md`, `evidence/` and `visuals.py`; the page data and the decks are
+- **Sources are `interview/academy/{modules,cases,mocks}/`, `evidence/` and `visuals.py`; the page data and the decks are
   GENERATED** by `python3 interview/academy/build.py --decks` (CI runs `--check`, standard library only).
   Never edit `interview.app/academy/data/` or `decks/`.
 - **Never type a measured number.** Write `{{SP-01:1_baseline_aqe_off:median}}`; the build reads it from
   `evidence/SP-01/metrics.json`, and an unknown token fails the build.
+  SQL results, SQL text and Python source in a case are tokens too (`{{table:…}}`, `{{sql:…}}`, `{{py:…}}`), so a page
+  cannot differ from the code that was tested. After changing SQL, run `python interview/academy/sql/lab_sql.py --write`.
 - **Evidence labels:** Executed (we ran it; the lab is in the repo), Published (cited), Reconstructed,
   Hypothetical (invented for practice). DuckDB proves that SQL is *correct*. It is never evidence of Spark performance.
 - Every Spark variant must return the same result as its siblings, or the lab says explicitly that it is wrong.
 - Spark evidence comes from `local[4]` on one machine: no network shuffle, no executor loss, warm page cache.
   Say so. Quote mechanisms and ratios, not seconds. Run the Spark labs one at a time.
 - Original practice problems. Never call one real, verbatim or company-attributed (the build fails on it).
-- Answers never enter `modules.json`, the candidate file. In the decks, model answers to follow-ups are in the speaker notes.
+- Answers never enter `modules.json`, `cases.json` or `mocks.json`, the candidate files; the page fetches the answer
+  files only after the visitor answers. In the decks, model answers to follow-ups are in the speaker notes.
 - Module ids never change: they are deep links (`#sp-01`), deck names and flashcard ids.
 - Scores are the visitor's own (`ps.academy.v1`, on the device). Mastery needs three unaided attempts on three
   different days. Reading never counts, and nothing here predicts an interview result.
@@ -28,6 +31,16 @@ One file in `modules/`: frontmatter, then `Candidate`, `Learn`, `Trap`, `Solutio
 `Cards` (ten or more), `References`; a function in `visuals.py`; at least one lab that exists. The file-name
 prefix sets the order. Then run the build and look at the page and the deck.
 
+## Adding a case or a mock interview
+
+- **Case:** `cases/NN-name.md` with `Phase 1` to `Phase 8` (each an ask, then `### Answer`), `Cards` (five or more) and
+  `References`; a visual; a `sql/2x_*.sql` file with asserted results; a pure rule in `python/cases/rules.py` that must equal
+  the SQL; and a two-variant comparison in `spark/case_plans.py`. Phase names and points (100 in total) are fixed in `build.py`.
+- **Mock:** `mocks/NN-name.md`, five or more questions, each with a checklist (4 to 6), a clarifying probe, a harder probe,
+  a strong answer and revision links. The visitor marks the checklist: 70% or more brings the harder probe.
+- **The page never grades free text.** `mocks/challenges.json` only matches words such as "broadcast" to choose a challenge.
+- If a "better" Spark variant is not faster, say so. CASE-02 keeps such a result on purpose.
+
 ## Two measurement traps we fell into
 
 - **`inputBytes` read almost zero** for a six-million-row scan. Parquet's vectored reads on the local filesystem
@@ -37,7 +50,7 @@ prefix sets the order. Then run the build and look at the page and the deck.
 
 ## Curriculum status (2026-12-24)
 
-This is the first batch, not the finished academy. A module counts only when it has everything listed above.
+Two batches are done; the academy is not finished. A module counts only when it has everything listed above.
 
 | Area | Target | Done | Which |
 |---|---:|---:|---|
@@ -47,10 +60,10 @@ This is the first batch, not the finished academy. A module counts only when it 
 | Data engineering topic decks | 25 | 0 | The Spark cases cover parts of DE-01, DE-04, DE-06 and DE-07; the decks are not written |
 | Spark investigations | 5, then more | 5 | SP-01 to SP-05 |
 | Dashboard and BI | | 1 | BI-01 executive dashboard validation |
-| Integrated business cases | 25 | 0 | |
-| Mock interviews | 25 | 0 | |
-| Flashcards | 750 | 117 | `cards.json` |
-| Labs | 50 | 17 | 5 Python, 7 SQL files, 5 Spark |
+| Integrated business cases | 25 | 5 | CASE-02 SaaS, 03 advertising, 05 banking, 13 fraud, 18 streaming media |
+| Mock interviews | 25 | 5 | SQL and modeling, Spark, Python reliability, staff design, principal incident |
+| Flashcards | 750 | 147 | `cards.json` |
+| Labs | 50 | 32 | 10 Python, 12 SQL files, 10 Spark (each case adds one of each) |
 
 Not started: notebooks, printable assessment worksheets, streaming, lakehouse table formats, warehouse-specific runs
 (Snowflake, BigQuery, Databricks, Trino). No cluster or warehouse account was available, so statements about those

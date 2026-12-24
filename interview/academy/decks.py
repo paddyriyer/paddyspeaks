@@ -114,7 +114,7 @@ class Deck:
                     y += sum(rh) + .2; k = j
 
 
-def write(out, parse, metric):
+def write(out, parse, metric, parse_case, phase_info):
     from pathlib import Path
     out.mkdir(parents=True, exist_ok=True)
     for path in sorted((Path(__file__).parent / "modules").glob("*.md")):
@@ -133,4 +133,17 @@ def write(out, parse, metric):
             s = d.slide(f"Follow-up {i}"); d.txt(s, plain(q), MX, Inches(2.2), Inches(11), Inches(3), 28)
             d.txt(s, "Answer in the speaker notes", MX, Inches(6.4), Inches(6), Inches(.4), 14, MUTED); s.notes_slide.notes_text_frame.text = plain(" ".join(a.split()))
         d.flow("References", re.sub(r"\[([^\]]+)\]\((/?[^)]+)\)", lambda m: f"{m[1]}: {'https://paddyspeaks.com' if m[2][0] == '/' else ''}{m[2]}", sec["References"]))
+        d.p.save(out / f"{meta['id'].lower()}.pptx"); print("deck", meta["id"], d.n, "slides")
+    for path in sorted((Path(__file__).parent / "cases").glob("*.md")):
+        meta, phases, cards, labs, refs = parse_case(path)
+        d = Deck(meta)
+        s = d.slide(meta["title"], 40); s.shapes.title.top, s.shapes.title.height = Inches(2.1), Inches(1.6)
+        d.txt(s, meta["summary"], MX, Inches(3.8), Inches(10.5), Inches(1), 22, MUTED)
+        d.txt(s, f"Integrated case · eight phases · about {meta['minutes']} minutes · 100 points", MX, Inches(5.1), CW, Inches(.4), 16, ACCENT)
+        for i, ((name, comp, pts), (ask, answer)) in enumerate(zip(phase_info, phases), 1):
+            d.flow(f"Phase {i}: {name} ({pts} points)", ask)
+            if i == 3:
+                pic = getattr(visuals, meta["visual"])(metric)
+                s = d.slide(pic.claim, 24); k = min(CW / pic.w, Inches(5.35) / pic.h); pic.pptx(s, (SW - pic.w * k) / 2, Inches(1.5), pic.w * k)
+            d.flow(f"Phase {i}: a strong answer", answer)
         d.p.save(out / f"{meta['id'].lower()}.pptx"); print("deck", meta["id"], d.n, "slides")

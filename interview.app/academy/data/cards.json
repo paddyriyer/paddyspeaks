@@ -817,5 +817,215 @@
   "type": "Trap",
   "q": "What does a dual-axis chart risk?",
   "a": "The scales are arbitrary, so apparent correlation and crossings are created by the author. Use two aligned charts or an index."
+ },
+ {
+  "id": "CASE-02-01",
+  "module": "CASE-02",
+  "type": "Trap",
+  "q": "A customer moves from a $100 to a $250 plan through a new subscription. What does subscription-level churn show?",
+  "a": "$100 churn and $250 new. The net matches the truth, so checking the total doesn't reveal it. At customer level it is $150 expansion."
+ },
+ {
+  "id": "CASE-02-02",
+  "module": "CASE-02",
+  "type": "Definition",
+  "q": "Is MRR additive?",
+  "a": "Semi-additive. Add it over customers, never over months. MRR movements are additive over both."
+ },
+ {
+  "id": "CASE-02-03",
+  "module": "CASE-02",
+  "type": "Correctness",
+  "q": "Why must the customer-month table contain zero rows?",
+  "a": "Without a zero row, a churned customer has no row in the month of leaving, so lag() never sees the drop and churn is missed."
+ },
+ {
+  "id": "CASE-02-04",
+  "module": "CASE-02",
+  "type": "Definition",
+  "q": "Net versus gross retention?",
+  "a": "Both start from last period's customers. Net includes upgrades and can exceed 100%. Gross caps each customer at the opening value and can't."
+ },
+ {
+  "id": "CASE-02-05",
+  "module": "CASE-02",
+  "type": "Diagnosis",
+  "q": "Opening plus movements no longer equals closing. Duplicate source data or partial write?",
+  "a": "Partial write is more likely. Duplicate source data inflates snapshot and movements alike, so the bridge would still close."
+ },
+ {
+  "id": "CASE-02-06",
+  "module": "CASE-02",
+  "type": "Plan",
+  "q": "What causes a BroadcastNestedLoopJoin here?",
+  "a": "A join with only range conditions. Without an equality key, Spark can't hash or sort-merge, so it compares every pair."
+ },
+ {
+  "id": "CASE-03-01",
+  "module": "CASE-03",
+  "type": "Diagnosis",
+  "q": "Channel revenue adds up to more than total sales. First hypothesis?",
+  "a": "One conversion is credited to several touches. Count eligible touches per conversion, then compare the sum with total conversion value."
+ },
+ {
+  "id": "CASE-03-02",
+  "module": "CASE-03",
+  "type": "Correctness",
+  "q": "Why put the attribution window in ON and not WHERE?",
+  "a": "In WHERE it filters out the null-extended rows, so conversions without a touch vanish instead of becoming unattributed."
+ },
+ {
+  "id": "CASE-03-03",
+  "module": "CASE-03",
+  "type": "Architecture",
+  "q": "How do you support several attribution models at once?",
+  "a": "A bridge with conversion, model, touch and weight. Weights sum to 1 per conversion and model, and a report must select one model."
+ },
+ {
+  "id": "CASE-03-04",
+  "module": "CASE-03",
+  "type": "Performance",
+  "q": "One user has 50,000 touches and 1,000 conversions. Why is the range join slow?",
+  "a": "All 50 million pairs share one key, so one task produces and filters them. A union with last_value sorts the 51,000 rows instead."
+ },
+ {
+  "id": "CASE-03-05",
+  "module": "CASE-03",
+  "type": "Diagnosis",
+  "q": "Social revenue falls, unattributed rises equally, total is flat. What does that rule out?",
+  "a": "A sales problem. Touches are missing, late or no longer match."
+ },
+ {
+  "id": "CASE-03-06",
+  "module": "CASE-03",
+  "type": "Trap",
+  "q": "Does last-click attribution show which channel caused the sale?",
+  "a": "No. It assigns credit by a rule. Causation needs an experiment, such as a holdout."
+ },
+ {
+  "id": "CASE-05-01",
+  "module": "CASE-05",
+  "type": "Trap",
+  "q": "The latest date in the balance table is 10 March. Is filtering on it a valid month-end balance?",
+  "a": "No. Only accounts with activity that day have a row. Take the latest row on or before the date, per account."
+ },
+ {
+  "id": "CASE-05-02",
+  "module": "CASE-05",
+  "type": "Definition",
+  "q": "What makes a measure semi-additive?",
+  "a": "It adds up over some dimensions but not over time. Balances add over accounts, not over days."
+ },
+ {
+  "id": "CASE-05-03",
+  "module": "CASE-05",
+  "type": "Correctness",
+  "q": "An account holds 1,000 for 7 days, 900 for 2 and 500 for 22. Average daily balance?",
+  "a": "Weight by days: (7,000 + 1,800 + 11,000) / 31 = 638.71. The plain average of the three rows, 800, is wrong."
+ },
+ {
+  "id": "CASE-05-04",
+  "module": "CASE-05",
+  "type": "Architecture",
+  "q": "Which two dates let you reproduce a figure exactly as reported?",
+  "a": "Value date (when it counts) and booking time (when it was known). Filter booking time by the reporting cut-off."
+ },
+ {
+  "id": "CASE-05-05",
+  "module": "CASE-05",
+  "type": "Trade-off",
+  "q": "Interval rows or daily rows for balances?",
+  "a": "Intervals are compact and cheap to correct. Daily rows are easy to filter but large, and a back-dated posting rewrites all later days."
+ },
+ {
+  "id": "CASE-05-06",
+  "module": "CASE-05",
+  "type": "Recovery",
+  "q": "A total balance is far lower and the job was green. First check?",
+  "a": "The number of accounts with a balance. A drop means missing carry-forward or a missing source, not customers withdrawing money."
+ },
+ {
+  "id": "CASE-13-01",
+  "module": "CASE-13",
+  "type": "Diagnosis",
+  "q": "A model is excellent offline and poor from day one in production. Drift?",
+  "a": "Unlikely, since drift develops over time. Suspect leakage or a difference between offline and online features."
+ },
+ {
+  "id": "CASE-13-02",
+  "module": "CASE-13",
+  "type": "Trap",
+  "q": "What is wrong with joining a daily card total to each payment of that day?",
+  "a": "Early payments see later ones. At scoring time that information does not exist."
+ },
+ {
+  "id": "CASE-13-03",
+  "module": "CASE-13",
+  "type": "Correctness",
+  "q": "Two payments share a timestamp. Should each count the other as history?",
+  "a": "No. The order is unknown, so use strictly earlier events. A RANGE frame that ends before the current value does this; ROWS doesn't."
+ },
+ {
+  "id": "CASE-13-04",
+  "module": "CASE-13",
+  "type": "Correctness",
+  "q": "A payment has no fraud label. Is it legitimate?",
+  "a": "Only once it's older than the label maturity period. Before that it is not yet known."
+ },
+ {
+  "id": "CASE-13-05",
+  "module": "CASE-13",
+  "type": "Performance",
+  "q": "Why is a self join for a 24-hour count dangerous?",
+  "a": "It compares all pairs with the same card, so cost grows with the square of the busiest card. A window sorts once."
+ },
+ {
+  "id": "CASE-13-06",
+  "module": "CASE-13",
+  "type": "Architecture",
+  "q": "How do you detect that online and offline features disagree?",
+  "a": "Log the values used when scoring, recompute them offline, and alert on differences."
+ },
+ {
+  "id": "CASE-18-01",
+  "module": "CASE-18",
+  "type": "Trap",
+  "q": "An islands query uses lag(end) to detect gaps. When does it fail?",
+  "a": "When a short interval lies inside a longer one. Use the running maximum of all earlier ends."
+ },
+ {
+  "id": "CASE-18-02",
+  "module": "CASE-18",
+  "type": "Definition",
+  "q": "Stream minutes versus viewing minutes?",
+  "a": "Stream minutes add every stream. Viewing minutes count overlapping streams of a profile once. Name both."
+ },
+ {
+  "id": "CASE-18-03",
+  "module": "CASE-18",
+  "type": "Correctness",
+  "q": "Can viewing minutes be added over titles?",
+  "a": "No. If two titles played at once, both have the full time, while the profile has it once."
+ },
+ {
+  "id": "CASE-18-04",
+  "module": "CASE-18",
+  "type": "Correctness",
+  "q": "For peak concurrency, a stream ends at the moment another starts. Which event sorts first?",
+  "a": "The end, so back-to-back plays don't count as two at once."
+ },
+ {
+  "id": "CASE-18-05",
+  "module": "CASE-18",
+  "type": "Performance",
+  "q": "Cost of exploding plays into minutes to remove overlaps?",
+  "a": "Rows grow with duration and precision, and all must be shuffled for distinct. Interval merging costs one sort of the plays."
+ },
+ {
+  "id": "CASE-18-06",
+  "module": "CASE-18",
+  "type": "Diagnosis",
+  "q": "Watch minutes rise 9% after an app release. Which independent figure do you check?",
+  "a": "Bytes delivered or play starts. If those are flat, the measurement changed, not the viewing."
  }
 ]

@@ -28,9 +28,12 @@ def run(path, engine=None):
     return out
 
 if __name__ == "__main__":
-    n = 0
+    n, shown = 0, {}
     for p in sorted(Path(__file__).parent.glob("*.sql")):
         for name, cols, rows in run(p):
             n += 1; print(f"PASS {p.stem}:{name}")
+            shown[f"{p.stem}:{name}"] = {"cols": cols, "rows": rows}
             if "-v" in sys.argv: print("   ", cols, *rows, sep="\n    ")
+    evidence = Path(__file__).parents[1] / "evidence" / "sql.json"   # results the pages show, so none is typed there
+    if "--write" in sys.argv: evidence.write_text(json.dumps(shown, indent=1) + "\n")
     print(n, "checks passed")

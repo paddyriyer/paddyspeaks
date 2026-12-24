@@ -1,0 +1,233 @@
+== Physical Plan ==
+AdaptiveSparkPlan (39)
++- == Final Plan ==
+   ResultQueryStage (25)
+   +- * HashAggregate (24)
+      +- ShuffleQueryStage (23), Statistics(sizeInBytes=128.0 B, rowCount=4)
+         +- Exchange (22)
+            +- * HashAggregate (21)
+               +- * HashAggregate (20)
+                  +- AQEShuffleRead (19), coalesced
+                     +- ShuffleQueryStage (18), Statistics(sizeInBytes=30.5 MiB, rowCount=1.00E+6)
+                        +- Exchange (17)
+                           +- * HashAggregate (16)
+                              +- * Project (15)
+                                 +- * SortMergeJoin LeftOuter (14)
+                                    :- * Sort (6)
+                                    :  +- AQEShuffleRead (5), coalesced
+                                    :     +- ShuffleQueryStage (4), Statistics(sizeInBytes=30.5 MiB, rowCount=1.00E+6)
+                                    :        +- Exchange (3)
+                                    :           +- * ColumnarToRow (2)
+                                    :              +- Scan parquet  (1)
+                                    +- * Sort (13)
+                                       +- AQEShuffleRead (12), coalesced
+                                          +- ShuffleQueryStage (11), Statistics(sizeInBytes=38.1 MiB, rowCount=1.00E+6)
+                                             +- Exchange (10)
+                                                +- * Filter (9)
+                                                   +- * ColumnarToRow (8)
+                                                      +- Scan parquet  (7)
++- == Initial Plan ==
+   HashAggregate (38)
+   +- Exchange (37)
+      +- HashAggregate (36)
+         +- HashAggregate (35)
+            +- Exchange (34)
+               +- HashAggregate (33)
+                  +- Project (32)
+                     +- SortMergeJoin LeftOuter (31)
+                        :- Sort (27)
+                        :  +- Exchange (26)
+                        :     +- Scan parquet  (1)
+                        +- Sort (30)
+                           +- Exchange (29)
+                              +- Filter (28)
+                                 +- Scan parquet  (7)
+
+
+(1) Scan parquet 
+Output [3]: [txn_id#5L, card_id#6L, ts#7L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_txn]
+ReadSchema: struct<txn_id:bigint,card_id:bigint,ts:bigint>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [3]: [txn_id#5L, card_id#6L, ts#7L]
+
+(3) Exchange
+Input [3]: [txn_id#5L, card_id#6L, ts#7L]
+Arguments: hashpartitioning(card_id#6L, 8), ENSURE_REQUIREMENTS, [plan_id=978]
+
+(4) ShuffleQueryStage
+Output [3]: [txn_id#5L, card_id#6L, ts#7L]
+Arguments: 0
+
+(5) AQEShuffleRead
+Input [3]: [txn_id#5L, card_id#6L, ts#7L]
+Arguments: coalesced
+
+(6) Sort [codegen id : 3]
+Input [3]: [txn_id#5L, card_id#6L, ts#7L]
+Arguments: [card_id#6L ASC NULLS FIRST], false, 0
+
+(7) Scan parquet 
+Output [4]: [txn_id#152L, card_id#153L, ts#154L, cents#155L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_txn]
+PushedFilters: [IsNotNull(card_id), IsNotNull(ts)]
+ReadSchema: struct<txn_id:bigint,card_id:bigint,ts:bigint,cents:bigint>
+
+(8) ColumnarToRow [codegen id : 2]
+Input [4]: [txn_id#152L, card_id#153L, ts#154L, cents#155L]
+
+(9) Filter [codegen id : 2]
+Input [4]: [txn_id#152L, card_id#153L, ts#154L, cents#155L]
+Condition : (isnotnull(card_id#153L) AND isnotnull(ts#154L))
+
+(10) Exchange
+Input [4]: [txn_id#152L, card_id#153L, ts#154L, cents#155L]
+Arguments: hashpartitioning(card_id#153L, 8), ENSURE_REQUIREMENTS, [plan_id=993]
+
+(11) ShuffleQueryStage
+Output [4]: [txn_id#152L, card_id#153L, ts#154L, cents#155L]
+Arguments: 1
+
+(12) AQEShuffleRead
+Input [4]: [txn_id#152L, card_id#153L, ts#154L, cents#155L]
+Arguments: coalesced
+
+(13) Sort [codegen id : 4]
+Input [4]: [txn_id#152L, card_id#153L, ts#154L, cents#155L]
+Arguments: [card_id#153L ASC NULLS FIRST], false, 0
+
+(14) SortMergeJoin [codegen id : 5]
+Left keys [1]: [card_id#6L]
+Right keys [1]: [card_id#153L]
+Join type: LeftOuter
+Join condition: ((ts#154L < ts#7L) AND (ts#154L >= (ts#7L - 86400)))
+
+(15) Project [codegen id : 5]
+Output [3]: [txn_id#5L, txn_id#152L, cents#155L]
+Input [7]: [txn_id#5L, card_id#6L, ts#7L, txn_id#152L, card_id#153L, ts#154L, cents#155L]
+
+(16) HashAggregate [codegen id : 5]
+Input [3]: [txn_id#5L, txn_id#152L, cents#155L]
+Keys [1]: [txn_id#5L]
+Functions [2]: [partial_count(txn_id#152L), partial_sum(cents#155L)]
+Aggregate Attributes [2]: [count#167L, sum#168L]
+Results [3]: [txn_id#5L, count#169L, sum#170L]
+
+(17) Exchange
+Input [3]: [txn_id#5L, count#169L, sum#170L]
+Arguments: hashpartitioning(txn_id#5L, 8), ENSURE_REQUIREMENTS, [plan_id=1116]
+
+(18) ShuffleQueryStage
+Output [3]: [txn_id#5L, count#169L, sum#170L]
+Arguments: 2
+
+(19) AQEShuffleRead
+Input [3]: [txn_id#5L, count#169L, sum#170L]
+Arguments: coalesced
+
+(20) HashAggregate [codegen id : 6]
+Input [3]: [txn_id#5L, count#169L, sum#170L]
+Keys [1]: [txn_id#5L]
+Functions [2]: [count(txn_id#152L), sum(cents#155L)]
+Aggregate Attributes [2]: [count(txn_id#152L)#156L, sum(cents#155L)#157L]
+Results [2]: [count(txn_id#152L)#156L AS n#147L, coalesce(sum(cents#155L)#157L, 0) AS s#148L]
+
+(21) HashAggregate [codegen id : 6]
+Input [2]: [n#147L, s#148L]
+Keys: []
+Functions [3]: [partial_sum(n#147L), partial_sum(s#148L), partial_max(n#147L)]
+Aggregate Attributes [3]: [sum#161L, sum#162L, max#163L]
+Results [3]: [sum#164L, sum#165L, max#166L]
+
+(22) Exchange
+Input [3]: [sum#164L, sum#165L, max#166L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1165]
+
+(23) ShuffleQueryStage
+Output [3]: [sum#164L, sum#165L, max#166L]
+Arguments: 3
+
+(24) HashAggregate [codegen id : 7]
+Input [3]: [sum#164L, sum#165L, max#166L]
+Keys: []
+Functions [3]: [sum(n#147L), sum(s#148L), max(n#147L)]
+Aggregate Attributes [3]: [sum(n#147L)#158L, sum(s#148L)#159L, max(n#147L)#160L]
+Results [3]: [sum(n#147L)#158L AS n#149L, sum(s#148L)#159L AS s#150L, max(n#147L)#160L AS max_n#151L]
+
+(25) ResultQueryStage
+Output [3]: [n#149L, s#150L, max_n#151L]
+Arguments: 4
+
+(26) Exchange
+Input [3]: [txn_id#5L, card_id#6L, ts#7L]
+Arguments: hashpartitioning(card_id#6L, 8), ENSURE_REQUIREMENTS, [plan_id=932]
+
+(27) Sort
+Input [3]: [txn_id#5L, card_id#6L, ts#7L]
+Arguments: [card_id#6L ASC NULLS FIRST], false, 0
+
+(28) Filter
+Input [4]: [txn_id#152L, card_id#153L, ts#154L, cents#155L]
+Condition : (isnotnull(card_id#153L) AND isnotnull(ts#154L))
+
+(29) Exchange
+Input [4]: [txn_id#152L, card_id#153L, ts#154L, cents#155L]
+Arguments: hashpartitioning(card_id#153L, 8), ENSURE_REQUIREMENTS, [plan_id=933]
+
+(30) Sort
+Input [4]: [txn_id#152L, card_id#153L, ts#154L, cents#155L]
+Arguments: [card_id#153L ASC NULLS FIRST], false, 0
+
+(31) SortMergeJoin
+Left keys [1]: [card_id#6L]
+Right keys [1]: [card_id#153L]
+Join type: LeftOuter
+Join condition: ((ts#154L < ts#7L) AND (ts#154L >= (ts#7L - 86400)))
+
+(32) Project
+Output [3]: [txn_id#5L, txn_id#152L, cents#155L]
+Input [7]: [txn_id#5L, card_id#6L, ts#7L, txn_id#152L, card_id#153L, ts#154L, cents#155L]
+
+(33) HashAggregate
+Input [3]: [txn_id#5L, txn_id#152L, cents#155L]
+Keys [1]: [txn_id#5L]
+Functions [2]: [partial_count(txn_id#152L), partial_sum(cents#155L)]
+Aggregate Attributes [2]: [count#167L, sum#168L]
+Results [3]: [txn_id#5L, count#169L, sum#170L]
+
+(34) Exchange
+Input [3]: [txn_id#5L, count#169L, sum#170L]
+Arguments: hashpartitioning(txn_id#5L, 8), ENSURE_REQUIREMENTS, [plan_id=940]
+
+(35) HashAggregate
+Input [3]: [txn_id#5L, count#169L, sum#170L]
+Keys [1]: [txn_id#5L]
+Functions [2]: [count(txn_id#152L), sum(cents#155L)]
+Aggregate Attributes [2]: [count(txn_id#152L)#156L, sum(cents#155L)#157L]
+Results [2]: [count(txn_id#152L)#156L AS n#147L, coalesce(sum(cents#155L)#157L, 0) AS s#148L]
+
+(36) HashAggregate
+Input [2]: [n#147L, s#148L]
+Keys: []
+Functions [3]: [partial_sum(n#147L), partial_sum(s#148L), partial_max(n#147L)]
+Aggregate Attributes [3]: [sum#161L, sum#162L, max#163L]
+Results [3]: [sum#164L, sum#165L, max#166L]
+
+(37) Exchange
+Input [3]: [sum#164L, sum#165L, max#166L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=944]
+
+(38) HashAggregate
+Input [3]: [sum#164L, sum#165L, max#166L]
+Keys: []
+Functions [3]: [sum(n#147L), sum(s#148L), max(n#147L)]
+Aggregate Attributes [3]: [sum(n#147L)#158L, sum(s#148L)#159L, max(n#147L)#160L]
+Results [3]: [sum(n#147L)#158L AS n#149L, sum(s#148L)#159L AS s#150L, max(n#147L)#160L AS max_n#151L]
+
+(39) AdaptiveSparkPlan
+Output [3]: [n#149L, s#150L, max_n#151L]
+Arguments: isFinalPlan=true
+

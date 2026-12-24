@@ -1,0 +1,34 @@
+== Parsed Logical Plan ==
+'Project ['count(1) AS minutes#38]
++- 'SubqueryAlias __auto_generated_subquery_name
+   +- 'Distinct
+      +- 'Project ['profile_id, 'explode('sequence('s, (('s + 'len) - 1))) AS m#37]
+         +- 'UnresolvedRelation [play], [], false
+
+== Analyzed Logical Plan ==
+minutes: bigint
+Aggregate [count(1) AS minutes#38L]
++- SubqueryAlias __auto_generated_subquery_name
+   +- Distinct
+      +- Project [profile_id#4L, m#40L]
+         +- Generate explode(sequence(s#5L, ((s#5L + len#6L) - cast(1 as bigint)), None, Some(UTC))), false, [m#40L]
+            +- SubqueryAlias play
+               +- View (`play`, [profile_id#4L, s#5L, len#6L])
+                  +- Relation [profile_id#4L,s#5L,len#6L] parquet
+
+== Optimized Logical Plan ==
+Aggregate [count(1) AS minutes#38L]
++- Aggregate [profile_id#4L, m#40L]
+   +- Generate explode(sequence(s#5L, ((s#5L + len#6L) - 1), None, Some(UTC))), [1, 2], false, [m#40L]
+      +- Relation [profile_id#4L,s#5L,len#6L] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[count(1)], output=[minutes#38L])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=493]
+      +- HashAggregate(keys=[], functions=[partial_count(1)], output=[count#42L])
+         +- HashAggregate(keys=[profile_id#4L, m#40L], functions=[], output=[])
+            +- Exchange hashpartitioning(profile_id#4L, m#40L, 8), ENSURE_REQUIREMENTS, [plan_id=489]
+               +- HashAggregate(keys=[profile_id#4L, m#40L], functions=[], output=[profile_id#4L, m#40L])
+                  +- Generate explode(sequence(s#5L, ((s#5L + len#6L) - 1), None, Some(UTC))), [profile_id#4L], false, [m#40L]
+                     +- FileScan parquet [profile_id#4L,s#5L,len#6L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_play], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<profile_id:bigint,s:bigint,len:bigint>

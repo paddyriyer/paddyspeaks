@@ -1,0 +1,170 @@
+== Physical Plan ==
+AdaptiveSparkPlan (29)
++- == Final Plan ==
+   ResultQueryStage (17)
+   +- * HashAggregate (16)
+      +- ShuffleQueryStage (15), Statistics(sizeInBytes=96.0 B, rowCount=6)
+         +- Exchange (14)
+            +- * HashAggregate (13)
+               +- * HashAggregate (12)
+                  +- * Project (11)
+                     +- Window (10)
+                        +- * Project (9)
+                           +- Window (8)
+                              +- * Sort (7)
+                                 +- AQEShuffleRead (6), coalesced
+                                    +- ShuffleQueryStage (5), Statistics(sizeInBytes=24.4 MiB, rowCount=8.00E+5)
+                                       +- Exchange (4)
+                                          +- * Project (3)
+                                             +- * ColumnarToRow (2)
+                                                +- Scan parquet  (1)
++- == Initial Plan ==
+   HashAggregate (28)
+   +- Exchange (27)
+      +- HashAggregate (26)
+         +- HashAggregate (25)
+            +- Project (24)
+               +- Window (23)
+                  +- Project (22)
+                     +- Window (21)
+                        +- Sort (20)
+                           +- Exchange (19)
+                              +- Project (18)
+                                 +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [3]: [profile_id#4L, s#5L, len#6L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_play]
+ReadSchema: struct<profile_id:bigint,s:bigint,len:bigint>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [3]: [profile_id#4L, s#5L, len#6L]
+
+(3) Project [codegen id : 1]
+Output [3]: [profile_id#4L, s#5L, (s#5L + len#6L) AS e#127L]
+Input [3]: [profile_id#4L, s#5L, len#6L]
+
+(4) Exchange
+Input [3]: [profile_id#4L, s#5L, e#127L]
+Arguments: hashpartitioning(profile_id#4L, 8), ENSURE_REQUIREMENTS, [plan_id=1015]
+
+(5) ShuffleQueryStage
+Output [3]: [profile_id#4L, s#5L, e#127L]
+Arguments: 0
+
+(6) AQEShuffleRead
+Input [3]: [profile_id#4L, s#5L, e#127L]
+Arguments: coalesced
+
+(7) Sort [codegen id : 2]
+Input [3]: [profile_id#4L, s#5L, e#127L]
+Arguments: [profile_id#4L ASC NULLS FIRST, s#5L ASC NULLS FIRST, e#127L ASC NULLS FIRST], false, 0
+
+(8) Window
+Input [3]: [profile_id#4L, s#5L, e#127L]
+Arguments: [max(e#127L) windowspecdefinition(profile_id#4L, s#5L ASC NULLS FIRST, e#127L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), -1)) AS _we0#134L], [profile_id#4L], [s#5L ASC NULLS FIRST, e#127L ASC NULLS FIRST]
+
+(9) Project [codegen id : 3]
+Output [4]: [profile_id#4L, s#5L, e#127L, CASE WHEN (s#5L <= _we0#134L) THEN 0 ELSE 1 END AS is_new#128]
+Input [4]: [profile_id#4L, s#5L, e#127L, _we0#134L]
+
+(10) Window
+Input [4]: [profile_id#4L, s#5L, e#127L, is_new#128]
+Arguments: [sum(is_new#128) windowspecdefinition(profile_id#4L, s#5L ASC NULLS FIRST, e#127L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS grp#129L], [profile_id#4L], [s#5L ASC NULLS FIRST, e#127L ASC NULLS FIRST]
+
+(11) Project [codegen id : 4]
+Output [4]: [profile_id#4L, s#5L, e#127L, grp#129L]
+Input [5]: [profile_id#4L, s#5L, e#127L, is_new#128, grp#129L]
+
+(12) HashAggregate [codegen id : 4]
+Input [4]: [profile_id#4L, s#5L, e#127L, grp#129L]
+Keys [2]: [profile_id#4L, grp#129L]
+Functions [2]: [min(s#5L), max(e#127L)]
+Aggregate Attributes [2]: [min(s#5L)#136L, max(e#127L)#137L]
+Results [2]: [min(s#5L)#136L AS s#130L, max(e#127L)#137L AS e#131L]
+
+(13) HashAggregate [codegen id : 4]
+Input [2]: [s#130L, e#131L]
+Keys: []
+Functions [1]: [partial_sum((e#131L - s#130L))]
+Aggregate Attributes [1]: [sum#139L]
+Results [1]: [sum#140L]
+
+(14) Exchange
+Input [1]: [sum#140L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1109]
+
+(15) ShuffleQueryStage
+Output [1]: [sum#140L]
+Arguments: 1
+
+(16) HashAggregate [codegen id : 5]
+Input [1]: [sum#140L]
+Keys: []
+Functions [1]: [sum((e#131L - s#130L))]
+Aggregate Attributes [1]: [sum((e#131L - s#130L))#138L]
+Results [1]: [sum((e#131L - s#130L))#138L AS minutes#132L]
+
+(17) ResultQueryStage
+Output [1]: [minutes#132L]
+Arguments: 2
+
+(18) Project
+Output [3]: [profile_id#4L, s#5L, (s#5L + len#6L) AS e#127L]
+Input [3]: [profile_id#4L, s#5L, len#6L]
+
+(19) Exchange
+Input [3]: [profile_id#4L, s#5L, e#127L]
+Arguments: hashpartitioning(profile_id#4L, 8), ENSURE_REQUIREMENTS, [plan_id=971]
+
+(20) Sort
+Input [3]: [profile_id#4L, s#5L, e#127L]
+Arguments: [profile_id#4L ASC NULLS FIRST, s#5L ASC NULLS FIRST, e#127L ASC NULLS FIRST], false, 0
+
+(21) Window
+Input [3]: [profile_id#4L, s#5L, e#127L]
+Arguments: [max(e#127L) windowspecdefinition(profile_id#4L, s#5L ASC NULLS FIRST, e#127L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), -1)) AS _we0#134L], [profile_id#4L], [s#5L ASC NULLS FIRST, e#127L ASC NULLS FIRST]
+
+(22) Project
+Output [4]: [profile_id#4L, s#5L, e#127L, CASE WHEN (s#5L <= _we0#134L) THEN 0 ELSE 1 END AS is_new#128]
+Input [4]: [profile_id#4L, s#5L, e#127L, _we0#134L]
+
+(23) Window
+Input [4]: [profile_id#4L, s#5L, e#127L, is_new#128]
+Arguments: [sum(is_new#128) windowspecdefinition(profile_id#4L, s#5L ASC NULLS FIRST, e#127L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS grp#129L], [profile_id#4L], [s#5L ASC NULLS FIRST, e#127L ASC NULLS FIRST]
+
+(24) Project
+Output [4]: [profile_id#4L, s#5L, e#127L, grp#129L]
+Input [5]: [profile_id#4L, s#5L, e#127L, is_new#128, grp#129L]
+
+(25) HashAggregate
+Input [4]: [profile_id#4L, s#5L, e#127L, grp#129L]
+Keys [2]: [profile_id#4L, grp#129L]
+Functions [2]: [min(s#5L), max(e#127L)]
+Aggregate Attributes [2]: [min(s#5L)#136L, max(e#127L)#137L]
+Results [2]: [min(s#5L)#136L AS s#130L, max(e#127L)#137L AS e#131L]
+
+(26) HashAggregate
+Input [2]: [s#130L, e#131L]
+Keys: []
+Functions [1]: [partial_sum((e#131L - s#130L))]
+Aggregate Attributes [1]: [sum#139L]
+Results [1]: [sum#140L]
+
+(27) Exchange
+Input [1]: [sum#140L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=985]
+
+(28) HashAggregate
+Input [1]: [sum#140L]
+Keys: []
+Functions [1]: [sum((e#131L - s#130L))]
+Aggregate Attributes [1]: [sum((e#131L - s#130L))#138L]
+Results [1]: [sum((e#131L - s#130L))#138L AS minutes#132L]
+
+(29) AdaptiveSparkPlan
+Output [1]: [minutes#132L]
+Arguments: isFinalPlan=true
+

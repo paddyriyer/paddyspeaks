@@ -1,0 +1,54 @@
+== Parsed Logical Plan ==
+'Aggregate [unresolvedordinal(1)], ['month('ms) AS month#282, 'sum(('balance * 'datediff('least('t, 'add_months('ms, 1)), 'greatest('f, 'ms)))) AS balance_days#283]
++- 'SubqueryAlias __auto_generated_subquery_name
+   +- 'Project [*, 'explode('sequence('trunc('f, MM), 'trunc('date_sub('t, 1), MM), INTERVAL '1' MONTH)) AS ms#281]
+      +- 'SubqueryAlias __auto_generated_subquery_name
+         +- 'Project ['account_id, 'value_date AS f#279, 'coalesce('lead('value_date) windowspecdefinition('account_id, 'value_date ASC NULLS FIRST, unspecifiedframe$()), 2026-01-01) AS t#280, 'balance]
+            +- 'SubqueryAlias __auto_generated_subquery_name
+               +- 'Aggregate ['account_id, 'value_date], ['account_id, 'value_date, 'sum('sum('cents)) windowspecdefinition('account_id, 'value_date ASC NULLS FIRST, unspecifiedframe$()) AS balance#278]
+                  +- 'UnresolvedRelation [posting], [], false
+
+== Analyzed Logical Plan ==
+month: int, balance_days: bigint
+Aggregate [month(ms#288)], [month(ms#288) AS month#282, sum((balance#278L * cast(datediff(least(t#280, add_months(ms#288, 1)), greatest(f#279, ms#288)) as bigint))) AS balance_days#283L]
++- SubqueryAlias __auto_generated_subquery_name
+   +- Project [account_id#4L, f#279, t#280, balance#278L, ms#288]
+      +- Generate explode(sequence(trunc(f#279, MM), trunc(date_sub(t#280, 1), MM), Some(INTERVAL '1' MONTH), Some(UTC))), false, [ms#288]
+         +- SubqueryAlias __auto_generated_subquery_name
+            +- Project [account_id#4L, f#279, t#280, balance#278L]
+               +- Project [account_id#4L, f#279, balance#278L, value_date#5, _we0#287, coalesce(_we0#287, 2026-01-01) AS t#280]
+                  +- Window [lead(value_date#5, 1, null) windowspecdefinition(account_id#4L, value_date#5 ASC NULLS FIRST, specifiedwindowframe(RowFrame, 1, 1)) AS _we0#287], [account_id#4L], [value_date#5 ASC NULLS FIRST]
+                     +- Project [account_id#4L, value_date#5 AS f#279, balance#278L, value_date#5]
+                        +- SubqueryAlias __auto_generated_subquery_name
+                           +- Project [account_id#4L, value_date#5, balance#278L]
+                              +- Project [account_id#4L, value_date#5, _w0#286L, balance#278L, balance#278L]
+                                 +- Window [sum(_w0#286L) windowspecdefinition(account_id#4L, value_date#5 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS balance#278L], [account_id#4L], [value_date#5 ASC NULLS FIRST]
+                                    +- Aggregate [account_id#4L, value_date#5], [account_id#4L, value_date#5, sum(cents#6L) AS _w0#286L]
+                                       +- SubqueryAlias posting
+                                          +- View (`posting`, [account_id#4L, value_date#5, cents#6L])
+                                             +- Relation [account_id#4L,value_date#5,cents#6L] parquet
+
+== Optimized Logical Plan ==
+Aggregate [_groupingexpression#290], [_groupingexpression#290 AS month#282, sum((balance#278L * cast(datediff(least(t#280, add_months(ms#288, 1)), greatest(f#279, ms#288)) as bigint))) AS balance_days#283L]
++- Project [f#279, t#280, balance#278L, ms#288, month(ms#288) AS _groupingexpression#290]
+   +- Generate explode(sequence(trunc(f#279, MM), trunc(date_sub(t#280, 1), MM), Some(INTERVAL '1' MONTH), Some(UTC))), false, [ms#288]
+      +- Project [value_date#5 AS f#279, coalesce(_we0#287, 2026-01-01) AS t#280, balance#278L]
+         +- Window [sum(_w0#286L) windowspecdefinition(account_id#4L, value_date#5 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS balance#278L, lead(value_date#5, 1, null) windowspecdefinition(account_id#4L, value_date#5 ASC NULLS FIRST, specifiedwindowframe(RowFrame, 1, 1)) AS _we0#287], [account_id#4L], [value_date#5 ASC NULLS FIRST]
+            +- Aggregate [account_id#4L, value_date#5], [account_id#4L, value_date#5, sum(cents#6L) AS _w0#286L]
+               +- Relation [account_id#4L,value_date#5,cents#6L] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[_groupingexpression#290], functions=[sum((balance#278L * cast(datediff(least(t#280, add_months(ms#288, 1)), greatest(f#279, ms#288)) as bigint)))], output=[month#282, balance_days#283L])
+   +- Exchange hashpartitioning(_groupingexpression#290, 8), ENSURE_REQUIREMENTS, [plan_id=2111]
+      +- HashAggregate(keys=[_groupingexpression#290], functions=[partial_sum((balance#278L * cast(datediff(least(t#280, add_months(ms#288, 1)), greatest(f#279, ms#288)) as bigint)))], output=[_groupingexpression#290, sum#292L])
+         +- Project [f#279, t#280, balance#278L, ms#288, month(ms#288) AS _groupingexpression#290]
+            +- Generate explode(sequence(trunc(f#279, MM), trunc(date_sub(t#280, 1), MM), Some(INTERVAL '1' MONTH), Some(UTC))), [f#279, t#280, balance#278L], false, [ms#288]
+               +- Project [value_date#5 AS f#279, coalesce(_we0#287, 2026-01-01) AS t#280, balance#278L]
+                  +- Window [sum(_w0#286L) windowspecdefinition(account_id#4L, value_date#5 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS balance#278L, lead(value_date#5, 1, null) windowspecdefinition(account_id#4L, value_date#5 ASC NULLS FIRST, specifiedwindowframe(RowFrame, 1, 1)) AS _we0#287], [account_id#4L], [value_date#5 ASC NULLS FIRST]
+                     +- Sort [account_id#4L ASC NULLS FIRST, value_date#5 ASC NULLS FIRST], false, 0
+                        +- Exchange hashpartitioning(account_id#4L, 8), ENSURE_REQUIREMENTS, [plan_id=2103]
+                           +- HashAggregate(keys=[account_id#4L, value_date#5], functions=[sum(cents#6L)], output=[account_id#4L, value_date#5, _w0#286L])
+                              +- Exchange hashpartitioning(account_id#4L, value_date#5, 8), ENSURE_REQUIREMENTS, [plan_id=2100]
+                                 +- HashAggregate(keys=[account_id#4L, value_date#5], functions=[partial_sum(cents#6L)], output=[account_id#4L, value_date#5, sum#294L])
+                                    +- FileScan parquet [account_id#4L,value_date#5,cents#6L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_posting], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<account_id:bigint,value_date:date,cents:bigint>

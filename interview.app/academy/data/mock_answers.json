@@ -1,0 +1,505 @@
+{
+ "challenges": [
+  {
+   "id": "cluster",
+   "pattern": "(bigger|larger|more|increase|scale|double|add)[^.\\n]{0,30}(cluster|executor|node|worker|cores)",
+   "ask": "You mentioned adding compute. Which resource is the bottleneck you diagnosed, and why would more of it shorten this job?",
+   "good": "Names the measured bottleneck first. Extra cores help only when many tasks are waiting. They do nothing for one oversized partition, a single-task stage, a slow driver or a wrong join."
+  },
+  {
+   "id": "broadcast",
+   "pattern": "broadcast",
+   "ask": "You mentioned a broadcast. What do you check before you force it?",
+   "good": "The size in memory after decompression, not the file size; executor and driver memory; how many broadcasts run at once; whether the join type allows broadcasting that side; and what happens when the table grows."
+  },
+  {
+   "id": "salt",
+   "pattern": "\\bsalt",
+   "ask": "You mentioned salting. How do you keep the result correct, and when does it cost more than it saves?",
+   "good": "Each fact row gets one salt, derived from a stable value; the other side is copied once for every salt. Salt only the hot keys, because copying the whole other side adds shuffle and sort. Compare total task time, not only the longest task."
+  },
+  {
+   "id": "distinct",
+   "pattern": "(select|sum|count)?\\s*\\(?\\s*distinct",
+   "ask": "You used DISTINCT. Which duplicates does it remove, and which real rows could it remove with them?",
+   "good": "Explains where the duplicates come from. SUM(DISTINCT) removes equal values, not repeated rows. The better fix is usually at the grain, before the join."
+  },
+  {
+   "id": "exactly",
+   "pattern": "exactly[- ]once",
+   "ask": "You said exactly once. Between which two points, and what happens if the process dies after the write but before the offset is saved?",
+   "good": "Limits the claim to a boundary. Normally: at-least-once delivery with an idempotent or transactional write, so a replay has no visible effect."
+  },
+  {
+   "id": "merge",
+   "pattern": "\\b(merge|upsert)\\b",
+   "ask": "You mentioned MERGE. What if the batch holds two rows for one key, or an old batch is replayed?",
+   "good": "Reduce the source to one row per key with a total order, and add a version guard so that older rows can't overwrite newer ones. Deletes need a tombstone."
+  },
+  {
+   "id": "latest",
+   "pattern": "(latest|last|newest|most recent)[^.\\n]{0,40}(timestamp|updated|arriv|date)|updated_at",
+   "ask": "You choose the latest record by time. What if two records have the same time, or the clocks disagree?",
+   "good": "Uses the source's own commit position if available, with a deterministic tie-breaker. Arrival time measures the network, not the source."
+  },
+  {
+   "id": "partition",
+   "pattern": "partition(ed)? by [^.\\n]{0,40}(customer|user|account|card|device|_id)",
+   "ask": "You partition by a high-cardinality key. If that is the storage layout, how many files does one day create?",
+   "good": "Distinguishes a window or shuffle partition from a storage partition. For storage: partition by date and cluster by the key, because millions of tiny files slow planning and reading."
+  }
+ ],
+ "answers": {
+  "MOCK-01": [
+   {
+    "checks": [
+     "<p>Asked what makes a customer active (contract in force, usage, or payment)</p>",
+     "<p>Asked whether a customer is a school, a district or a payer</p>",
+     "<p>Asked when in the month it is measured, or said month end explicitly</p>",
+     "<p>Declared a grain in one sentence: one row per customer per month</p>",
+     "<p>Said the count can't be added over months or over products</p>"
+    ],
+    "strong": "<p>\"First, who's the customer and what's active? I'd assume the school, with at least one contract in force at month end. The grain is one row per school per month end. It's a periodic snapshot, so I can count schools within a month, but not add months. Products need their own count, since a school with three products is still one school. I'd confirm the definition with sales and finance and put it next to the number.\"</p>",
+    "revise": [
+     "CASE-02",
+     "DM-01"
+    ],
+    "probe": "<p>A school has two contracts and cancels one. How many active customers do you count, before and after?</p>",
+    "probe_answer": "<p>One, both times. Activity is decided after grouping contracts to the school. If the report counts contracts, it'd show a loss that no customer experienced.</p>",
+    "hard": "<p>Two schools merge in June. What should last year's figures show?</p>",
+    "hard_answer": "<p>Ask, because both views are valid. \"As it was\" keeps two customers until June, using historical keys. \"By today's structure\" maps both to the surviving school. Store the mapping with validity dates and let the report name its view.</p>"
+   },
+   {
+    "checks": [
+     "<p>Equality on customer plus a range on the order time</p>",
+     "<p>Half-open interval: from inclusive, to exclusive</p>",
+     "<p>Left join, with unmatched orders shown as unknown</p>",
+     "<p>Checked that the row count equals the number of orders</p>",
+     "<p>Checked that total revenue equals the source</p>"
+    ],
+    "strong": "<p>\"Left join on customer id, with order time at or after valid_from and before valid_to; an open version has a far-future end. Orders without a match go to Unknown, so no revenue disappears. Then I check that joined rows equal orders, which catches overlaps, and that total revenue equals the source, which catches losses.\"</p>",
+    "revise": [
+     "SQL-03",
+     "DM-01"
+    ],
+    "probe": "<p>What happens on the exact day a customer changes segment, if both ends of your interval are inclusive?</p>",
+    "probe_answer": "<p>The order matches both versions, so its revenue is counted twice, once in each segment. With a half-open interval every instant belongs to exactly one version.</p>",
+    "hard": "<p>The totals match, but one customer's segment is wrong. How can that be, and how do you detect it?</p>",
+    "hard_answer": "<p>Attribution moves money between groups without changing the total. Causes are a late dimension change, an overlap balanced by a gap, or a wrong time zone. Compare by key against the source, and test each customer's history for overlaps and gaps.</p>"
+   },
+   {
+    "checks": [
+     "<p>Said that products without a row on the latest date disappear</p>",
+     "<p>Took the latest row on or before the date, per product</p>",
+     "<p>Mentioned a deterministic tie-breaker or a unique key</p>",
+     "<p>Showed how old each used value is, or set a limit on staleness</p>",
+     "<p>Said that stock can't be added over days</p>"
+    ],
+    "strong": "<p>\"The subquery finds one date for the entire table, so any product without a row on that date vanishes, and the total is too low without an error. I'd rank rows per product by date, on or before 31 March, and take the first. I'd also return the age of each value, because carrying forward a three-month-old count isn't the same as knowing it.\"</p>",
+    "revise": [
+     "CASE-05",
+     "DM-01"
+    ],
+    "probe": "<p>How do you distinguish \"no stock\" from \"no data\"?</p>",
+    "probe_answer": "<p>Zero must be stored as a row with zero. A missing row means unknown. Report the age of the last known value and flag products that are older than the agreed limit.</p>",
+    "hard": "<p>The table has 40 billion rows. How do you avoid reading all of history to find the last row per product?</p>",
+    "hard_answer": "<p>Bound the search: filter partitions to the agreed staleness limit, such as 35 days, and report products with nothing in that range separately. Or maintain a small current-state table incrementally, and reconcile it with the snapshots.</p>"
+   },
+   {
+    "checks": [
+     "<p>Separate facts for separate processes, with the grain of each</p>",
+     "<p>Recognised enrolment to certificate as an accumulating snapshot, or argued for another design</p>",
+     "<p>Explained how \"didn't happen\" is answered: enrolled without a certificate</p>",
+     "<p>Shared (conformed) learner, course and date dimensions</p>",
+     "<p>Avoided joining views to certificates row by row</p>"
+    ],
+    "strong": "<p>\"Three processes, three grains. Enrolment: one row per learner and course start. Lesson view: one row per view, a transaction fact. Progress: one row per enrolment, updated at milestones, so an accumulating snapshot. Who didn't finish is an enrolment with no certificate date after an agreed time; you need the enrolment row to see an absence. All share learner, course and date.\"</p>",
+    "revise": [
+     "DM-01"
+    ],
+    "probe": "<p>Someone joins lesson views to enrolments and sums the course price. What goes wrong?</p>",
+    "probe_answer": "<p>The price repeats once per lesson view, so revenue is multiplied by the number of views. Aggregate views to the enrolment first, or keep price in the enrolment fact only.</p>",
+    "hard": "<p>A course is redesigned, and its lessons change. How do you keep completion rates comparable?</p>",
+    "hard_answer": "<p>Version the course. An enrolment refers to the version it started with, and completion is measured against the lessons of that version. A comparison over versions uses the rate, with the change marked on the chart.</p>"
+   },
+   {
+    "checks": [
+     "<p>Named late-arriving records as a legitimate cause</p>",
+     "<p>Named a non-idempotent rerun or duplicate load as a fault</p>",
+     "<p>Named a changed dimension or restated history</p>",
+     "<p>Proposed a way to see what changed: versions, load ids or a daily total log</p>",
+     "<p>Proposed a policy: until when a day may change, and who is told</p>"
+    ],
+    "strong": "<p>\"A past day can change for good reasons, such as late orders or corrections, or for bad ones, such as a rerun that appended. I'd compare rows with distinct keys and look at load ids. Then I'd agree on a policy: a day is provisional for three days, and later changes are shown as adjustments. And I'd log each day's total on every run, so we see a change before the business does.\"</p>",
+    "revise": [
+     "SQL-24",
+     "CASE-05"
+    ],
+    "probe": "<p>How do you distinguish late data from a duplicate load within five minutes?</p>",
+    "probe_answer": "<p>Compare rows and distinct keys for that Thursday. If rows exceed keys, it's a duplicate load. If both rose together, new records came in; their load time tells you when.</p>",
+    "hard": "<p>Finance wants closed days never to change. Operations wants the best current number. Resolve it.</p>",
+    "hard_answer": "<p>Publish both, with names. A closed figure as reported, and a current one, with the difference shown as late adjustments. It needs a load time on every fact, so that the closed figure can be reproduced.</p>"
+   }
+  ],
+  "MOCK-02": [
+   {
+    "checks": [
+     "<p>Concluded skew, because duration follows input</p>",
+     "<p>Excluded a slow node, GC or fetch wait</p>",
+     "<p>Explained that equal keys hash to the same partition</p>",
+     "<p>Proposed counting rows per key to find the hot one</p>",
+     "<p>Asked who the hot key is: guest, default or a real customer</p>"
+    ],
+    "strong": "<p>\"The slowest task read about forty times the median records and took correspondingly longer, so this is skew and not a sick machine. I'd confirm it with a count per key, and look at GC and fetch time to be sure. Hash partitioning sends one key to one partition, so neither more partitions nor more executors split it. Next question: is the hot key a guest account? Then the best fix is to not join it at all.\"</p>",
+    "revise": [
+     "SP-01"
+    ],
+    "probe": "<p>Would 256 partitions instead of 32 solve it?</p>",
+    "probe_answer": "<p>No. One key still goes to one partition. In the lab the largest task read 1,808,284 records with 256 partitions.</p>",
+    "hard": "<p>Adaptive execution was on, and the partition still wasn't split. Why might that be?</p>",
+    "hard_answer": "<p>The partition must be larger than 256 MB and more than five times the median, by default. This one was 123.2 MB. Also check the join type, and whether the skew comes from one map task's output, since splits follow map outputs.</p>"
+   },
+   {
+    "checks": [
+     "<p>Said that a pushed filter is an attempt, not proof</p>",
+     "<p>Distinguished partition pruning from row-group skipping</p>",
+     "<p>Noted there's no partition filter, because Spark can't derive the date from the timestamp</p>",
+     "<p>Proposed adding the partition predicate and keeping the timestamp</p>",
+     "<p>Mentioned the time zone risk in the partition date</p>"
+    ],
+    "strong": "<p>\"The filter was handed to the Parquet reader, but every row came out, so no row group was skipped; the statistics may be missing or unusable, as with INT96 timestamps. More important, there's no partition filter: the table is partitioned by date and we filter by timestamp, and Spark doesn't know they're related. I'd add the date predicate, keep the timestamp as the business rule, and check that both use the same time zone.\"</p>",
+    "revise": [
+     "SP-03"
+    ],
+    "probe": "<p>Which numbers would you compare before and after to prove your fix?</p>",
+    "probe_answer": "<p>Partitions and files read, input bytes, rows out of the scan, and an identical result. Runtime comes last, because other work may dominate it.</p>",
+    "hard": "<p>Partitions fell from 90 to 1, but the query is only about three times faster. Is something wrong?</p>",
+    "hard_answer": "<p>Not necessarily. Only the scan shrinks. Planning, scheduling and aggregation remain, so the scan's share of runtime limits the gain. In the lab it went from 0.49 s to 0.15 s.</p>"
+   },
+   {
+    "checks": [
+     "<p>Said it isn't skew, because the tasks are uniform</p>",
+     "<p>Related partition size to memory per <em>concurrent task</em></p>",
+     "<p>Asked what's being shuffled, and whether all columns are needed</p>",
+     "<p>Suggested more partitions, with the limit that too many are slow as well</p>",
+     "<p>Said that some spill can be acceptable</p>"
+    ],
+    "strong": "<p>\"Uniform tasks mean memory pressure, not skew. First I'd look at the rows: if we shuffle a wide column we don't need, removing it helps memory, network and disk together. Then I'd size partitions from the measured shuffle bytes against the memory share of one task. More memory is the third option, and only if cores stay the same. In our lab, dropping one wide column cut the shuffle from 551.4 to 24.2 MB.\"</p>",
+    "revise": [
+     "SP-02"
+    ],
+    "probe": "<p>They double memory and cores together. What happens?</p>",
+    "probe_answer": "<p>Almost nothing. Memory per concurrent task stays the same, so each task still spills.</p>",
+    "hard": "<p>Spill is now zero, and the job isn't faster. Explain.</p>",
+    "hard_answer": "<p>Spill wasn't the bottleneck. Sequential writes to a local disk can be cheap beside decompression, fetch or CPU. Find the largest part of the task time before changing anything else.</p>"
+   },
+   {
+    "checks": [
+     "<p>Refused to tune before questioning the result</p>",
+     "<p>Read the row counts as fan-out: ×2, ×2, ×1.01</p>",
+     "<p>Said revenue is overstated about 4.04 times</p>",
+     "<p>Proposed aggregating each many-side to the line first</p>",
+     "<p>Suspected overlapping dimension versions for the 1%</p>"
+    ],
+    "strong": "<p>\"I'd first ask whether anyone has checked the number. A million lines became 4.04 million rows, so each line is counted about four times: twice by shipments, twice by refunds, and one percent by a second dimension version. Tuning this delivers a wrong total sooner. I'd aggregate both to the line, repair the overlap, and assert that rows equal distinct lines. Then we talk about speed.\"</p>",
+    "revise": [
+     "SP-04",
+     "SQL-03"
+    ],
+    "probe": "<p>Would a broadcast join change the result?</p>",
+    "probe_answer": "<p>No. It avoids a shuffle. The matching pairs are the same, so the number is wrong sooner.</p>",
+    "hard": "<p>Your corrected query is slower than the wrong one. The manager is unhappy. What do you answer?</p>",
+    "hard_answer": "<p>The wrong query isn't a baseline. Now we can tune: maintain the per-line totals at load, cluster by line so that joins reuse the layout, or stack the facts with UNION ALL if the report allows it. Every version must return the same total.</p>"
+   },
+   {
+    "checks": [
+     "<p>Rejected it: the result is now a rank within a region</p>",
+     "<p>Explained that a global order sends all rows to one partition</p>",
+     "<p>Asked what the rank is used for</p>",
+     "<p>Proposed a limit for top N</p>",
+     "<p>Proposed range partitioning with offsets for a complete exact rank</p>"
+    ],
+    "strong": "<p>\"No. It's fast because it answers a different question. The original has no partition key, so all rows go to one task. I'd ask who uses the rank. For a top hundred, order by and limit is enough, as each task keeps only its best hundred. For bands, approximate percentiles work. For every exact rank, I'd range-partition, rank locally and add offsets, and accept more total compute.\"</p>",
+    "revise": [
+     "SP-05"
+    ],
+    "probe": "<p>Why can a global sum run in parallel, when a global rank can't in the same way?</p>",
+    "probe_answer": "<p>Partial sums can be combined. A rank depends on every row before it, so the plain plan orders all rows in one place.</p>",
+    "hard": "<p>Describe the parallel version, and one way in which it can be wrong.</p>",
+    "hard_answer": "<p>Range-partition by revenue and a unique id, rank within each partition, and add the number of rows in earlier partitions. If the data is computed twice, for ranks and for counts, sampled boundaries can differ, so save the partitioned data first. Without a unique tie-breaker, ranks change between runs.</p>"
+   }
+  ],
+  "MOCK-03": [
+   {
+    "checks": [
+     "<p>A timeout on every request</p>",
+     "<p>Retries for 429, 5xx and network errors, with backoff and jitter</p>",
+     "<p>Honours Retry-After</p>",
+     "<p>No blind retry on 401 or other 4xx errors</p>",
+     "<p>A limit on attempts <em>and</em> on total time</p>"
+    ],
+    "strong": "<p>\"Every call has a timeout. 429 and 5xx are retried with exponential backoff and full jitter, and never before Retry-After. A 401 gets one token refresh and then stops, because repeating a bad credential can lock the account. Other 4xx errors mean my request is wrong. There's a maximum number of attempts and a deadline for the whole run, so a slow partner can't push this job into the next one.\"</p>",
+    "revise": [
+     "PY-11"
+    ],
+    "probe": "<p>Why add randomness to the wait?</p>",
+    "probe_answer": "<p>Clients that failed together would otherwise return together and overload the service again. Jitter spreads them out.</p>",
+    "hard": "<p>A POST times out. May you retry it?</p>",
+    "hard_answer": "<p>Not blindly. The server may have done the work and lost only the reply. Send an idempotency key that the server honours, or check whether the result exists first.</p>"
+   },
+   {
+    "checks": [
+     "<p>Data first: the batch is repeated on restart</p>",
+     "<p>Checkpoint first: the batch is lost</p>",
+     "<p>Concluded that duplicates can be repaired and losses can't</p>",
+     "<p>Requires an idempotent write</p>",
+     "<p>Mentioned one transaction for both, where the target allows it</p>"
+    ],
+    "strong": "<p>\"Data first, then checkpoint: a crash repeats the batch, and an idempotent write makes that harmless. The other order skips a batch and nobody notices. If both live in one database, I put them in one transaction and the problem disappears. If they don't, I save the batch id with the data itself.\"</p>",
+    "revise": [
+     "PY-18"
+    ],
+    "probe": "<p>What makes your write idempotent, concretely?</p>",
+    "probe_answer": "<p>A stable business key, one row per key in the batch, and a version guard, so that a repeated or older record changes nothing.</p>",
+    "hard": "<p>The target is a table on object storage and the checkpoint is a separate file. Can you make them atomic?</p>",
+    "hard_answer": "<p>Not across two systems. Store the batch id inside the target's own commit, such as in table properties or a column, and derive the position from the target on restart. Or accept the replay and rely on idempotence.</p>"
+   },
+   {
+    "checks": [
+     "<p>Stored events by a stable id with a version</p>",
+     "<p>Collected the keys affected by the batch, including the old key of a moved event</p>",
+     "<p>Recomputed only those keys from their complete facts</p>",
+     "<p>Committed facts, output and batch marker together</p>",
+     "<p>Kept the business rule as a pure, testable function</p>"
+    ],
+    "strong": "<p>\"I treat every late, repeated or corrected record the same way: it marks a key as needing a rebuild. Facts are upserted by id and version, the affected keys are collected, including the previous key, and the rule runs over that key's facts. Facts, output and batch id commit together. The rule is a pure function, so I can test it with random orders and compare the result with one clean load.\"</p>",
+    "revise": [
+     "CASE-02",
+     "CASE-05",
+     "PY-18"
+    ],
+    "probe": "<p>An event moves from customer A to customer B through a correction. What do most implementations forget?</p>",
+    "probe_answer": "<p>To rebuild A. Only B is in the new record, so A keeps a value that includes an event it no longer has.</p>",
+    "hard": "<p>One customer has 80 million events. What changes?</p>",
+    "hard_answer": "<p>A full rebuild of that key is too expensive. Save intermediate states at closed boundaries, such as month end, and rebuild from the last one before the earliest affected event. For sums, apply differences, with a regular full rebuild as a check.</p>"
+   },
+   {
+    "checks": [
+     "<p>Property: any order and any batching gives the same result</p>",
+     "<p>Replay of the same batch changes nothing</p>",
+     "<p>A crash injected at each critical point, then a restart</p>",
+     "<p>An independent implementation or hand-computed expected values</p>",
+     "<p>Clock, network and randomness injected, so tests are fast and repeatable</p>"
+    ],
+    "strong": "<p>\"I test guarantees. Shuffle and re-batch the input a few dozen times: the output must equal one clean load. Repeat a batch: nothing changes. Raise an exception before the commit: nothing was written, and the restart succeeds. Expected values come from SQL or from paper, not from the same code. Time and network are injected, so the suite takes seconds.\"</p>",
+    "revise": [
+     "PY-11",
+     "PY-18"
+    ],
+    "probe": "<p>Your test uses the same function to create the expected value. What does it prove?</p>",
+    "probe_answer": "<p>Only that the function agrees with itself. Expected values must come from somewhere else: calculated by hand, or by a separate implementation such as SQL.</p>",
+    "hard": "<p>Which failures will these tests never find?</p>",
+    "hard_answer": "<p>Wrong assumptions about the source: fields that change meaning, real volumes, concurrent writers and permissions. Those need contract tests, a run against a production-like copy, and monitoring after release.</p>"
+   },
+   {
+    "checks": [
+     "<p>Refused a yes or no without knowing which records failed</p>",
+     "<p>Grouped failures by reason and by source</p>",
+     "<p>Compared the affected <em>value</em>, not only the count</p>",
+     "<p>Named a threshold agreed in advance, with an owner</p>",
+     "<p>Kept the raw record, so that a fix can be replayed</p>"
+    ],
+    "strong": "<p>\"It depends on which 3%. I'd group by reason and source first. If they're spread evenly and small in value, I'd publish with a visible note. If they're one region or one product, publishing creates a false signal, so I'd hold that part. The raw records are in quarantine, so after the fix I replay them. A jump from 0.1% to 3% should have stopped the job by itself.\"</p>",
+    "revise": [
+     "PY-11",
+     "SQL-24"
+    ],
+    "probe": "<p>The 3% all come from one country. Now?</p>",
+    "probe_answer": "<p>Publishing makes that country look as though it collapsed. Hold that country and mark it incomplete, or hold all if totals are shown without the split.</p>",
+    "hard": "<p>The threshold is 5%, so the job published automatically. Whose mistake is it?</p>",
+    "hard_answer": "<p>The rule's. A single percentage hides concentration. Use thresholds per source and by value, and compare with the usual level: thirty times normal should stop the job even below 5%.</p>"
+   }
+  ],
+  "MOCK-04": [
+   {
+    "checks": [
+     "<p>Separated the three users by freshness <em>and</em> by correctness</p>",
+     "<p>Asked what decision is made from the live view, and how quickly</p>",
+     "<p>Estimated volume with visible arithmetic</p>",
+     "<p>Named the grain of orders, status events and locations</p>",
+     "<p>Raised location privacy and retention early</p>"
+    ],
+    "strong": "<p>\"Three users, three contracts. Operations needs about a minute and can accept a small error. Finance needs exact and reproducible, by the next morning. Data Science needs history. Locations are the volume, about 720 million a day on these assumptions; orders are small. I'd ask which decision depends on the live view, how payouts are disputed, and how long we may keep a courier's movements.\"</p>",
+    "revise": [
+     "CASE-18",
+     "DM-01"
+    ],
+    "probe": "<p>Estimate the location events per day. Assume an average shift of 5 hours.</p>",
+    "probe_answer": "<p>200,000 couriers × 5 h × 720 messages an hour = 720 million a day if all work that day. At about 100 bytes, roughly 72 GB raw, before compression. That's significant but ordinary. Peak hours matter more than the average.</p>",
+    "hard": "<p>Operations says \"real time\". What would you say to negotiate that?</p>",
+    "hard_answer": "<p>\"What do you do differently at 5 seconds, compared with 60?\" If a dispatcher reacts within minutes, one-minute freshness is enough and is much cheaper to run and repair. Only automatic dispatch needs seconds, and that belongs in the operational system.</p>"
+   },
+   {
+    "checks": [
+     "<p>One durable log or raw store from which everything can be rebuilt</p>",
+     "<p>Finance built from complete data, not from the live path</p>",
+     "<p>One shared definition of delay for both paths</p>",
+     "<p>Named the operational cost of each component</p>",
+     "<p>Removed something real, and said what's lost</p>"
+    ],
+    "strong": "<p>\"Applications publish events to a log, which lands unchanged in object storage; that's the copy we can rebuild from. Order status goes through a small streaming job to the live view. Everything else is incremental batch in an open table format: cleaned events, then facts for orders, deliveries and payouts, then a semantic layer. With three people I'd drop the streaming job and run the batch every five minutes. We'd lose about four minutes of freshness and a whole class of night-time incidents.\"</p>",
+    "revise": [
+     "CASE-05",
+     "PY-18"
+    ],
+    "probe": "<p>The live delay says 12 minutes, the daily report says 15. Which is right?</p>",
+    "probe_answer": "<p>Both can be, if they were calculated at different times: late events and corrections are missing live. Publish the live value as provisional, use the same rule for both, and track the difference. If it exceeds the expected level, one path has a fault.</p>",
+    "hard": "<p>Why keep two paths at all, rather than one streaming pipeline for everything?</p>",
+    "hard_answer": "<p>One path is attractive if the stream can be replayed from storage with the same code. The hard part is long-lateness corrections and closed payout periods, which need state for weeks. I'd use one definition and one set of code, run frequently on small increments, and run it again for closing.</p>"
+   },
+   {
+    "checks": [
+     "<p>Recognised the range join: cost grows with pairs per courier</p>",
+     "<p>Reduced data first: only locations during a delivery, near the restaurant, or one per interval</p>",
+     "<p>Proposed adding an equality such as courier and day, or a sorted, windowed approach</p>",
+     "<p>Asked for the plan and stage metrics before deciding</p>",
+     "<p>Checked for a hot key, such as a test courier</p>"
+    ],
+    "strong": "<p>\"A join on courier with a time range compares every location with every delivery of that courier, so I expect far more rows inside the join than come out. I'd check that in the plan first. Then add the day to the key, keep only locations while a delivery is open, or merge both into one stream per courier and carry the current delivery forward. And I'd ask why the app doesn't send the delivery id.\"</p>",
+    "revise": [
+     "CASE-03",
+     "CASE-13"
+    ],
+    "probe": "<p>Why does the equality on courier alone not make this cheap?</p>",
+    "probe_answer": "<p>All locations of a courier are paired with all deliveries of that courier before the time condition is evaluated. Adding the day as a key cuts the pairs by the number of days in the batch.</p>",
+    "hard": "<p>Could you avoid this join completely?</p>",
+    "hard_answer": "<p>Yes: attach the delivery id to the location when it's sent, since the courier app knows its current delivery. Or publish \"arrived\" and \"left restaurant\" events. Moving the logic to the source reduces volume, but it needs the app team and a contract.</p>"
+   },
+   {
+    "checks": [
+     "<p>Separated correcting data from correcting payments</p>",
+     "<p>Preserved the figures that payouts were based on</p>",
+     "<p>Estimated the scope before acting: couriers, days, money</p>",
+     "<p>Rebuilt from raw events with a corrected rule, in parallel to the old result</p>",
+     "<p>Recognised that recovering money is a legal and human decision, not a data one</p>"
+    ],
+    "strong": "<p>\"Two things: the record and the money. I'd freeze what was paid, rebuild distance from raw events with the corrected rule as a new version, and produce a difference per courier. Then Finance, Legal and the courier team decide what to do with overpayments. My part is to be exact about which couriers and how much, and about what we can't know. I'd also ask why it took 11 days: distance per delivery should've raised an alert on the first.\"</p>",
+    "revise": [
+     "CASE-05",
+     "SQL-24"
+    ],
+    "probe": "<p>Why not just overwrite the 11 days?</p>",
+    "probe_answer": "<p>We'd lose the evidence of what was paid and why. Any dispute or audit needs the original figure, the corrected one and the difference.</p>",
+    "hard": "<p>The raw locations are kept for only 7 days. Now?</p>",
+    "hard_answer": "<p>Four days can't be rebuilt exactly. Estimate from order addresses or ratios of the correct days, label those values as estimates, and don't use them for individual deductions. Then review retention: it should be longer than the time it takes to find an error.</p>"
+   },
+   {
+    "checks": [
+     "<p>Started with the outcome, not with technology</p>",
+     "<p>Divided cost by purpose or by user group</p>",
+     "<p>Offered at least two options, with consequences</p>",
+     "<p>Named a cost driver that could be cut without harm</p>",
+     "<p>Made a recommendation</p>"
+    ],
+    "strong": "<p>\"This pays for three things: correct courier payments, a live view for operations, and the data that improves our delivery estimates. The live view is the most expensive. At half the budget I'd keep payments untouched, slow the live view from one minute to five, and keep detailed history for one year and not three. I wouldn't cut the checks, because one payment error costs more. I recommend starting with the live view and reporting back in a month.\"</p>",
+    "revise": [
+     "BI-01"
+    ],
+    "probe": "<p>You can use no product names and no acronyms. Say your main sentence again.</p>",
+    "probe_answer": "<p>\"We pay to know where every order is within a minute, and to pay every courier correctly. The first is most of the cost, and we could accept five minutes instead.\"</p>",
+    "hard": "<p>The CEO says, \"A competitor does it for a third.\" Your answer?</p>",
+    "hard_answer": "<p>Don't defend the total. Ask what's included, compare per order and per user, and offer to examine the largest item. If it's true, we want to learn how; if it isn't comparable, show which service they don't have.</p>"
+   }
+  ],
+  "MOCK-05": [
+   {
+    "checks": [
+     "<p>Stopped changes to the table and preserved its current state</p>",
+     "<p>Put a visible warning on the number, or withdrew it</p>",
+     "<p>Told the CFO's office what is known, unknown, and when the next update comes</p>",
+     "<p>Assigned roles: one leads, one investigates, one communicates</p>",
+     "<p>Didn't speculate about the cause</p>"
+    ],
+    "strong": "<p>\"First, nobody changes the table; we take a snapshot. The dashboard gets a banner. I tell the CFO's office: we have a 6% difference, use the ledger for tomorrow, next update at 9:00. Then I assign one person to investigate and one to keep a log, and I handle communication. The cause comes later. In the first fifteen minutes the goal is to stop decisions being made on a wrong number.\"</p>",
+    "revise": [
+     "SQL-24",
+     "BI-01"
+    ],
+    "probe": "<p>The engineer says, \"I've almost got it, five more minutes.\" What do you do?</p>",
+    "probe_answer": "<p>Stop politely and firmly. An unrecorded change destroys evidence and may create a second error. Write down what was changed so far, take a copy, and continue with two people.</p>",
+    "hard": "<p>The CFO asks, \"Is the ledger right or are you?\" You don't know yet.</p>",
+    "hard_answer": "<p>\"For the earnings call, use the ledger: it's audited and controlled. We're finding out why ours differs, and I'll tell you by 11 whether anything suggests that the ledger is affected.\" Give a usable decision without claiming a cause.</p>"
+   },
+   {
+    "checks": [
+     "<p>Compared at key level with a full outer join, after aggregating both sides</p>",
+     "<p>Classified: only in dashboard, only in ledger, different amount</p>",
+     "<p>Checked duplicates: rows against distinct line ids, per load id</p>",
+     "<p>Measured each class by amount, so the 6% is explained completely</p>",
+     "<p>Considered timing and definition differences, such as tax or posting date</p>"
+    ],
+    "strong": "<p>\"Aggregate both sides to the order, full outer join, and put every order in one class: missing left, missing right, amount differs, equal. Then sum the difference per class; those sums must add up to 6%. Next to it, rows against distinct lines per load, to find a duplicate load. Equal totals wouldn't satisfy me either, because errors can cancel out.\"</p>",
+    "revise": [
+     "SQL-24",
+     "SQL-03"
+    ],
+    "probe": "<p>Most of the difference comes from orders with exactly double the amount. What do you test next?</p>",
+    "probe_answer": "<p>Group by load id. If the same line appears under two loads, a rerun appended. If it's twice in one load, a join multiplies: look for a second match in a dimension or in shipments.</p>",
+    "hard": "<p>The explained differences add up to 5.4%, not 6%. Can you announce the cause?</p>",
+    "hard_answer": "<p>Announce it as partial. The remaining 0.6% may be a second, unrelated fault. Say what's explained, how much isn't, and keep the incident open until the remainder is explained or judged immaterial by Finance.</p>"
+   },
+   {
+    "checks": [
+     "<p>Said that a broadcast doesn't change which rows match</p>",
+     "<p>Named the removed filter as the cause: a customer matches several versions</p>",
+     "<p>Would prove it by testing the two changes separately</p>",
+     "<p>Pointed to the rows out of the join node as evidence that was available all along</p>",
+     "<p>Kept the discussion on the change and not on the person</p>"
+    ],
+    "strong": "<p>\"The strategy decides how matching rows are found, not which ones match. Removing the filter lets a customer match each of their historical versions, so lines multiply. We can settle it in ten minutes: restore the filter and keep the broadcast, then the reverse, and compare row counts. The lesson for the review is that two changes went out together, with a check on speed and none on the total.\"</p>",
+    "revise": [
+     "SP-04"
+    ],
+    "probe": "<p>Which metric in the query's own plan would have shown this on the first day?</p>",
+    "probe_answer": "<p>Output rows of the join node, compared with its input. A dimension lookup must not increase the number of fact rows.</p>",
+    "hard": "<p>Is there any case in which changing the join strategy does change results?</p>",
+    "hard_answer": "<p>The set of rows is the same, but the order isn't guaranteed. If later logic depends on order, such as <code>first()</code>, <code>dropDuplicates</code> or <code>row_number</code> with ties, results can change. The defect is the nondeterministic logic, which the new strategy only reveals. An engine bug is possible too, but would need evidence.</p>"
+   },
+   {
+    "checks": [
+     "<p>Refused an absolute guarantee, and offered a measurable one</p>",
+     "<p>A blocking reconciliation with the ledger before publication</p>",
+     "<p>A uniqueness or row-count check at the declared grain</p>",
+     "<p>An owner for the metric and its definition</p>",
+     "<p>Asked why it took six weeks to notice, not only why it occurred</p>"
+    ],
+    "strong": "<p>\"I can't promise that no error will occur. I can promise that a revenue number which differs from the ledger by more than an agreed tolerance won't be published, and that we'd know the same morning, not after six weeks. For that I need three things: a daily reconciliation that blocks, a check that joins never increase fact rows, and one named owner of revenue. I'd report detection time to you every quarter.\"</p>",
+    "revise": [
+     "SQL-24",
+     "DM-01"
+    ],
+    "probe": "<p>Teams complain that blocking checks delay the morning report. Your answer?</p>",
+    "probe_answer": "<p>Agree in advance which checks block and which warn. Money and grain block. While blocked, show yesterday's figure with its date. The delay is a decision by the metric's owner and not by the pipeline.</p>",
+    "hard": "<p>A check blocks on the morning of the next earnings call and it's a false alarm. What have you prepared?</p>",
+    "hard_answer": "<p>A documented override: the metric's owner may release it with a name, a reason and a time limit, and it's visible on the dashboard. Without that, someone switches the check off for ever.</p>"
+   },
+   {
+    "checks": [
+     "<p>Acknowledged the consequence without excuses</p>",
+     "<p>Stated plainly what was wrong, and since when</p>",
+     "<p>Didn't blame a person or another team</p>",
+     "<p>Offered something concrete: the corrected figure and help with a correction</p>",
+     "<p>Followed up in private, and closed the loop in writing</p>"
+    ],
+    "strong": "<p>\"You're right to be angry. The figure you used was 6% too high, it had been wrong for six weeks, and we should have found it. The corrected number is in your inbox, and I'll help with a correction today if you want one. Afterwards I'd visit them alone, listen, and send a short written summary: what happened, what's changed, and how they can see for themselves that a number has been reconciled.\"</p>",
+    "revise": [
+     "BI-01"
+    ],
+    "probe": "<p>They say, \"I'll never trust your data again.\" Do you answer with facts or with something else?</p>",
+    "probe_answer": "<p>First accept that it's a reasonable reaction. Then offer a small, verifiable step: \"Before your next talk, I'll check the figures with you personally.\" Trust returns through kept promises, not through an explanation of the join.</p>",
+    "hard": "<p>Your own manager wants the report to say \"human error\". Do you sign it?</p>",
+    "hard_answer": "<p>No. It isn't false, but it prevents learning. I'd write that a change to a revenue calculation could reach production without any check on the total, and that this was a gap in our system, for which I'm responsible. I'd explain privately why this protects the company better.</p>"
+   }
+  ]
+ }
+}

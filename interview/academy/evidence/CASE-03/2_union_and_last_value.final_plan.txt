@@ -1,0 +1,177 @@
+== Physical Plan ==
+AdaptiveSparkPlan (32)
++- == Final Plan ==
+   ResultQueryStage (20)
+   +- * HashAggregate (19)
+      +- AQEShuffleRead (18), coalesced
+         +- ShuffleQueryStage (17), Statistics(sizeInBytes=1960.0 B, rowCount=35)
+            +- Exchange (16)
+               +- * HashAggregate (15)
+                  +- * Project (14)
+                     +- * Filter (13)
+                        +- Window (12)
+                           +- * Sort (11)
+                              +- AQEShuffleRead (10), coalesced
+                                 +- ShuffleQueryStage (9), Statistics(sizeInBytes=67.1 MiB, rowCount=1.10E+6)
+                                    +- Exchange (8)
+                                       +- * Union (7)
+                                          :- * Project (3)
+                                          :  +- * ColumnarToRow (2)
+                                          :     +- Scan parquet  (1)
+                                          +- * Project (6)
+                                             +- * ColumnarToRow (5)
+                                                +- Scan parquet  (4)
++- == Initial Plan ==
+   HashAggregate (31)
+   +- Exchange (30)
+      +- HashAggregate (29)
+         +- Project (28)
+            +- Filter (27)
+               +- Window (26)
+                  +- Sort (25)
+                     +- Exchange (24)
+                        +- Union (23)
+                           :- Project (21)
+                           :  +- Scan parquet  (1)
+                           +- Project (22)
+                              +- Scan parquet  (4)
+
+
+(1) Scan parquet 
+Output [4]: [touch_id#0L, user_id#1L, ts#2L, channel#3L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_ad_touch]
+ReadSchema: struct<touch_id:bigint,user_id:bigint,ts:bigint,channel:bigint>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [4]: [touch_id#0L, user_id#1L, ts#2L, channel#3L]
+
+(3) Project [codegen id : 1]
+Output [7]: [user_id#1L, ts#2L, 0 AS is_conv#254, touch_id#0L AS k#255L, ts#2L AS touch_ts#256L, channel#3L, null AS value#271]
+Input [4]: [touch_id#0L, user_id#1L, ts#2L, channel#3L]
+
+(4) Scan parquet 
+Output [4]: [conv_id#4L, user_id#5L, ts#6L, value#7]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_ad_conv]
+ReadSchema: struct<conv_id:bigint,user_id:bigint,ts:bigint,value:decimal(12,2)>
+
+(5) ColumnarToRow
+Input [4]: [conv_id#4L, user_id#5L, ts#6L, value#7]
+
+(6) Project
+Output [7]: [user_id#5L, ts#6L, 1 AS 1#266, conv_id#4L, null AS NULL#273L, null AS NULL#274L, value#7]
+Input [4]: [conv_id#4L, user_id#5L, ts#6L, value#7]
+
+(7) Union [codegen id : 1]
+
+(8) Exchange
+Input [7]: [user_id#1L, ts#2L, is_conv#254, k#255L, touch_ts#256L, channel#3L, value#271]
+Arguments: hashpartitioning(user_id#1L, 8), ENSURE_REQUIREMENTS, [plan_id=2363]
+
+(9) ShuffleQueryStage
+Output [7]: [user_id#1L, ts#2L, is_conv#254, k#255L, touch_ts#256L, channel#3L, value#271]
+Arguments: 0
+
+(10) AQEShuffleRead
+Input [7]: [user_id#1L, ts#2L, is_conv#254, k#255L, touch_ts#256L, channel#3L, value#271]
+Arguments: coalesced
+
+(11) Sort [codegen id : 2]
+Input [7]: [user_id#1L, ts#2L, is_conv#254, k#255L, touch_ts#256L, channel#3L, value#271]
+Arguments: [user_id#1L ASC NULLS FIRST, ts#2L ASC NULLS FIRST, is_conv#254 ASC NULLS FIRST, k#255L ASC NULLS FIRST], false, 0
+
+(12) Window
+Input [7]: [user_id#1L, ts#2L, is_conv#254, k#255L, touch_ts#256L, channel#3L, value#271]
+Arguments: [last_value(channel#3L, true) windowspecdefinition(user_id#1L, ts#2L ASC NULLS FIRST, is_conv#254 ASC NULLS FIRST, k#255L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS last_channel#259L, last_value(touch_ts#256L, true) windowspecdefinition(user_id#1L, ts#2L ASC NULLS FIRST, is_conv#254 ASC NULLS FIRST, k#255L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS last_ts#260L], [user_id#1L], [ts#2L ASC NULLS FIRST, is_conv#254 ASC NULLS FIRST, k#255L ASC NULLS FIRST]
+
+(13) Filter [codegen id : 3]
+Input [9]: [user_id#1L, ts#2L, is_conv#254, k#255L, touch_ts#256L, channel#3L, value#271, last_channel#259L, last_ts#260L]
+Condition : (is_conv#254 = 1)
+
+(14) Project [codegen id : 3]
+Output [2]: [value#271, coalesce(CASE WHEN (last_ts#260L >= (ts#2L - 604800)) THEN last_channel#259L END, -1) AS _groupingexpression#279L]
+Input [9]: [user_id#1L, ts#2L, is_conv#254, k#255L, touch_ts#256L, channel#3L, value#271, last_channel#259L, last_ts#260L]
+
+(15) HashAggregate [codegen id : 3]
+Input [2]: [value#271, _groupingexpression#279L]
+Keys [1]: [_groupingexpression#279L]
+Functions [2]: [partial_count(1), partial_sum(value#271)]
+Aggregate Attributes [3]: [count#280L, sum#281, isEmpty#282]
+Results [4]: [_groupingexpression#279L, count#283L, sum#284, isEmpty#285]
+
+(16) Exchange
+Input [4]: [_groupingexpression#279L, count#283L, sum#284, isEmpty#285]
+Arguments: hashpartitioning(_groupingexpression#279L, 8), ENSURE_REQUIREMENTS, [plan_id=2437]
+
+(17) ShuffleQueryStage
+Output [4]: [_groupingexpression#279L, count#283L, sum#284, isEmpty#285]
+Arguments: 1
+
+(18) AQEShuffleRead
+Input [4]: [_groupingexpression#279L, count#283L, sum#284, isEmpty#285]
+Arguments: coalesced
+
+(19) HashAggregate [codegen id : 4]
+Input [4]: [_groupingexpression#279L, count#283L, sum#284, isEmpty#285]
+Keys [1]: [_groupingexpression#279L]
+Functions [2]: [count(1), sum(value#271)]
+Aggregate Attributes [2]: [count(1)#265L, sum(value#271)#278]
+Results [3]: [_groupingexpression#279L AS channel#262L, count(1)#265L AS n#263L, sum(value#271)#278 AS value#264]
+
+(20) ResultQueryStage
+Output [3]: [channel#262L, n#263L, value#264]
+Arguments: 2
+
+(21) Project
+Output [7]: [user_id#1L, ts#2L, 0 AS is_conv#254, touch_id#0L AS k#255L, ts#2L AS touch_ts#256L, channel#3L, null AS value#271]
+Input [4]: [touch_id#0L, user_id#1L, ts#2L, channel#3L]
+
+(22) Project
+Output [7]: [user_id#5L, ts#6L, 1 AS 1#266, conv_id#4L, null AS NULL#273L, null AS NULL#274L, value#7]
+Input [4]: [conv_id#4L, user_id#5L, ts#6L, value#7]
+
+(23) Union
+
+(24) Exchange
+Input [7]: [user_id#1L, ts#2L, is_conv#254, k#255L, touch_ts#256L, channel#3L, value#271]
+Arguments: hashpartitioning(user_id#1L, 8), ENSURE_REQUIREMENTS, [plan_id=2317]
+
+(25) Sort
+Input [7]: [user_id#1L, ts#2L, is_conv#254, k#255L, touch_ts#256L, channel#3L, value#271]
+Arguments: [user_id#1L ASC NULLS FIRST, ts#2L ASC NULLS FIRST, is_conv#254 ASC NULLS FIRST, k#255L ASC NULLS FIRST], false, 0
+
+(26) Window
+Input [7]: [user_id#1L, ts#2L, is_conv#254, k#255L, touch_ts#256L, channel#3L, value#271]
+Arguments: [last_value(channel#3L, true) windowspecdefinition(user_id#1L, ts#2L ASC NULLS FIRST, is_conv#254 ASC NULLS FIRST, k#255L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS last_channel#259L, last_value(touch_ts#256L, true) windowspecdefinition(user_id#1L, ts#2L ASC NULLS FIRST, is_conv#254 ASC NULLS FIRST, k#255L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS last_ts#260L], [user_id#1L], [ts#2L ASC NULLS FIRST, is_conv#254 ASC NULLS FIRST, k#255L ASC NULLS FIRST]
+
+(27) Filter
+Input [9]: [user_id#1L, ts#2L, is_conv#254, k#255L, touch_ts#256L, channel#3L, value#271, last_channel#259L, last_ts#260L]
+Condition : (is_conv#254 = 1)
+
+(28) Project
+Output [2]: [value#271, coalesce(CASE WHEN (last_ts#260L >= (ts#2L - 604800)) THEN last_channel#259L END, -1) AS _groupingexpression#279L]
+Input [9]: [user_id#1L, ts#2L, is_conv#254, k#255L, touch_ts#256L, channel#3L, value#271, last_channel#259L, last_ts#260L]
+
+(29) HashAggregate
+Input [2]: [value#271, _groupingexpression#279L]
+Keys [1]: [_groupingexpression#279L]
+Functions [2]: [partial_count(1), partial_sum(value#271)]
+Aggregate Attributes [3]: [count#280L, sum#281, isEmpty#282]
+Results [4]: [_groupingexpression#279L, count#283L, sum#284, isEmpty#285]
+
+(30) Exchange
+Input [4]: [_groupingexpression#279L, count#283L, sum#284, isEmpty#285]
+Arguments: hashpartitioning(_groupingexpression#279L, 8), ENSURE_REQUIREMENTS, [plan_id=2324]
+
+(31) HashAggregate
+Input [4]: [_groupingexpression#279L, count#283L, sum#284, isEmpty#285]
+Keys [1]: [_groupingexpression#279L]
+Functions [2]: [count(1), sum(value#271)]
+Aggregate Attributes [2]: [count(1)#265L, sum(value#271)#278]
+Results [3]: [_groupingexpression#279L AS channel#262L, count(1)#265L AS n#263L, sum(value#271)#278 AS value#264]
+
+(32) AdaptiveSparkPlan
+Output [3]: [channel#262L, n#263L, value#264]
+Arguments: isFinalPlan=true
+

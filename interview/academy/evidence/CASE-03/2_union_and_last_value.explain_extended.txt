@@ -1,0 +1,66 @@
+== Parsed Logical Plan ==
+'Aggregate [unresolvedordinal(1)], ['coalesce('channel, -1) AS channel#352, 'count(1) AS n#353, 'sum('value) AS value#354]
++- 'SubqueryAlias __auto_generated_subquery_name
+   +- 'Project ['conv_id, 'value, CASE WHEN ('last_ts >= ('ts - 604800)) THEN 'last_channel END AS channel#351]
+      +- 'Filter ('is_conv = 1)
+         +- 'SubqueryAlias __auto_generated_subquery_name
+            +- 'WithWindowDefinition [w=windowspecdefinition('user_id, 'ts ASC NULLS FIRST, 'is_conv ASC NULLS FIRST, 'k ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$()))], false
+               +- 'Project [*, unresolvedwindowexpression('last_value('channel, true), WindowSpecReference(w)) AS last_channel#349, unresolvedwindowexpression('last_value('touch_ts, true), WindowSpecReference(w)) AS last_ts#350]
+                  +- 'SubqueryAlias __auto_generated_subquery_name
+                     +- 'Union false, false
+                        :- 'Project ['user_id, 'ts, 0 AS is_conv#344, 'touch_id AS k#345, 'touch_id, 'ts AS touch_ts#346, 'channel, null AS conv_id#347, null AS value#348]
+                        :  +- 'UnresolvedRelation [ad_touch], [], false
+                        +- 'Project ['user_id, 'ts, unresolvedalias(1), 'conv_id, unresolvedalias(null), unresolvedalias(null), unresolvedalias(null), 'conv_id, 'value]
+                           +- 'UnresolvedRelation [ad_conv], [], false
+
+== Analyzed Logical Plan ==
+channel: bigint, n: bigint, value: decimal(22,2)
+Aggregate [coalesce(channel#351L, cast(-1 as bigint))], [coalesce(channel#351L, cast(-1 as bigint)) AS channel#352L, count(1) AS n#353L, sum(value#361) AS value#354]
++- SubqueryAlias __auto_generated_subquery_name
+   +- Project [conv_id#360L, value#361, CASE WHEN (last_ts#350L >= (ts#2L - cast(604800 as bigint))) THEN last_channel#349L END AS channel#351L]
+      +- Filter (is_conv#344 = 1)
+         +- SubqueryAlias __auto_generated_subquery_name
+            +- Project [user_id#1L, ts#2L, is_conv#344, k#345L, touch_id#0L, touch_ts#346L, channel#3L, conv_id#360L, value#361, last_channel#349L, last_ts#350L]
+               +- Project [user_id#1L, ts#2L, is_conv#344, k#345L, touch_id#0L, touch_ts#346L, channel#3L, conv_id#360L, value#361, last_channel#349L, last_ts#350L, last_channel#349L, last_ts#350L]
+                  +- Window [last_value(channel#3L, true) windowspecdefinition(user_id#1L, ts#2L ASC NULLS FIRST, is_conv#344 ASC NULLS FIRST, k#345L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS last_channel#349L, last_value(touch_ts#346L, true) windowspecdefinition(user_id#1L, ts#2L ASC NULLS FIRST, is_conv#344 ASC NULLS FIRST, k#345L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS last_ts#350L], [user_id#1L], [ts#2L ASC NULLS FIRST, is_conv#344 ASC NULLS FIRST, k#345L ASC NULLS FIRST]
+                     +- Project [user_id#1L, ts#2L, is_conv#344, k#345L, touch_id#0L, touch_ts#346L, channel#3L, conv_id#360L, value#361]
+                        +- SubqueryAlias __auto_generated_subquery_name
+                           +- Union false, false
+                              :- Project [user_id#1L, ts#2L, is_conv#344, k#345L, touch_id#0L, touch_ts#346L, channel#3L, cast(conv_id#347 as bigint) AS conv_id#360L, cast(value#348 as decimal(12,2)) AS value#361]
+                              :  +- Project [user_id#1L, ts#2L, 0 AS is_conv#344, touch_id#0L AS k#345L, touch_id#0L, ts#2L AS touch_ts#346L, channel#3L, null AS conv_id#347, null AS value#348]
+                              :     +- SubqueryAlias ad_touch
+                              :        +- View (`ad_touch`, [touch_id#0L, user_id#1L, ts#2L, channel#3L])
+                              :           +- Relation [touch_id#0L,user_id#1L,ts#2L,channel#3L] parquet
+                              +- Project [user_id#5L, ts#6L, 1#356, conv_id#4L, NULL#362L, NULL#363L, NULL#364L, conv_id#4L AS conv_id#365L, value#7]
+                                 +- Project [user_id#5L, ts#6L, 1#356, conv_id#4L, cast(NULL#357 as bigint) AS NULL#362L, cast(NULL#358 as bigint) AS NULL#363L, cast(NULL#359 as bigint) AS NULL#364L, conv_id#4L, value#7]
+                                    +- Project [user_id#5L, ts#6L, 1 AS 1#356, conv_id#4L, null AS NULL#357, null AS NULL#358, null AS NULL#359, conv_id#4L, value#7]
+                                       +- SubqueryAlias ad_conv
+                                          +- View (`ad_conv`, [conv_id#4L, user_id#5L, ts#6L, value#7])
+                                             +- Relation [conv_id#4L,user_id#5L,ts#6L,value#7] parquet
+
+== Optimized Logical Plan ==
+Aggregate [_groupingexpression#369L], [_groupingexpression#369L AS channel#352L, count(1) AS n#353L, sum(value#361) AS value#354]
++- Project [value#361, coalesce(CASE WHEN (last_ts#350L >= (ts#2L - 604800)) THEN last_channel#349L END, -1) AS _groupingexpression#369L]
+   +- Filter (is_conv#344 = 1)
+      +- Window [last_value(channel#3L, true) windowspecdefinition(user_id#1L, ts#2L ASC NULLS FIRST, is_conv#344 ASC NULLS FIRST, k#345L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS last_channel#349L, last_value(touch_ts#346L, true) windowspecdefinition(user_id#1L, ts#2L ASC NULLS FIRST, is_conv#344 ASC NULLS FIRST, k#345L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS last_ts#350L], [user_id#1L], [ts#2L ASC NULLS FIRST, is_conv#344 ASC NULLS FIRST, k#345L ASC NULLS FIRST]
+         +- Union false, false
+            :- Project [user_id#1L, ts#2L, 0 AS is_conv#344, touch_id#0L AS k#345L, ts#2L AS touch_ts#346L, channel#3L, null AS value#361]
+            :  +- Relation [touch_id#0L,user_id#1L,ts#2L,channel#3L] parquet
+            +- Project [user_id#5L, ts#6L, 1 AS 1#356, conv_id#4L, null AS NULL#363L, null AS NULL#364L, value#7]
+               +- Relation [conv_id#4L,user_id#5L,ts#6L,value#7] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[_groupingexpression#369L], functions=[count(1), sum(value#361)], output=[channel#352L, n#353L, value#354])
+   +- Exchange hashpartitioning(_groupingexpression#369L, 8), ENSURE_REQUIREMENTS, [plan_id=2553]
+      +- HashAggregate(keys=[_groupingexpression#369L], functions=[partial_count(1), partial_sum(value#361)], output=[_groupingexpression#369L, count#373L, sum#374, isEmpty#375])
+         +- Project [value#361, coalesce(CASE WHEN (last_ts#350L >= (ts#2L - 604800)) THEN last_channel#349L END, -1) AS _groupingexpression#369L]
+            +- Filter (is_conv#344 = 1)
+               +- Window [last_value(channel#3L, true) windowspecdefinition(user_id#1L, ts#2L ASC NULLS FIRST, is_conv#344 ASC NULLS FIRST, k#345L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS last_channel#349L, last_value(touch_ts#346L, true) windowspecdefinition(user_id#1L, ts#2L ASC NULLS FIRST, is_conv#344 ASC NULLS FIRST, k#345L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS last_ts#350L], [user_id#1L], [ts#2L ASC NULLS FIRST, is_conv#344 ASC NULLS FIRST, k#345L ASC NULLS FIRST]
+                  +- Sort [user_id#1L ASC NULLS FIRST, ts#2L ASC NULLS FIRST, is_conv#344 ASC NULLS FIRST, k#345L ASC NULLS FIRST], false, 0
+                     +- Exchange hashpartitioning(user_id#1L, 8), ENSURE_REQUIREMENTS, [plan_id=2546]
+                        +- Union
+                           :- Project [user_id#1L, ts#2L, 0 AS is_conv#344, touch_id#0L AS k#345L, ts#2L AS touch_ts#346L, channel#3L, null AS value#361]
+                           :  +- FileScan parquet [touch_id#0L,user_id#1L,ts#2L,channel#3L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_ad_touch], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<touch_id:bigint,user_id:bigint,ts:bigint,channel:bigint>
+                           +- Project [user_id#5L, ts#6L, 1 AS 1#356, conv_id#4L, null AS NULL#363L, null AS NULL#364L, value#7]
+                              +- FileScan parquet [conv_id#4L,user_id#5L,ts#6L,value#7] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_ad_conv], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<conv_id:bigint,user_id:bigint,ts:bigint,value:decimal(12,2)>
