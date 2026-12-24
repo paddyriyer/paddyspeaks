@@ -1,0 +1,45 @@
+== Optimized Logical Plan ==
+Aggregate [region#1488], [region#1488, count(1) AS n#1500L, sum(amount#1484) AS sales#1501, sum(length(concat(payload#1485, email_hash#1489))) AS chk#1502L], Statistics(sizeInBytes=3.1 PiB)
++- Union false, false, Statistics(sizeInBytes=3.9 PiB)
+   :- Project [amount#1484, payload#1485, region#1488, email_hash#1489], Statistics(sizeInBytes=1994.7 TiB)
+   :  +- Join Inner, (customer_id#1483L = customer_id#1487L), rightHint=(strategy=broadcast), Statistics(sizeInBytes=2.4 PiB)
+   :     :- Project [customer_id#1483L, amount#1484, payload#1485], Statistics(sizeInBytes=180.9 MiB)
+   :     :  +- Filter (isnotnull(customer_id#1483L) AND (customer_id#1483L = 0)), Statistics(sizeInBytes=213.8 MiB)
+   :     :     +- Relation [order_id#1482L,customer_id#1483L,amount#1484,payload#1485] parquet, Statistics(sizeInBytes=213.8 MiB)
+   :     +- Filter (isnotnull(customer_id#1487L) AND (customer_id#1487L = 0)), Statistics(sizeInBytes=13.3 MiB)
+   :        +- Relation [customer_id#1487L,region#1488,email_hash#1489] parquet, Statistics(sizeInBytes=13.3 MiB)
+   +- Project [amount#1493, payload#1494, region#1497, email_hash#1498], Statistics(sizeInBytes=1994.7 TiB)
+      +- Join Inner, (customer_id#1492L = customer_id#1496L), Statistics(sizeInBytes=2.4 PiB)
+         :- Project [customer_id#1492L, amount#1493, payload#1494], Statistics(sizeInBytes=180.9 MiB)
+         :  +- Filter (isnotnull(customer_id#1492L) AND NOT (customer_id#1492L = 0)), Statistics(sizeInBytes=213.8 MiB)
+         :     +- Relation [order_id#1491L,customer_id#1492L,amount#1493,payload#1494] parquet, Statistics(sizeInBytes=213.8 MiB)
+         +- Filter (isnotnull(customer_id#1496L) AND NOT (customer_id#1496L = 0)), Statistics(sizeInBytes=13.3 MiB)
+            +- Relation [customer_id#1496L,region#1497,email_hash#1498] parquet, Statistics(sizeInBytes=13.3 MiB)
+
+== Physical Plan ==
+*(9) HashAggregate(keys=[region#1488], functions=[count(1), sum(amount#1484), sum(length(concat(payload#1485, email_hash#1489)))], output=[region#1488, n#1500L, sales#1501, chk#1502L])
++- Exchange hashpartitioning(region#1488, 32), ENSURE_REQUIREMENTS, [plan_id=6253]
+   +- *(8) HashAggregate(keys=[region#1488], functions=[partial_count(1), partial_sum(amount#1484), partial_sum(length(concat(payload#1485, email_hash#1489)))], output=[region#1488, count#1516L, sum#1517, isEmpty#1518, sum#1519L])
+      +- Union
+         :- *(2) Project [amount#1484, payload#1485, region#1488, email_hash#1489]
+         :  +- *(2) BroadcastHashJoin [customer_id#1483L], [customer_id#1487L], Inner, BuildRight, false, false
+         :     :- *(2) Filter (isnotnull(customer_id#1483L) AND (customer_id#1483L = 0))
+         :     :  +- *(2) ColumnarToRow
+         :     :     +- FileScan parquet [customer_id#1483L,amount#1484,payload#1485] Batched: true, DataFilters: [isnotnull(customer_id#1483L), (customer_id#1483L = 0)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../sp01_fact3], PartitionFilters: [], PushedFilters: [IsNotNull(customer_id), EqualTo(customer_id,0)], ReadSchema: struct<customer_id:bigint,amount:decimal(10,2),payload:string>
+         :     +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, bigint, false]),false), [plan_id=6223]
+         :        +- *(1) Filter (isnotnull(customer_id#1487L) AND (customer_id#1487L = 0))
+         :           +- *(1) ColumnarToRow
+         :              +- FileScan parquet [customer_id#1487L,region#1488,email_hash#1489] Batched: true, DataFilters: [isnotnull(customer_id#1487L), (customer_id#1487L = 0)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../sp01_dim2], PartitionFilters: [], PushedFilters: [IsNotNull(customer_id), EqualTo(customer_id,0)], ReadSchema: struct<customer_id:bigint,region:string,email_hash:string>
+         +- *(7) Project [amount#1493, payload#1494, region#1497, email_hash#1498]
+            +- *(7) SortMergeJoin [customer_id#1492L], [customer_id#1496L], Inner
+               :- *(4) Sort [customer_id#1492L ASC NULLS FIRST], false, 0
+               :  +- Exchange hashpartitioning(customer_id#1492L, 32), ENSURE_REQUIREMENTS, [plan_id=6232]
+               :     +- *(3) Filter (isnotnull(customer_id#1492L) AND NOT (customer_id#1492L = 0))
+               :        +- *(3) ColumnarToRow
+               :           +- FileScan parquet [customer_id#1492L,amount#1493,payload#1494] Batched: true, DataFilters: [isnotnull(customer_id#1492L), NOT (customer_id#1492L = 0)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../sp01_fact3], PartitionFilters: [], PushedFilters: [IsNotNull(customer_id), Not(EqualTo(customer_id,0))], ReadSchema: struct<customer_id:bigint,amount:decimal(10,2),payload:string>
+               +- *(6) Sort [customer_id#1496L ASC NULLS FIRST], false, 0
+                  +- Exchange hashpartitioning(customer_id#1496L, 32), ENSURE_REQUIREMENTS, [plan_id=6241]
+                     +- *(5) Filter (isnotnull(customer_id#1496L) AND NOT (customer_id#1496L = 0))
+                        +- *(5) ColumnarToRow
+                           +- FileScan parquet [customer_id#1496L,region#1497,email_hash#1498] Batched: true, DataFilters: [isnotnull(customer_id#1496L), NOT (customer_id#1496L = 0)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../sp01_dim2], PartitionFilters: [], PushedFilters: [IsNotNull(customer_id), Not(EqualTo(customer_id,0))], ReadSchema: struct<customer_id:bigint,region:string,email_hash:string>
+

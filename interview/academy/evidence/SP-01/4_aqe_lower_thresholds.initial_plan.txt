@@ -1,0 +1,87 @@
+== Physical Plan ==
+AdaptiveSparkPlan (14)
++- HashAggregate (13)
+   +- Exchange (12)
+      +- HashAggregate (11)
+         +- Project (10)
+            +- SortMergeJoin Inner (9)
+               :- Sort (4)
+               :  +- Exchange (3)
+               :     +- Filter (2)
+               :        +- Scan parquet  (1)
+               +- Sort (8)
+                  +- Exchange (7)
+                     +- Filter (6)
+                        +- Scan parquet  (5)
+
+
+(1) Scan parquet 
+Output [3]: [customer_id#747L, amount#748, payload#749]
+Batched: true
+Location: InMemoryFileIndex [file:/.../sp01_fact3]
+PushedFilters: [IsNotNull(customer_id)]
+ReadSchema: struct<customer_id:bigint,amount:decimal(10,2),payload:string>
+
+(2) Filter
+Input [3]: [customer_id#747L, amount#748, payload#749]
+Condition : isnotnull(customer_id#747L)
+
+(3) Exchange
+Input [3]: [customer_id#747L, amount#748, payload#749]
+Arguments: hashpartitioning(customer_id#747L, 32), ENSURE_REQUIREMENTS, [plan_id=3289]
+
+(4) Sort
+Input [3]: [customer_id#747L, amount#748, payload#749]
+Arguments: [customer_id#747L ASC NULLS FIRST], false, 0
+
+(5) Scan parquet 
+Output [3]: [customer_id#750L, region#751, email_hash#752]
+Batched: true
+Location: InMemoryFileIndex [file:/.../sp01_dim2]
+PushedFilters: [IsNotNull(customer_id)]
+ReadSchema: struct<customer_id:bigint,region:string,email_hash:string>
+
+(6) Filter
+Input [3]: [customer_id#750L, region#751, email_hash#752]
+Condition : isnotnull(customer_id#750L)
+
+(7) Exchange
+Input [3]: [customer_id#750L, region#751, email_hash#752]
+Arguments: hashpartitioning(customer_id#750L, 32), ENSURE_REQUIREMENTS, [plan_id=3290]
+
+(8) Sort
+Input [3]: [customer_id#750L, region#751, email_hash#752]
+Arguments: [customer_id#750L ASC NULLS FIRST], false, 0
+
+(9) SortMergeJoin
+Left keys [1]: [customer_id#747L]
+Right keys [1]: [customer_id#750L]
+Join type: Inner
+Join condition: None
+
+(10) Project
+Output [4]: [amount#748, payload#749, region#751, email_hash#752]
+Input [6]: [customer_id#747L, amount#748, payload#749, customer_id#750L, region#751, email_hash#752]
+
+(11) HashAggregate
+Input [4]: [amount#748, payload#749, region#751, email_hash#752]
+Keys [1]: [region#751]
+Functions [3]: [partial_count(1), partial_sum(amount#748), partial_sum(length(concat(payload#749, email_hash#752)))]
+Aggregate Attributes [4]: [count#767L, sum#768, isEmpty#769, sum#770L]
+Results [5]: [region#751, count#771L, sum#772, isEmpty#773, sum#774L]
+
+(12) Exchange
+Input [5]: [region#751, count#771L, sum#772, isEmpty#773, sum#774L]
+Arguments: hashpartitioning(region#751, 32), ENSURE_REQUIREMENTS, [plan_id=3297]
+
+(13) HashAggregate
+Input [5]: [region#751, count#771L, sum#772, isEmpty#773, sum#774L]
+Keys [1]: [region#751]
+Functions [3]: [count(1), sum(amount#748), sum(length(concat(payload#749, email_hash#752)))]
+Aggregate Attributes [3]: [count(1)#764L, sum(amount#748)#765, sum(length(concat(payload#749, email_hash#752)))#766L]
+Results [4]: [region#751, count(1)#764L AS n#755L, sum(amount#748)#765 AS sales#756, sum(length(concat(payload#749, email_hash#752)))#766L AS chk#757L]
+
+(14) AdaptiveSparkPlan
+Output [4]: [region#751, n#755L, sales#756, chk#757L]
+Arguments: isFinalPlan=false
+

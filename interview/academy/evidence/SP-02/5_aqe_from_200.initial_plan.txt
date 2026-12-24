@@ -1,0 +1,61 @@
+== Physical Plan ==
+AdaptiveSparkPlan (10)
++- HashAggregate (9)
+   +- Exchange (8)
+      +- HashAggregate (7)
+         +- Project (6)
+            +- Filter (5)
+               +- Window (4)
+                  +- Sort (3)
+                     +- Exchange (2)
+                        +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [4]: [id#716L, account_id#717L, event_seq#718L, payload#719]
+Batched: true
+Location: InMemoryFileIndex [file:/.../sp02_wide]
+ReadSchema: struct<id:bigint,account_id:bigint,event_seq:bigint,payload:string>
+
+(2) Exchange
+Input [4]: [id#716L, account_id#717L, event_seq#718L, payload#719]
+Arguments: hashpartitioning(account_id#717L, 200), ENSURE_REQUIREMENTS, [plan_id=2451]
+
+(3) Sort
+Input [4]: [id#716L, account_id#717L, event_seq#718L, payload#719]
+Arguments: [account_id#717L ASC NULLS FIRST, event_seq#718L ASC NULLS FIRST, id#716L ASC NULLS FIRST], false, 0
+
+(4) Window
+Input [4]: [id#716L, account_id#717L, event_seq#718L, payload#719]
+Arguments: [lag(event_seq#718L, -1, null) windowspecdefinition(account_id#717L, event_seq#718L ASC NULLS FIRST, id#716L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS prev#721L], [account_id#717L], [event_seq#718L ASC NULLS FIRST, id#716L ASC NULLS FIRST]
+
+(5) Filter
+Input [5]: [id#716L, account_id#717L, event_seq#718L, payload#719, prev#721L]
+Condition : (isnull(prev#721L) OR ((event_seq#718L - prev#721L) > 1000))
+
+(6) Project
+Output [2]: [event_seq#718L, payload#719]
+Input [5]: [id#716L, account_id#717L, event_seq#718L, payload#719, prev#721L]
+
+(7) HashAggregate
+Input [2]: [event_seq#718L, payload#719]
+Keys: []
+Functions [3]: [partial_count(1), partial_sum(event_seq#718L), partial_sum(length(payload#719))]
+Aggregate Attributes [3]: [count#733L, sum#734L, sum#735L]
+Results [3]: [count#736L, sum#737L, sum#738L]
+
+(8) Exchange
+Input [3]: [count#736L, sum#737L, sum#738L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=2458]
+
+(9) HashAggregate
+Input [3]: [count#736L, sum#737L, sum#738L]
+Keys: []
+Functions [3]: [count(1), sum(event_seq#718L), sum(length(payload#719))]
+Aggregate Attributes [3]: [count(1)#730L, sum(event_seq#718L)#731L, sum(length(payload#719))#732L]
+Results [3]: [count(1)#730L AS n#722L, sum(event_seq#718L)#731L AS seq#723L, sum(length(payload#719))#732L AS len#724L]
+
+(10) AdaptiveSparkPlan
+Output [3]: [n#722L, seq#723L, len#724L]
+Arguments: isFinalPlan=false
+

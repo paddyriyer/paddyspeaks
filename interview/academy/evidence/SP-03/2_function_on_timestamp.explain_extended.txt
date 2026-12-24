@@ -1,0 +1,27 @@
+== Parsed Logical Plan ==
+'Aggregate [unresolvedordinal(1)], [('user_id % 10) AS bucket#246, 'count(1) AS n#247, 'sum('amount) AS amt#248]
++- 'Filter ('date_format('event_ts, yyyy-MM-dd) = 2026-02-14)
+   +- 'UnresolvedRelation [events], [], false
+
+== Analyzed Logical Plan ==
+bucket: bigint, n: bigint, amt: decimal(20,2)
+Aggregate [(user_id#15L % cast(10 as bigint))], [(user_id#15L % cast(10 as bigint)) AS bucket#246L, count(1) AS n#247L, sum(amount#16) AS amt#248]
++- Filter (date_format(event_ts#14, yyyy-MM-dd, Some(UTC)) = 2026-02-14)
+   +- SubqueryAlias events
+      +- View (`events`, [event_id#13L, event_ts#14, user_id#15L, amount#16, payload#17, event_date#18])
+         +- Relation [event_id#13L,event_ts#14,user_id#15L,amount#16,payload#17,event_date#18] parquet
+
+== Optimized Logical Plan ==
+Aggregate [_groupingexpression#251L], [_groupingexpression#251L AS bucket#246L, count(1) AS n#247L, sum(amount#16) AS amt#248]
++- Project [amount#16, (user_id#15L % 10) AS _groupingexpression#251L]
+   +- Filter (isnotnull(event_ts#14) AND (date_format(event_ts#14, yyyy-MM-dd, Some(UTC)) = 2026-02-14))
+      +- Relation [event_id#13L,event_ts#14,user_id#15L,amount#16,payload#17,event_date#18] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[_groupingexpression#251L], functions=[count(1), sum(amount#16)], output=[bucket#246L, n#247L, amt#248])
+   +- Exchange hashpartitioning(_groupingexpression#251L, 8), ENSURE_REQUIREMENTS, [plan_id=825]
+      +- HashAggregate(keys=[_groupingexpression#251L], functions=[partial_count(1), partial_sum(amount#16)], output=[_groupingexpression#251L, count#255L, sum#256, isEmpty#257])
+         +- Project [amount#16, (user_id#15L % 10) AS _groupingexpression#251L]
+            +- Filter (isnotnull(event_ts#14) AND (date_format(event_ts#14, yyyy-MM-dd, Some(UTC)) = 2026-02-14))
+               +- FileScan parquet [event_ts#14,user_id#15L,amount#16,event_date#18] Batched: true, DataFilters: [isnotnull(event_ts#14), (date_format(event_ts#14, yyyy-MM-dd, Some(UTC)) = 2026-02-14)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../sp03_events], PartitionFilters: [], PushedFilters: [IsNotNull(event_ts)], ReadSchema: struct<event_ts:timestamp,user_id:bigint,amount:decimal(10,2)>

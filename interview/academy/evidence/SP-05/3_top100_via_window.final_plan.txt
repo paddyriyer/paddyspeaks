@@ -1,0 +1,34 @@
+== Physical Plan ==
+* Project (6)
++- * Filter (5)
+   +- Window (4)
+      +- TakeOrderedAndProject (3)
+         +- * ColumnarToRow (2)
+            +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [2]: [sale_id#421L, revenue#423L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../sp05_sales]
+ReadSchema: struct<sale_id:bigint,revenue:bigint>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [2]: [sale_id#421L, revenue#423L]
+
+(3) TakeOrderedAndProject
+Input [2]: [sale_id#421L, revenue#423L]
+Arguments: 100, [revenue#423L DESC NULLS LAST, sale_id#421L ASC NULLS FIRST], [sale_id#421L, revenue#423L]
+
+(4) Window
+Input [2]: [sale_id#421L, revenue#423L]
+Arguments: [row_number() windowspecdefinition(revenue#423L DESC NULLS LAST, sale_id#421L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#426], [revenue#423L DESC NULLS LAST, sale_id#421L ASC NULLS FIRST]
+
+(5) Filter [codegen id : 2]
+Input [3]: [sale_id#421L, revenue#423L, rn#426]
+Condition : (rn#426 <= 100)
+
+(6) Project [codegen id : 2]
+Output [2]: [sale_id#421L, revenue#423L]
+Input [3]: [sale_id#421L, revenue#423L, rn#426]
+

@@ -1,0 +1,46 @@
+== Parsed Logical Plan ==
+'Aggregate ['region], ['region, 'sum('n) AS n#1782, 'sum('s) AS sales#1783, 'sum('`+`('l, '`*`('n, 'length('email_hash)))) AS chk#1784]
++- Project [customer_id#1764L, n#1767L, s#1768, l#1769L, region#1779, email_hash#1780]
+   +- Join Inner, (customer_id#1764L = customer_id#1778L)
+      :- Aggregate [customer_id#1764L], [customer_id#1764L, count(1) AS n#1767L, sum(amount#1765) AS s#1768, sum(length(payload#1766)) AS l#1769L]
+      :  +- Relation [order_id#1763L,customer_id#1764L,amount#1765,payload#1766] parquet
+      +- Relation [customer_id#1778L,region#1779,email_hash#1780] parquet
+
+== Analyzed Logical Plan ==
+region: string, n: bigint, sales: decimal(30,2), chk: bigint
+Aggregate [region#1779], [region#1779, sum(n#1767L) AS n#1782L, sum(s#1768) AS sales#1783, sum((l#1769L + (n#1767L * cast(length(email_hash#1780) as bigint)))) AS chk#1784L]
++- Project [customer_id#1764L, n#1767L, s#1768, l#1769L, region#1779, email_hash#1780]
+   +- Join Inner, (customer_id#1764L = customer_id#1778L)
+      :- Aggregate [customer_id#1764L], [customer_id#1764L, count(1) AS n#1767L, sum(amount#1765) AS s#1768, sum(length(payload#1766)) AS l#1769L]
+      :  +- Relation [order_id#1763L,customer_id#1764L,amount#1765,payload#1766] parquet
+      +- Relation [customer_id#1778L,region#1779,email_hash#1780] parquet
+
+== Optimized Logical Plan ==
+Aggregate [region#1779], [region#1779, sum(n#1767L) AS n#1782L, sum(s#1768) AS sales#1783, sum((l#1769L + (n#1767L * cast(length(email_hash#1780) as bigint)))) AS chk#1784L]
++- Project [n#1767L, s#1768, l#1769L, region#1779, email_hash#1780]
+   +- Join Inner, (customer_id#1764L = customer_id#1778L)
+      :- Aggregate [customer_id#1764L], [customer_id#1764L, count(1) AS n#1767L, sum(amount#1765) AS s#1768, sum(length(payload#1766)) AS l#1769L]
+      :  +- Project [customer_id#1764L, amount#1765, payload#1766]
+      :     +- Filter isnotnull(customer_id#1764L)
+      :        +- Relation [order_id#1763L,customer_id#1764L,amount#1765,payload#1766] parquet
+      +- Filter isnotnull(customer_id#1778L)
+         +- Relation [customer_id#1778L,region#1779,email_hash#1780] parquet
+
+== Physical Plan ==
+*(6) HashAggregate(keys=[region#1779], functions=[sum(n#1767L), sum(s#1768), sum((l#1769L + (n#1767L * cast(length(email_hash#1780) as bigint))))], output=[region#1779, n#1782L, sales#1783, chk#1784L])
++- Exchange hashpartitioning(region#1779, 32), ENSURE_REQUIREMENTS, [plan_id=6980]
+   +- *(5) HashAggregate(keys=[region#1779], functions=[partial_sum(n#1767L), partial_sum(s#1768), partial_sum((l#1769L + (n#1767L * cast(length(email_hash#1780) as bigint))))], output=[region#1779, sum#1798L, sum#1799, isEmpty#1800, sum#1801L])
+      +- *(5) Project [n#1767L, s#1768, l#1769L, region#1779, email_hash#1780]
+         +- *(5) SortMergeJoin [customer_id#1764L], [customer_id#1778L], Inner
+            :- *(2) Sort [customer_id#1764L ASC NULLS FIRST], false, 0
+            :  +- *(2) HashAggregate(keys=[customer_id#1764L], functions=[count(1), sum(amount#1765), sum(length(payload#1766))], output=[customer_id#1764L, n#1767L, s#1768, l#1769L])
+            :     +- Exchange hashpartitioning(customer_id#1764L, 32), ENSURE_REQUIREMENTS, [plan_id=6961]
+            :        +- *(1) HashAggregate(keys=[customer_id#1764L], functions=[partial_count(1), partial_sum(amount#1765), partial_sum(length(payload#1766))], output=[customer_id#1764L, count#1806L, sum#1807, isEmpty#1808, sum#1809L])
+            :           +- *(1) Filter isnotnull(customer_id#1764L)
+            :              +- *(1) ColumnarToRow
+            :                 +- FileScan parquet [customer_id#1764L,amount#1765,payload#1766] Batched: true, DataFilters: [isnotnull(customer_id#1764L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../sp01_fact3], PartitionFilters: [], PushedFilters: [IsNotNull(customer_id)], ReadSchema: struct<customer_id:bigint,amount:decimal(10,2),payload:string>
+            +- *(4) Sort [customer_id#1778L ASC NULLS FIRST], false, 0
+               +- Exchange hashpartitioning(customer_id#1778L, 32), ENSURE_REQUIREMENTS, [plan_id=6971]
+                  +- *(3) Filter isnotnull(customer_id#1778L)
+                     +- *(3) ColumnarToRow
+                        +- FileScan parquet [customer_id#1778L,region#1779,email_hash#1780] Batched: true, DataFilters: [isnotnull(customer_id#1778L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../sp01_dim2], PartitionFilters: [], PushedFilters: [IsNotNull(customer_id)], ReadSchema: struct<customer_id:bigint,region:string,email_hash:string>

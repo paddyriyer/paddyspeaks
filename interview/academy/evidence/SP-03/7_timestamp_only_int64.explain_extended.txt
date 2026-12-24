@@ -1,0 +1,27 @@
+== Parsed Logical Plan ==
+'Aggregate [unresolvedordinal(1)], [('user_id % 10) AS bucket#894, 'count(1) AS n#895, 'sum('amount) AS amt#896]
++- 'Filter (('event_ts >= 2026-02-14 00:00:00) AND ('event_ts < 2026-02-15 00:00:00))
+   +- 'UnresolvedRelation [events_micros], [], false
+
+== Analyzed Logical Plan ==
+bucket: bigint, n: bigint, amt: decimal(20,2)
+Aggregate [(user_id#9L % cast(10 as bigint))], [(user_id#9L % cast(10 as bigint)) AS bucket#894L, count(1) AS n#895L, sum(amount#10) AS amt#896]
++- Filter ((event_ts#8 >= 2026-02-14 00:00:00) AND (event_ts#8 < 2026-02-15 00:00:00))
+   +- SubqueryAlias events_micros
+      +- View (`events_micros`, [event_id#7L, event_ts#8, user_id#9L, amount#10, payload#11, event_date#12])
+         +- Relation [event_id#7L,event_ts#8,user_id#9L,amount#10,payload#11,event_date#12] parquet
+
+== Optimized Logical Plan ==
+Aggregate [_groupingexpression#899L], [_groupingexpression#899L AS bucket#894L, count(1) AS n#895L, sum(amount#10) AS amt#896]
++- Project [amount#10, (user_id#9L % 10) AS _groupingexpression#899L]
+   +- Filter (isnotnull(event_ts#8) AND ((event_ts#8 >= 2026-02-14 00:00:00) AND (event_ts#8 < 2026-02-15 00:00:00)))
+      +- Relation [event_id#7L,event_ts#8,user_id#9L,amount#10,payload#11,event_date#12] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[_groupingexpression#899L], functions=[count(1), sum(amount#10)], output=[bucket#894L, n#895L, amt#896])
+   +- Exchange hashpartitioning(_groupingexpression#899L, 8), ENSURE_REQUIREMENTS, [plan_id=4241]
+      +- HashAggregate(keys=[_groupingexpression#899L], functions=[partial_count(1), partial_sum(amount#10)], output=[_groupingexpression#899L, count#903L, sum#904, isEmpty#905])
+         +- Project [amount#10, (user_id#9L % 10) AS _groupingexpression#899L]
+            +- Filter ((isnotnull(event_ts#8) AND (event_ts#8 >= 2026-02-14 00:00:00)) AND (event_ts#8 < 2026-02-15 00:00:00))
+               +- FileScan parquet [event_ts#8,user_id#9L,amount#10,event_date#12] Batched: true, DataFilters: [isnotnull(event_ts#8), (event_ts#8 >= 2026-02-14 00:00:00), (event_ts#8 < 2026-02-15 00:00:00)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../sp03_micros], PartitionFilters: [], PushedFilters: [IsNotNull(event_ts), GreaterThanOrEqual(event_ts,2026-02-14 00:00:00.0), LessThan(event_ts,2026-..., ReadSchema: struct<event_ts:timestamp,user_id:bigint,amount:decimal(10,2)>

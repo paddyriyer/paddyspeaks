@@ -1,0 +1,68 @@
+== Physical Plan ==
+AdaptiveSparkPlan (11)
++- HashAggregate (10)
+   +- Exchange (9)
+      +- HashAggregate (8)
+         +- Union (7)
+            :- Project (2)
+            :  +- Scan parquet  (1)
+            :- Project (4)
+            :  +- Scan parquet  (3)
+            +- Project (6)
+               +- Scan parquet  (5)
+
+
+(1) Scan parquet 
+Output [1]: [amount#3]
+Batched: true
+Location: InMemoryFileIndex [file:/.../sp04_line]
+ReadSchema: struct<amount:decimal(12,2)>
+
+(2) Project
+Output [3]: [amount#3 AS sales#935, 0.00 AS refunds#936, 0 AS qty#937]
+Input [1]: [amount#3]
+
+(3) Scan parquet 
+Output [1]: [refund_amount#9]
+Batched: true
+Location: InMemoryFileIndex [file:/.../sp04_refund]
+ReadSchema: struct<refund_amount:decimal(12,2)>
+
+(4) Project
+Output [3]: [0.00 AS 0#945, refund_amount#9, 0 AS 0#942]
+Input [1]: [refund_amount#9]
+
+(5) Scan parquet 
+Output [1]: [qty#6]
+Batched: true
+Location: InMemoryFileIndex [file:/.../sp04_ship]
+ReadSchema: struct<qty:int>
+
+(6) Project
+Output [3]: [0.00 AS 0#946, 0.00 AS 0#947, qty#6]
+Input [1]: [qty#6]
+
+(7) Union
+
+(8) HashAggregate
+Input [3]: [sales#935, refunds#936, qty#937]
+Keys: []
+Functions [3]: [partial_sum(sales#935), partial_sum(refunds#936), partial_sum(qty#937)]
+Aggregate Attributes [5]: [sum#951, isEmpty#952, sum#953, isEmpty#954, sum#955L]
+Results [5]: [sum#956, isEmpty#957, sum#958, isEmpty#959, sum#960L]
+
+(9) Exchange
+Input [5]: [sum#956, isEmpty#957, sum#958, isEmpty#959, sum#960L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=7958]
+
+(10) HashAggregate
+Input [5]: [sum#956, isEmpty#957, sum#958, isEmpty#959, sum#960L]
+Keys: []
+Functions [3]: [sum(sales#935), sum(refunds#936), sum(qty#937)]
+Aggregate Attributes [3]: [sum(sales#935)#948, sum(refunds#936)#949, sum(qty#937)#950L]
+Results [3]: [sum(sales#935)#948 AS sales#938, sum(refunds#936)#949 AS refunds#939, sum(qty#937)#950L AS qty#940L]
+
+(11) AdaptiveSparkPlan
+Output [3]: [sales#938, refunds#939, qty#940L]
+Arguments: isFinalPlan=false
+

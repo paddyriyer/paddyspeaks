@@ -1,0 +1,821 @@
+[
+ {
+  "id": "DM-01-01",
+  "module": "DM-01",
+  "type": "Definition",
+  "q": "What is a grain declaration?",
+  "a": "One sentence saying exactly what a single fact row represents, together with the key that enforces it. It comes before dimensions and measures."
+ },
+ {
+  "id": "DM-01-02",
+  "module": "DM-01",
+  "type": "Trap",
+  "q": "A $100 line has 2 shipments and 2 refunds. All three tables are joined on line id. What is SUM(amount)?",
+  "a": "$400. The two one-to-many joins are independent, so the rows multiply: 2 × 2 × $100."
+ },
+ {
+  "id": "DM-01-03",
+  "module": "DM-01",
+  "type": "Mechanism",
+  "q": "Why do conformed dimensions make drill-across safe?",
+  "a": "Each fact is aggregated separately to the same dimension values, so the results join one to one. No fact row ever meets another fact's rows."
+ },
+ {
+  "id": "DM-01-04",
+  "module": "DM-01",
+  "type": "Architecture",
+  "q": "Accumulating snapshot or transaction fact for order-to-delivery lag?",
+  "a": "Accumulating snapshot: one row per line, updated at each milestone. Keep the transaction facts too, because the snapshot overwrites its own history."
+ },
+ {
+  "id": "DM-01-05",
+  "module": "DM-01",
+  "type": "Scenario",
+  "q": "A customer moves regions. Last quarter's regional sales change overnight. What happened?",
+  "a": "The dimension is Type 1 (overwritten), or the report joins on the current row instead of the surrogate key stored at the time of sale."
+ },
+ {
+  "id": "DM-01-06",
+  "module": "DM-01",
+  "type": "Mechanism",
+  "q": "What is an inferred member?",
+  "a": "A placeholder dimension row created when a fact arrives before its dimension. It is enriched in place later, so the facts do not have to be updated."
+ },
+ {
+  "id": "DM-01-07",
+  "module": "DM-01",
+  "type": "Trap",
+  "q": "Why carry sale_customer_sk on the refund fact?",
+  "a": "So that the refund is attributed to the same customer version as the original sale. Looking up the version on the refund date can put the refund in a region that never had the revenue."
+ },
+ {
+  "id": "DM-01-08",
+  "module": "DM-01",
+  "type": "Trade-off",
+  "q": "When is a snowflaked dimension worth it?",
+  "a": "When a large sub-dimension is shared or maintained separately. Usually the extra joins and weaker usability outweigh the small storage saving."
+ },
+ {
+  "id": "DM-01-09",
+  "module": "DM-01",
+  "type": "Definition",
+  "q": "Difference between a junk and a degenerate dimension?",
+  "a": "Junk combines several low-cardinality flags into one small dimension. Degenerate is an identifier such as an order number, kept on the fact with no dimension table."
+ },
+ {
+  "id": "DM-01-10",
+  "module": "DM-01",
+  "type": "Follow-up",
+  "q": "Which historical question can Type 2 not answer?",
+  "a": "\"What did we believe on date X?\" It records business validity. Answering that needs system time (bitemporal) or stored snapshots."
+ },
+ {
+  "id": "DM-01-11",
+  "module": "DM-01",
+  "type": "Trap",
+  "q": "Category sales add up to more than company sales. Name the likely cause.",
+  "a": "A many-to-many product–category relationship joined without allocation weights."
+ },
+ {
+  "id": "DM-01-12",
+  "module": "DM-01",
+  "type": "Architecture",
+  "q": "Finance changes the fiscal calendar. What do you change in the facts?",
+  "a": "Nothing. Facts hold a date key; add versioned fiscal attributes to the date dimension."
+ },
+ {
+  "id": "SQL-03-01",
+  "module": "SQL-03",
+  "type": "Scenario",
+  "q": "A line has 3 shipments and 0 refunds. How many rows do inner joins to both return?",
+  "a": "Zero. 3 × 0. The sale disappears, which is harder to notice than duplication."
+ },
+ {
+  "id": "SQL-03-02",
+  "module": "SQL-03",
+  "type": "Trap",
+  "q": "Why is SUM(DISTINCT amount) wrong even when it returns the right number today?",
+  "a": "It de-duplicates values. The day two different lines share a price, one of them disappears."
+ },
+ {
+  "id": "SQL-03-03",
+  "module": "SQL-03",
+  "type": "Trap",
+  "q": "What is wrong with BETWEEN valid_from AND valid_to when versions touch?",
+  "a": "The boundary date satisfies both versions and is counted twice. Use >= from and < to."
+ },
+ {
+  "id": "SQL-03-04",
+  "module": "SQL-03",
+  "type": "Mechanism",
+  "q": "Does changing sort-merge to broadcast hash join change the result?",
+  "a": "No. It changes how matches are found, not which rows match. Fan-out is a data and predicate problem."
+ },
+ {
+  "id": "SQL-03-05",
+  "module": "SQL-03",
+  "type": "Diagnosis",
+  "q": "Historical-region and current-region totals differ. What does that prove?",
+  "a": "At least one join drops or duplicates rows. Re-attribution can only move amounts between groups."
+ },
+ {
+  "id": "SQL-03-06",
+  "module": "SQL-03",
+  "type": "Code",
+  "q": "LEFT JOIN refund r … WHERE r.refund_date >= '2026-01-01'. What happens?",
+  "a": "The WHERE clause rejects NULLs, so lines with no refund disappear and it acts as an inner join. Put the condition in ON."
+ },
+ {
+  "id": "SQL-03-07",
+  "module": "SQL-03",
+  "type": "Mechanism",
+  "q": "How does NULL behave in NOT IN (subquery)?",
+  "a": "If the subquery returns any NULL, no row can evaluate to TRUE, so the result is empty. Use NOT EXISTS."
+ },
+ {
+  "id": "SQL-03-08",
+  "module": "SQL-03",
+  "type": "Recovery",
+  "q": "A backfill introduced overlapping SCD2 rows. First action?",
+  "a": "Stop publishing. Detect overlaps, rebuild valid_to from the next valid_from per key, then recompute the affected facts and reconcile totals."
+ },
+ {
+  "id": "SQL-03-09",
+  "module": "SQL-03",
+  "type": "Trap",
+  "q": "Latest record by arrival time: when is it wrong?",
+  "a": "When events arrive out of order or are replayed. An older update can overwrite a newer delete. Order by source commit position."
+ },
+ {
+  "id": "SQL-03-10",
+  "module": "SQL-03",
+  "type": "Trap",
+  "q": "MAX(snapshot_date) across the whole table for current stock: what can go missing?",
+  "a": "Every product whose own last snapshot is older. Choose the last snapshot per product and location."
+ },
+ {
+  "id": "SQL-03-11",
+  "module": "SQL-03",
+  "type": "Follow-up",
+  "q": "What single test catches most fan-out?",
+  "a": "After each join, COUNT(*) = COUNT(DISTINCT grain key), plus an anti-join for lost keys."
+ },
+ {
+  "id": "PY-11-01",
+  "module": "PY-11",
+  "type": "Mechanism",
+  "q": "Why isn't exponential backoff enough without jitter?",
+  "a": "Clients that failed together stay synchronised and retry in waves. Random delays spread the load."
+ },
+ {
+  "id": "PY-11-02",
+  "module": "PY-11",
+  "type": "Diagnosis",
+  "q": "A request times out. Did it fail?",
+  "a": "Unknown. The server may have completed it. Repeat only if the operation is idempotent."
+ },
+ {
+  "id": "PY-11-03",
+  "module": "PY-11",
+  "type": "Failure",
+  "q": "Cursor is saved, then the process dies before the insert. Result?",
+  "a": "The page is lost silently: on restart the job continues after it. Save data first, or both in one transaction."
+ },
+ {
+  "id": "PY-11-04",
+  "module": "PY-11",
+  "type": "Trade-off",
+  "q": "Retry-After says 30. Why wait 30 plus something?",
+  "a": "30 is the minimum. Added jitter stops every throttled client returning at the same instant."
+ },
+ {
+  "id": "PY-11-05",
+  "module": "PY-11",
+  "type": "Trap",
+  "q": "Is Retry-After always a number of seconds?",
+  "a": "No. HTTP also allows a date. Parse both, or fall back to your own backoff."
+ },
+ {
+  "id": "PY-11-06",
+  "module": "PY-11",
+  "type": "Mechanism",
+  "q": "Why are threads useful for API calls in spite of the GIL?",
+  "a": "The GIL is released during blocking I/O, so waiting overlaps. CPU-bound parsing does not benefit in the standard build."
+ },
+ {
+  "id": "PY-11-07",
+  "module": "PY-11",
+  "type": "Code",
+  "q": "pool.map(fn, ten_million_ids): what's the risk?",
+  "a": "All tasks are submitted up front, so memory grows with the input. Keep a bounded window of outstanding futures."
+ },
+ {
+  "id": "PY-11-08",
+  "module": "PY-11",
+  "type": "Trap",
+  "q": "Why reject a timestamp without an offset instead of assuming UTC?",
+  "a": "A wrong guess moves events across a day or month boundary, and nothing ever errors."
+ },
+ {
+  "id": "PY-11-09",
+  "module": "PY-11",
+  "type": "Trap",
+  "q": "Why parse money from a string?",
+  "a": "A JSON number usually becomes a binary float, which can't represent 0.10 exactly and loses the original scale."
+ },
+ {
+  "id": "PY-11-10",
+  "module": "PY-11",
+  "type": "Architecture",
+  "q": "How do you test retry logic without slow tests?",
+  "a": "Inject the clock, sleep, random source and transport. Assert on the recorded sleeps."
+ },
+ {
+  "id": "PY-11-11",
+  "module": "PY-11",
+  "type": "Recovery",
+  "q": "The reject rate jumps from 0.1% to 40%. Load the good 60%?",
+  "a": "No. Stop at the gate: it is probably an upstream schema change. Publishing 60% creates a believable but wrong total."
+ },
+ {
+  "id": "PY-18-01",
+  "module": "PY-18",
+  "type": "Trap",
+  "q": "Why is ordering CDC by arrival time wrong?",
+  "a": "Replays and network delays make old changes arrive last. An old update can overwrite a newer update or a delete."
+ },
+ {
+  "id": "PY-18-02",
+  "module": "PY-18",
+  "type": "Mechanism",
+  "q": "What does a tombstone protect against?",
+  "a": "A late, older event in a later batch. Without a stored delete position there is nothing for it to lose to."
+ },
+ {
+  "id": "PY-18-03",
+  "module": "PY-18",
+  "type": "Failure",
+  "q": "Crash after target commit and before checkpoint: what happens on restart?",
+  "a": "The batch is processed again. With idempotent writes nothing changes; with plain appends it is duplicated."
+ },
+ {
+  "id": "PY-18-04",
+  "module": "PY-18",
+  "type": "Architecture",
+  "q": "Data first or checkpoint first?",
+  "a": "Data first. It risks a repeat, which idempotence absorbs. Checkpoint first risks loss, which nothing repairs."
+ },
+ {
+  "id": "PY-18-05",
+  "module": "PY-18",
+  "type": "Trap",
+  "q": "When is MERGE not idempotent?",
+  "a": "No version guard, a match key that isn't stable or unique, or an insert branch that uses generated keys."
+ },
+ {
+  "id": "PY-18-06",
+  "module": "PY-18",
+  "type": "Definition",
+  "q": "What does \"exactly once\" honestly mean in most pipelines?",
+  "a": "At-least-once delivery with an idempotent or transactional effect on a specific sink. Other side effects are not covered."
+ },
+ {
+  "id": "PY-18-07",
+  "module": "PY-18",
+  "type": "Mechanism",
+  "q": "Why write a checkpoint file via a temp file and rename?",
+  "a": "On a POSIX filesystem the rename is atomic, so a reader sees the old or the new file, never half. Object stores behave differently: a single PUT is atomic, a rename is a copy."
+ },
+ {
+  "id": "PY-18-08",
+  "module": "PY-18",
+  "type": "Scenario",
+  "q": "Events are flowing but the target stopped changing. Hypothesis?",
+  "a": "Source positions were reset, so every event loses the version comparison. Compare events received with rows changed."
+ },
+ {
+  "id": "PY-18-09",
+  "module": "PY-18",
+  "type": "Trade-off",
+  "q": "Deletion vectors versus copy-on-write for frequent small updates?",
+  "a": "Vectors make writes cheap and add work to reads until compaction. Copy-on-write does the reverse."
+ },
+ {
+  "id": "PY-18-10",
+  "module": "PY-18",
+  "type": "Recovery",
+  "q": "A bad batch was applied yesterday. How do you repair it?",
+  "a": "Pause, restore or time-travel the affected keys to the version before, replay from that checkpoint, then reconcile by key."
+ },
+ {
+  "id": "SP-03-01",
+  "module": "SP-03",
+  "type": "Plan",
+  "q": "PushedFilters lists your predicate. Are row groups being skipped?",
+  "a": "Not proven. Compare scan output rows with the table's rows. Statistics can be missing or unusable, as with INT96."
+ },
+ {
+  "id": "SP-03-02",
+  "module": "SP-03",
+  "type": "Plan",
+  "q": "Which line proves partition pruning?",
+  "a": "PartitionFilters containing your value, backed by the number of partitions and files read."
+ },
+ {
+  "id": "SP-03-03",
+  "module": "SP-03",
+  "type": "Trap",
+  "q": "Selected files total 480 MB. Did Spark read 480 MB?",
+  "a": "No. Projection and row-group skipping reduce that. Use input bytes."
+ },
+ {
+  "id": "SP-03-04",
+  "module": "SP-03",
+  "type": "Mechanism",
+  "q": "Why can't Spark prune event_date from a filter on event_ts in plain Parquet?",
+  "a": "Nothing in the metadata says one is derived from the other. Iceberg transforms and Delta generated columns do record it."
+ },
+ {
+  "id": "SP-03-05",
+  "module": "SP-03",
+  "type": "Mechanism",
+  "q": "How does dynamic partition pruning work?",
+  "a": "The filtered dimension's join keys are collected at run time, usually from the broadcast, and used as a partition filter on the fact scan."
+ },
+ {
+  "id": "SP-03-06",
+  "module": "SP-03",
+  "type": "Trap",
+  "q": "DPP doesn't appear with WHERE d.is_promo_day. What do you try?",
+  "a": "An explicit equality on a dimension attribute. In our Spark 4.3.0 run, a bare boolean did not count as a selective predicate."
+ },
+ {
+  "id": "SP-03-07",
+  "module": "SP-03",
+  "type": "Correctness",
+  "q": "When does adding event_date = X change the result?",
+  "a": "When the partition date was derived in a different time zone, or is a load date rather than an event date."
+ },
+ {
+  "id": "SP-03-08",
+  "module": "SP-03",
+  "type": "Performance",
+  "q": "Scan is 20% of runtime. What is the best case from perfect pruning?",
+  "a": "20% off, or 1.25 times faster. The rest is untouched."
+ },
+ {
+  "id": "SP-03-09",
+  "module": "SP-03",
+  "type": "Trade-off",
+  "q": "Why not partition by a high-cardinality column?",
+  "a": "Many tiny files: planning and listing dominate, and compression gets worse. Cluster instead."
+ },
+ {
+  "id": "SP-03-10",
+  "module": "SP-03",
+  "type": "Architecture",
+  "q": "Which design stops analysts from forgetting the partition filter?",
+  "a": "Hidden partitioning, generated columns, a view, or an engine option that rejects unfiltered queries."
+ },
+ {
+  "id": "SP-03-11",
+  "module": "SP-03",
+  "type": "Diagnosis",
+  "q": "Input bytes read almost zero, but six million rows came out. What do you suspect?",
+  "a": "The metric. Some read paths bypass the counter. Cross-check with rows, file sizes and elapsed time."
+ },
+ {
+  "id": "SP-01-01",
+  "module": "SP-01",
+  "type": "Diagnosis",
+  "q": "A stage has 200 tasks. Median shuffle read is 40 MB, maximum 2 GB, and one task spills. Leading hypothesis, and how do you verify it?",
+  "a": "Skew: one reduce partition gets a disproportionate share. Compare records per task, count rows per key, and rule out GC, fetch wait and a bad host. Then read the final adaptive plan."
+ },
+ {
+  "id": "SP-01-02",
+  "module": "SP-01",
+  "type": "Mechanism",
+  "q": "Why does raising shuffle partitions from 32 to 256 not fix a hot key?",
+  "a": "Equal keys hash to the same partition whatever the count. Only neighbours sharing that partition move away."
+ },
+ {
+  "id": "SP-01-03",
+  "module": "SP-01",
+  "type": "Plan",
+  "q": "What in the final plan proves that AQE handled skew?",
+  "a": "SortMergeJoin(skew=true) with AQEShuffleRead marked skewed. Having the setting enabled proves nothing."
+ },
+ {
+  "id": "SP-01-04",
+  "module": "SP-01",
+  "type": "Definition",
+  "q": "When does AQE treat a join partition as skewed, by default?",
+  "a": "When it is larger than 256 MB and more than 5 times the median partition size. Both conditions must hold."
+ },
+ {
+  "id": "SP-01-05",
+  "module": "SP-01",
+  "type": "Mechanism",
+  "q": "AQE wanted 8 splits and produced 4. Why?",
+  "a": "It splits a reduce partition along map-output boundaries. With 4 map tasks there are at most 4 pieces."
+ },
+ {
+  "id": "SP-01-06",
+  "module": "SP-01",
+  "type": "Correctness",
+  "q": "What makes salting correct?",
+  "a": "Each fact row gets one salt, and the other side is copied once for every salt value, so each original match happens exactly once."
+ },
+ {
+  "id": "SP-01-07",
+  "module": "SP-01",
+  "type": "Trade-off",
+  "q": "Longest task drops by 60%, total task time rises by 35%. Good change?",
+  "a": "It depends on what is scarce. On an idle cluster, runtime falls. On a busy or per-second-billed one you pay more. Try reducing data first."
+ },
+ {
+  "id": "SP-01-08",
+  "module": "SP-01",
+  "type": "Trap",
+  "q": "A task is ten times slower than the median but read the same amount. Skew?",
+  "a": "Not data skew. Look at host health, GC, fetch wait, retries and expensive records."
+ },
+ {
+  "id": "SP-01-09",
+  "module": "SP-01",
+  "type": "Mechanism",
+  "q": "Where do NULL join keys go?",
+  "a": "An inner join filters them before the shuffle. An outer join keeps them, and they all hash to one partition."
+ },
+ {
+  "id": "SP-01-10",
+  "module": "SP-01",
+  "type": "Performance",
+  "q": "Why did pre-aggregation move so little data?",
+  "a": "Partial aggregation leaves at most one row per key per map task, so 1.8 million guest rows shrink to a handful."
+ },
+ {
+  "id": "SP-01-11",
+  "module": "SP-01",
+  "type": "Trap",
+  "q": "Why salt with a hash of a stable id rather than rand()?",
+  "a": "A recomputed task must produce the same rows. Random values can change on retry, and rows may be lost or duplicated."
+ },
+ {
+  "id": "SP-01-12",
+  "module": "SP-01",
+  "type": "Trade-off",
+  "q": "When does pre-aggregation make things worse?",
+  "a": "When keys are almost unique: it reduces nothing, but still builds hash tables and may add a shuffle."
+ },
+ {
+  "id": "SP-02-01",
+  "module": "SP-02",
+  "type": "Diagnosis",
+  "q": "All 200 tasks spill about the same amount. Skew?",
+  "a": "No, uniform memory pressure. Change partition size, row width or concurrency; salting does nothing."
+ },
+ {
+  "id": "SP-02-02",
+  "module": "SP-02",
+  "type": "Definition",
+  "q": "Spill (memory) 400 MB, spill (disk) 100 MB. How much was spilled?",
+  "a": "The same data measured twice: 400 MB in memory form, 100 MB written after serialisation and compression."
+ },
+ {
+  "id": "SP-02-03",
+  "module": "SP-02",
+  "type": "Mechanism",
+  "q": "Roughly how much execution memory does a task get?",
+  "a": "Unified memory, (heap − 300 MB) × 0.6 by default, shared by running tasks. With N active tasks each can get up to 1/N, and is guaranteed at least 1/(2N) before it must spill."
+ },
+ {
+  "id": "SP-02-04",
+  "module": "SP-02",
+  "type": "Performance",
+  "q": "Why can 2,000 partitions be slower than 16 on the same data?",
+  "a": "Task launch overhead and maps × reducers small blocks, each with metadata and a separate read."
+ },
+ {
+  "id": "SP-02-05",
+  "module": "SP-02",
+  "type": "Trap",
+  "q": "You double memory and cores together. What happens to spill?",
+  "a": "Nearly nothing. Memory per concurrent task is unchanged."
+ },
+ {
+  "id": "SP-02-06",
+  "module": "SP-02",
+  "type": "Performance",
+  "q": "Cheapest way to reduce sort memory?",
+  "a": "Carry fewer bytes: project, filter and derive values before the shuffle."
+ },
+ {
+  "id": "SP-02-07",
+  "module": "SP-02",
+  "type": "Diagnosis",
+  "q": "Container killed, heap half empty. Where is the memory?",
+  "a": "Outside the heap: Python workers, Arrow, native buffers. Raise overhead or reduce concurrency."
+ },
+ {
+  "id": "SP-02-08",
+  "module": "SP-02",
+  "type": "Definition",
+  "q": "What does spark.sql.adaptive.advisoryPartitionSizeInBytes do?",
+  "a": "It sets the target size when AQE merges small partitions or splits skewed ones. The default is 64 MB."
+ },
+ {
+  "id": "SP-02-09",
+  "module": "SP-02",
+  "type": "Trap",
+  "q": "Is any spill a problem?",
+  "a": "No. A moderate spill can be cheaper than more memory. Act when it is a significant share of the task's time or endangers disk space."
+ },
+ {
+  "id": "SP-02-10",
+  "module": "SP-02",
+  "type": "Plan",
+  "q": "What does WindowGroupLimit in a plan mean?",
+  "a": "Spark is using a rank filter such as rn <= k to discard rows early, partly before the shuffle."
+ },
+ {
+  "id": "SP-04-01",
+  "module": "SP-04",
+  "type": "Mechanism",
+  "q": "Formula for the output of a chain of joins on one key?",
+  "a": "Multiply the number of matches per key on each side. Independent one-to-many branches multiply each other."
+ },
+ {
+  "id": "SP-04-02",
+  "module": "SP-04",
+  "type": "Diagnosis",
+  "q": "Where in the Spark UI do you see fan-out?",
+  "a": "SQL tab, \"number of output rows\" on each join node, compared with its inputs."
+ },
+ {
+  "id": "SP-04-03",
+  "module": "SP-04",
+  "type": "Trap",
+  "q": "Sales are 4.04 times too high. Are refunds also 4.04 times too high?",
+  "a": "No. Each measure is repeated only by the other joins. In this lab refunds were 2.02 times too high."
+ },
+ {
+  "id": "SP-04-04",
+  "module": "SP-04",
+  "type": "Trap",
+  "q": "Does a broadcast join avoid fan-out?",
+  "a": "No. It avoids a shuffle. The matching rows are the same."
+ },
+ {
+  "id": "SP-04-05",
+  "module": "SP-04",
+  "type": "Trap",
+  "q": "SUM(DISTINCT amount) over a million lines priced $100 returns what?",
+  "a": "$100. It removes equal values, not duplicated rows."
+ },
+ {
+  "id": "SP-04-06",
+  "module": "SP-04",
+  "type": "Performance",
+  "q": "The corrected query is slower than the wrong one. Problem?",
+  "a": "No. A wrong query is not a baseline. Tune from the first correct version."
+ },
+ {
+  "id": "SP-04-07",
+  "module": "SP-04",
+  "type": "Architecture",
+  "q": "When can UNION ALL replace a join of facts?",
+  "a": "When the report only needs totals at shared dimensions. Facts are stacked, so no row can multiply another."
+ },
+ {
+  "id": "SP-04-08",
+  "module": "SP-04",
+  "type": "Recovery",
+  "q": "First action when a published number is found to be wrong?",
+  "a": "Tell the owner and flag or stop the output. Then diagnose, correct, restate and add a test."
+ },
+ {
+  "id": "SP-04-09",
+  "module": "SP-04",
+  "type": "Diagnosis",
+  "q": "Open-ended SCD2 rows for 1% of customers. Effect on sales?",
+  "a": "Those customers' later sales match two versions, so about 1% extra. Small enough to look plausible."
+ },
+ {
+  "id": "SP-04-10",
+  "module": "SP-04",
+  "type": "Architecture",
+  "q": "A cheap production alarm for fan-out?",
+  "a": "Monitor output rows divided by input rows for each join, plus a uniqueness assertion on the declared grain."
+ },
+ {
+  "id": "SP-05-01",
+  "module": "SP-05",
+  "type": "Plan",
+  "q": "What does Exchange SinglePartition mean?",
+  "a": "All rows go to one task. Expected for a few pre-aggregated rows, a serious limit for raw rows."
+ },
+ {
+  "id": "SP-05-02",
+  "module": "SP-05",
+  "type": "Mechanism",
+  "q": "Why does a global SUM scale and a global ROW_NUMBER not?",
+  "a": "Sums combine from partial results. A row's rank depends on all rows before it, so a plain plan orders them in one place."
+ },
+ {
+  "id": "SP-05-03",
+  "module": "SP-05",
+  "type": "Trap",
+  "q": "Is adding PARTITION BY region a valid fix for a company-wide rank?",
+  "a": "No. It changes the result to rank within region."
+ },
+ {
+  "id": "SP-05-04",
+  "module": "SP-05",
+  "type": "Mechanism",
+  "q": "coalesce(1) versus repartition(1) after an expensive transform?",
+  "a": "coalesce adds no shuffle, so the transform also runs in one task. repartition(1) shuffles but keeps the transform parallel."
+ },
+ {
+  "id": "SP-05-05",
+  "module": "SP-05",
+  "type": "Performance",
+  "q": "Best plan for the top 100 rows?",
+  "a": "TakeOrderedAndProject: each task keeps 100 rows, and those are merged."
+ },
+ {
+  "id": "SP-05-06",
+  "module": "SP-05",
+  "type": "Diagnosis",
+  "q": "A 20 GB .csv.gz is read by one task. Why, and what do you do?",
+  "a": "Gzip isn't splittable. Ask for many smaller files, or convert once to Parquet."
+ },
+ {
+  "id": "SP-05-07",
+  "module": "SP-05",
+  "type": "Trap",
+  "q": "Is gzip-compressed Parquet unsplittable too?",
+  "a": "No. Compression is applied within column chunks, so row groups can be read independently."
+ },
+ {
+  "id": "SP-05-08",
+  "module": "SP-05",
+  "type": "Correctness",
+  "q": "What must the ORDER BY contain for a reproducible distributed rank?",
+  "a": "A unique tie-breaker. Without it, equal rows can swap ranks between runs."
+ },
+ {
+  "id": "SP-05-09",
+  "module": "SP-05",
+  "type": "Trade-off",
+  "q": "When do you keep the single-task window?",
+  "a": "When the data is small and stable enough that one task finishes comfortably. The redesign costs extra scans and shuffles."
+ },
+ {
+  "id": "SP-05-10",
+  "module": "SP-05",
+  "type": "Failure",
+  "q": "Why persist the range-partitioned data before counting and ranking?",
+  "a": "Boundaries come from sampling. Two evaluations over changing input can disagree and make the offsets wrong."
+ },
+ {
+  "id": "SQL-24-01",
+  "module": "SQL-24",
+  "type": "Trap",
+  "q": "Source and target totals are equal. What have you proven?",
+  "a": "Only that the differences sum to zero. Missing, extra and wrong amounts may offset."
+ },
+ {
+  "id": "SQL-24-02",
+  "module": "SQL-24",
+  "type": "Code",
+  "q": "WHERE p.amt <> s.amt after a full join: what is lost?",
+  "a": "Every row missing on one side, since comparing with NULL gives NULL. Use IS DISTINCT FROM."
+ },
+ {
+  "id": "SQL-24-03",
+  "module": "SQL-24",
+  "type": "Definition",
+  "q": "Net versus gross difference?",
+  "a": "Net is the signed sum, gross is the sum of absolute values. Large gross with zero net means offsetting errors."
+ },
+ {
+  "id": "SQL-24-04",
+  "module": "SQL-24",
+  "type": "Trap",
+  "q": "Counts match, but one key is missing. How?",
+  "a": "Another key is duplicated. Test uniqueness and anti-join in both directions."
+ },
+ {
+  "id": "SQL-24-05",
+  "module": "SQL-24",
+  "type": "Scenario",
+  "q": "A payment has no settlement one day later. Incident?",
+  "a": "Not if the processor normally takes two days. Classify by age against the expected lag."
+ },
+ {
+  "id": "SQL-24-06",
+  "module": "SQL-24",
+  "type": "Performance",
+  "q": "Compare two billion-row tables cheaply.",
+  "a": "Per-bucket counts and hash sums, then row-level comparison only in buckets that differ."
+ },
+ {
+  "id": "SQL-24-07",
+  "module": "SQL-24",
+  "type": "Trade-off",
+  "q": "Why do per-row tolerances need an aggregate limit?",
+  "a": "Small one-directional differences accumulate. Each passes; the sum is material."
+ },
+ {
+  "id": "SQL-24-08",
+  "module": "SQL-24",
+  "type": "Architecture",
+  "q": "Where should the quality gate sit?",
+  "a": "Between writing and publishing: write to a staging version, validate, then swap or tag it as current."
+ },
+ {
+  "id": "SQL-24-09",
+  "module": "SQL-24",
+  "type": "Trap",
+  "q": "Why group settlements before joining?",
+  "a": "Split settlements are many rows per order. A direct join repeats the payment amount."
+ },
+ {
+  "id": "SQL-24-10",
+  "module": "SQL-24",
+  "type": "Recovery",
+  "q": "A gate has been silent for a year. Reassuring?",
+  "a": "Not by itself. Inject a known failure; confirm it examines rows and fires."
+ },
+ {
+  "id": "BI-01-01",
+  "module": "BI-01",
+  "type": "Trap",
+  "q": "Why is the average of regional AOVs wrong?",
+  "a": "It weights regions equally regardless of order count. Divide total sales by total orders."
+ },
+ {
+  "id": "BI-01-02",
+  "module": "BI-01",
+  "type": "Definition",
+  "q": "Activity-based versus cohort-based net sales?",
+  "a": "Activity subtracts refunds issued in the period. Cohort subtracts refunds belonging to the period's sales, whenever issued, so past periods keep changing."
+ },
+ {
+  "id": "BI-01-03",
+  "module": "BI-01",
+  "type": "Trap",
+  "q": "Customers by region add up to more than total customers. Error?",
+  "a": "No. Distinct counts are nonadditive; one customer can buy in two regions. The total must be computed on its own."
+ },
+ {
+  "id": "BI-01-04",
+  "module": "BI-01",
+  "type": "Scenario",
+  "q": "Category totals exceed company sales by exactly one product's sales. Cause?",
+  "a": "That product is in two categories and is counted fully in both."
+ },
+ {
+  "id": "BI-01-05",
+  "module": "BI-01",
+  "type": "Architecture",
+  "q": "What is a golden dataset?",
+  "a": "A tiny input with hand-checked answers that runs in CI. A metric change that moves a known answer fails the build."
+ },
+ {
+  "id": "BI-01-06",
+  "module": "BI-01",
+  "type": "Diagnosis",
+  "q": "The latest month's refund rate looks unusually low. Why be careful?",
+  "a": "The cohort is immature: refunds arrive later. Compare at equal age."
+ },
+ {
+  "id": "BI-01-07",
+  "module": "BI-01",
+  "type": "Trade-off",
+  "q": "Pre-aggregate distinct counts?",
+  "a": "Exact counts don't roll up. Store a mergeable sketch and accept a known error, or compute from detail."
+ },
+ {
+  "id": "BI-01-08",
+  "module": "BI-01",
+  "type": "Trap",
+  "q": "A filter on refund reason leaves the sales tile unchanged. What must the page do?",
+  "a": "Say so. Otherwise the reader divides filtered refunds by unfiltered sales."
+ },
+ {
+  "id": "BI-01-09",
+  "module": "BI-01",
+  "type": "Follow-up",
+  "q": "The dashboard equals the warehouse. Is it correct?",
+  "a": "It is consistent. Correctness needs an independent expected value."
+ },
+ {
+  "id": "BI-01-10",
+  "module": "BI-01",
+  "type": "Trap",
+  "q": "What does a dual-axis chart risk?",
+  "a": "The scales are arbitrary, so apparent correlation and crossings are created by the author. Use two aligned charts or an index."
+ }
+]

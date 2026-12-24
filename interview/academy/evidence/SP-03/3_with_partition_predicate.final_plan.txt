@@ -1,0 +1,101 @@
+== Physical Plan ==
+AdaptiveSparkPlan (16)
++- == Final Plan ==
+   ResultQueryStage (10)
+   +- * HashAggregate (9)
+      +- AQEShuffleRead (8), coalesced
+         +- ShuffleQueryStage (7), Statistics(sizeInBytes=560.0 B, rowCount=10)
+            +- Exchange (6)
+               +- * HashAggregate (5)
+                  +- * Project (4)
+                     +- * Filter (3)
+                        +- * ColumnarToRow (2)
+                           +- Scan parquet  (1)
++- == Initial Plan ==
+   HashAggregate (15)
+   +- Exchange (14)
+      +- HashAggregate (13)
+         +- Project (12)
+            +- Filter (11)
+               +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [4]: [event_ts#14, user_id#15L, amount#16, event_date#18]
+Batched: true
+Location: InMemoryFileIndex [file:/.../sp03_events]
+PartitionFilters: [isnotnull(event_date#18), (event_date#18 = 2026-02-14)]
+PushedFilters: [IsNotNull(event_ts), GreaterThanOrEqual(event_ts,2026-02-14 00:00:00.0), LessThan(event_ts,2026-02-15 00:00:00.0)]
+ReadSchema: struct<event_ts:timestamp,user_id:bigint,amount:decimal(10,2)>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [4]: [event_ts#14, user_id#15L, amount#16, event_date#18]
+
+(3) Filter [codegen id : 1]
+Input [4]: [event_ts#14, user_id#15L, amount#16, event_date#18]
+Condition : ((isnotnull(event_ts#14) AND (event_ts#14 >= 2026-02-14 00:00:00)) AND (event_ts#14 < 2026-02-15 00:00:00))
+
+(4) Project [codegen id : 1]
+Output [2]: [amount#16, (user_id#15L % 10) AS _groupingexpression#339L]
+Input [4]: [event_ts#14, user_id#15L, amount#16, event_date#18]
+
+(5) HashAggregate [codegen id : 1]
+Input [2]: [amount#16, _groupingexpression#339L]
+Keys [1]: [_groupingexpression#339L]
+Functions [2]: [partial_count(1), partial_sum(amount#16)]
+Aggregate Attributes [3]: [count#340L, sum#341, isEmpty#342]
+Results [4]: [_groupingexpression#339L, count#343L, sum#344, isEmpty#345]
+
+(6) Exchange
+Input [4]: [_groupingexpression#339L, count#343L, sum#344, isEmpty#345]
+Arguments: hashpartitioning(_groupingexpression#339L, 8), ENSURE_REQUIREMENTS, [plan_id=1131]
+
+(7) ShuffleQueryStage
+Output [4]: [_groupingexpression#339L, count#343L, sum#344, isEmpty#345]
+Arguments: 0
+
+(8) AQEShuffleRead
+Input [4]: [_groupingexpression#339L, count#343L, sum#344, isEmpty#345]
+Arguments: coalesced
+
+(9) HashAggregate [codegen id : 2]
+Input [4]: [_groupingexpression#339L, count#343L, sum#344, isEmpty#345]
+Keys [1]: [_groupingexpression#339L]
+Functions [2]: [count(1), sum(amount#16)]
+Aggregate Attributes [2]: [count(1)#337L, sum(amount#16)#338]
+Results [3]: [_groupingexpression#339L AS bucket#334L, count(1)#337L AS n#335L, sum(amount#16)#338 AS amt#336]
+
+(10) ResultQueryStage
+Output [3]: [bucket#334L, n#335L, amt#336]
+Arguments: 1
+
+(11) Filter
+Input [4]: [event_ts#14, user_id#15L, amount#16, event_date#18]
+Condition : ((isnotnull(event_ts#14) AND (event_ts#14 >= 2026-02-14 00:00:00)) AND (event_ts#14 < 2026-02-15 00:00:00))
+
+(12) Project
+Output [2]: [amount#16, (user_id#15L % 10) AS _groupingexpression#339L]
+Input [4]: [event_ts#14, user_id#15L, amount#16, event_date#18]
+
+(13) HashAggregate
+Input [2]: [amount#16, _groupingexpression#339L]
+Keys [1]: [_groupingexpression#339L]
+Functions [2]: [partial_count(1), partial_sum(amount#16)]
+Aggregate Attributes [3]: [count#340L, sum#341, isEmpty#342]
+Results [4]: [_groupingexpression#339L, count#343L, sum#344, isEmpty#345]
+
+(14) Exchange
+Input [4]: [_groupingexpression#339L, count#343L, sum#344, isEmpty#345]
+Arguments: hashpartitioning(_groupingexpression#339L, 8), ENSURE_REQUIREMENTS, [plan_id=1107]
+
+(15) HashAggregate
+Input [4]: [_groupingexpression#339L, count#343L, sum#344, isEmpty#345]
+Keys [1]: [_groupingexpression#339L]
+Functions [2]: [count(1), sum(amount#16)]
+Aggregate Attributes [2]: [count(1)#337L, sum(amount#16)#338]
+Results [3]: [_groupingexpression#339L AS bucket#334L, count(1)#337L AS n#335L, sum(amount#16)#338 AS amt#336]
+
+(16) AdaptiveSparkPlan
+Output [3]: [bucket#334L, n#335L, amt#336]
+Arguments: isFinalPlan=true
+

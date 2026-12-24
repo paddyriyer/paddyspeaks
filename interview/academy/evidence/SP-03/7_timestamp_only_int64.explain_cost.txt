@@ -1,0 +1,15 @@
+== Optimized Logical Plan ==
+Aggregate [_groupingexpression#911L], [_groupingexpression#911L AS bucket#906L, count(1) AS n#907L, sum(amount#10) AS amt#908], Statistics(sizeInBytes=299.8 MiB)
++- Project [amount#10, (user_id#9L % 10) AS _groupingexpression#911L], Statistics(sizeInBytes=179.9 MiB)
+   +- Filter (isnotnull(event_ts#8) AND ((event_ts#8 >= 2026-02-14 00:00:00) AND (event_ts#8 < 2026-02-15 00:00:00))), Statistics(sizeInBytes=479.6 MiB)
+      +- Relation [event_id#7L,event_ts#8,user_id#9L,amount#10,payload#11,event_date#12] parquet, Statistics(sizeInBytes=479.6 MiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[_groupingexpression#911L], functions=[count(1), sum(amount#10)], output=[bucket#906L, n#907L, amt#908])
+   +- Exchange hashpartitioning(_groupingexpression#911L, 8), ENSURE_REQUIREMENTS, [plan_id=4260]
+      +- HashAggregate(keys=[_groupingexpression#911L], functions=[partial_count(1), partial_sum(amount#10)], output=[_groupingexpression#911L, count#915L, sum#916, isEmpty#917])
+         +- Project [amount#10, (user_id#9L % 10) AS _groupingexpression#911L]
+            +- Filter ((isnotnull(event_ts#8) AND (event_ts#8 >= 2026-02-14 00:00:00)) AND (event_ts#8 < 2026-02-15 00:00:00))
+               +- FileScan parquet [event_ts#8,user_id#9L,amount#10,event_date#12] Batched: true, DataFilters: [isnotnull(event_ts#8), (event_ts#8 >= 2026-02-14 00:00:00), (event_ts#8 < 2026-02-15 00:00:00)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../sp03_micros], PartitionFilters: [], PushedFilters: [IsNotNull(event_ts), GreaterThanOrEqual(event_ts,2026-02-14 00:00:00.0), LessThan(event_ts,2026-..., ReadSchema: struct<event_ts:timestamp,user_id:bigint,amount:decimal(10,2)>
+

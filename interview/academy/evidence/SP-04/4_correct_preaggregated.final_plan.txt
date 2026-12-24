@@ -1,0 +1,435 @@
+== Physical Plan ==
+AdaptiveSparkPlan (74)
++- == Final Plan ==
+   ResultQueryStage (46)
+   +- * HashAggregate (45)
+      +- ShuffleQueryStage (44), Statistics(sizeInBytes=320.0 B, rowCount=4)
+         +- Exchange (43)
+            +- * HashAggregate (42)
+               +- * Project (41)
+                  +- * BroadcastHashJoin Inner BuildRight (40)
+                     :- * Project (27)
+                     :  +- * BroadcastHashJoin LeftOuter BuildRight (26)
+                     :     :- * Project (15)
+                     :     :  +- * BroadcastHashJoin LeftOuter BuildRight (14)
+                     :     :     :- * Filter (3)
+                     :     :     :  +- * ColumnarToRow (2)
+                     :     :     :     +- Scan parquet  (1)
+                     :     :     +- BroadcastQueryStage (13), Statistics(sizeInBytes=71.6 MiB, rowCount=1.00E+6)
+                     :     :        +- BroadcastExchange (12)
+                     :     :           +- * HashAggregate (11)
+                     :     :              +- AQEShuffleRead (10), coalesced
+                     :     :                 +- ShuffleQueryStage (9), Statistics(sizeInBytes=22.9 MiB, rowCount=1.00E+6)
+                     :     :                    +- Exchange (8)
+                     :     :                       +- * HashAggregate (7)
+                     :     :                          +- * Filter (6)
+                     :     :                             +- * ColumnarToRow (5)
+                     :     :                                +- Scan parquet  (4)
+                     :     +- BroadcastQueryStage (25), Statistics(sizeInBytes=71.6 MiB, rowCount=1.00E+6)
+                     :        +- BroadcastExchange (24)
+                     :           +- * HashAggregate (23)
+                     :              +- AQEShuffleRead (22), coalesced
+                     :                 +- ShuffleQueryStage (21), Statistics(sizeInBytes=45.8 MiB, rowCount=1.00E+6)
+                     :                    +- Exchange (20)
+                     :                       +- * HashAggregate (19)
+                     :                          +- * Filter (18)
+                     :                             +- * ColumnarToRow (17)
+                     :                                +- Scan parquet  (16)
+                     +- BroadcastQueryStage (39), Statistics(sizeInBytes=64.1 MiB, rowCount=2.00E+4)
+                        +- BroadcastExchange (38)
+                           +- * Project (37)
+                              +- * Filter (36)
+                                 +- Window (35)
+                                    +- * Sort (34)
+                                       +- AQEShuffleRead (33), coalesced
+                                          +- ShuffleQueryStage (32), Statistics(sizeInBytes=625.0 KiB, rowCount=2.00E+4)
+                                             +- Exchange (31)
+                                                +- * Filter (30)
+                                                   +- * ColumnarToRow (29)
+                                                      +- Scan parquet  (28)
++- == Initial Plan ==
+   HashAggregate (73)
+   +- Exchange (72)
+      +- HashAggregate (71)
+         +- Project (70)
+            +- BroadcastHashJoin Inner BuildRight (69)
+               :- Project (61)
+               :  +- BroadcastHashJoin LeftOuter BuildRight (60)
+               :     :- Project (54)
+               :     :  +- BroadcastHashJoin LeftOuter BuildRight (53)
+               :     :     :- Filter (47)
+               :     :     :  +- Scan parquet  (1)
+               :     :     +- BroadcastExchange (52)
+               :     :        +- HashAggregate (51)
+               :     :           +- Exchange (50)
+               :     :              +- HashAggregate (49)
+               :     :                 +- Filter (48)
+               :     :                    +- Scan parquet  (4)
+               :     +- BroadcastExchange (59)
+               :        +- HashAggregate (58)
+               :           +- Exchange (57)
+               :              +- HashAggregate (56)
+               :                 +- Filter (55)
+               :                    +- Scan parquet  (16)
+               +- BroadcastExchange (68)
+                  +- Project (67)
+                     +- Filter (66)
+                        +- Window (65)
+                           +- Sort (64)
+                              +- Exchange (63)
+                                 +- Filter (62)
+                                    +- Scan parquet  (28)
+
+
+(1) Scan parquet 
+Output [4]: [line_id#0L, customer_id#1L, order_date#2, amount#3]
+Batched: true
+Location: InMemoryFileIndex [file:/.../sp04_line]
+PushedFilters: [IsNotNull(customer_id), IsNotNull(order_date)]
+ReadSchema: struct<line_id:bigint,customer_id:bigint,order_date:date,amount:decimal(12,2)>
+
+(2) ColumnarToRow [codegen id : 8]
+Input [4]: [line_id#0L, customer_id#1L, order_date#2, amount#3]
+
+(3) Filter [codegen id : 8]
+Input [4]: [line_id#0L, customer_id#1L, order_date#2, amount#3]
+Condition : (isnotnull(customer_id#1L) AND isnotnull(order_date#2))
+
+(4) Scan parquet 
+Output [2]: [line_id#4L, qty#6]
+Batched: true
+Location: InMemoryFileIndex [file:/.../sp04_ship]
+PushedFilters: [IsNotNull(line_id)]
+ReadSchema: struct<line_id:bigint,qty:int>
+
+(5) ColumnarToRow [codegen id : 1]
+Input [2]: [line_id#4L, qty#6]
+
+(6) Filter [codegen id : 1]
+Input [2]: [line_id#4L, qty#6]
+Condition : isnotnull(line_id#4L)
+
+(7) HashAggregate [codegen id : 1]
+Input [2]: [line_id#4L, qty#6]
+Keys [1]: [line_id#4L]
+Functions [1]: [partial_sum(qty#6)]
+Aggregate Attributes [1]: [sum#683L]
+Results [2]: [line_id#4L, sum#684L]
+
+(8) Exchange
+Input [2]: [line_id#4L, sum#684L]
+Arguments: hashpartitioning(line_id#4L, 8), ENSURE_REQUIREMENTS, [plan_id=6675]
+
+(9) ShuffleQueryStage
+Output [2]: [line_id#4L, sum#684L]
+Arguments: 0
+
+(10) AQEShuffleRead
+Input [2]: [line_id#4L, sum#684L]
+Arguments: coalesced
+
+(11) HashAggregate [codegen id : 4]
+Input [2]: [line_id#4L, sum#684L]
+Keys [1]: [line_id#4L]
+Functions [1]: [sum(qty#6)]
+Aggregate Attributes [1]: [sum(qty#6)#668L]
+Results [2]: [line_id#4L, sum(qty#6)#668L AS qty#657L]
+
+(12) BroadcastExchange
+Input [2]: [line_id#4L, qty#657L]
+Arguments: HashedRelationBroadcastMode(List(input[0, bigint, true]),false), [plan_id=6850]
+
+(13) BroadcastQueryStage
+Output [2]: [line_id#4L, qty#657L]
+Arguments: 3
+
+(14) BroadcastHashJoin [codegen id : 8]
+Left keys [1]: [line_id#0L]
+Right keys [1]: [line_id#4L]
+Join type: LeftOuter
+Join condition: None
+
+(15) Project [codegen id : 8]
+Output [5]: [line_id#0L, customer_id#1L, order_date#2, amount#3, qty#657L]
+Input [6]: [line_id#0L, customer_id#1L, order_date#2, amount#3, line_id#4L, qty#657L]
+
+(16) Scan parquet 
+Output [2]: [line_id#7L, refund_amount#9]
+Batched: true
+Location: InMemoryFileIndex [file:/.../sp04_refund]
+PushedFilters: [IsNotNull(line_id)]
+ReadSchema: struct<line_id:bigint,refund_amount:decimal(12,2)>
+
+(17) ColumnarToRow [codegen id : 2]
+Input [2]: [line_id#7L, refund_amount#9]
+
+(18) Filter [codegen id : 2]
+Input [2]: [line_id#7L, refund_amount#9]
+Condition : isnotnull(line_id#7L)
+
+(19) HashAggregate [codegen id : 2]
+Input [2]: [line_id#7L, refund_amount#9]
+Keys [1]: [line_id#7L]
+Functions [1]: [partial_sum(refund_amount#9)]
+Aggregate Attributes [2]: [sum#685, isEmpty#686]
+Results [3]: [line_id#7L, sum#687, isEmpty#688]
+
+(20) Exchange
+Input [3]: [line_id#7L, sum#687, isEmpty#688]
+Arguments: hashpartitioning(line_id#7L, 8), ENSURE_REQUIREMENTS, [plan_id=6699]
+
+(21) ShuffleQueryStage
+Output [3]: [line_id#7L, sum#687, isEmpty#688]
+Arguments: 1
+
+(22) AQEShuffleRead
+Input [3]: [line_id#7L, sum#687, isEmpty#688]
+Arguments: coalesced
+
+(23) HashAggregate [codegen id : 7]
+Input [3]: [line_id#7L, sum#687, isEmpty#688]
+Keys [1]: [line_id#7L]
+Functions [1]: [sum(refund_amount#9)]
+Aggregate Attributes [1]: [sum(refund_amount#9)#669]
+Results [2]: [line_id#7L, sum(refund_amount#9)#669 AS refund_amount#658]
+
+(24) BroadcastExchange
+Input [2]: [line_id#7L, refund_amount#658]
+Arguments: HashedRelationBroadcastMode(List(input[0, bigint, true]),false), [plan_id=7050]
+
+(25) BroadcastQueryStage
+Output [2]: [line_id#7L, refund_amount#658]
+Arguments: 5
+
+(26) BroadcastHashJoin [codegen id : 8]
+Left keys [1]: [line_id#0L]
+Right keys [1]: [line_id#7L]
+Join type: LeftOuter
+Join condition: None
+
+(27) Project [codegen id : 8]
+Output [5]: [customer_id#1L, order_date#2, amount#3, qty#657L, refund_amount#658]
+Input [7]: [line_id#0L, customer_id#1L, order_date#2, amount#3, qty#657L, line_id#7L, refund_amount#658]
+
+(28) Scan parquet 
+Output [3]: [customer_id#10L, valid_from#12, valid_to#13]
+Batched: true
+Location: InMemoryFileIndex [file:/.../sp04_cust]
+PushedFilters: [IsNotNull(customer_id)]
+ReadSchema: struct<customer_id:bigint,valid_from:date,valid_to:date>
+
+(29) ColumnarToRow [codegen id : 3]
+Input [3]: [customer_id#10L, valid_from#12, valid_to#13]
+
+(30) Filter [codegen id : 3]
+Input [3]: [customer_id#10L, valid_from#12, valid_to#13]
+Condition : isnotnull(customer_id#10L)
+
+(31) Exchange
+Input [3]: [customer_id#10L, valid_from#12, valid_to#13]
+Arguments: hashpartitioning(customer_id#10L, 8), ENSURE_REQUIREMENTS, [plan_id=6721]
+
+(32) ShuffleQueryStage
+Output [3]: [customer_id#10L, valid_from#12, valid_to#13]
+Arguments: 2
+
+(33) AQEShuffleRead
+Input [3]: [customer_id#10L, valid_from#12, valid_to#13]
+Arguments: coalesced
+
+(34) Sort [codegen id : 5]
+Input [3]: [customer_id#10L, valid_from#12, valid_to#13]
+Arguments: [customer_id#10L ASC NULLS FIRST, valid_from#12 ASC NULLS FIRST], false, 0
+
+(35) Window
+Input [3]: [customer_id#10L, valid_from#12, valid_to#13]
+Arguments: [lead(valid_from#12, 1, null) windowspecdefinition(customer_id#10L, valid_from#12 ASC NULLS FIRST, specifiedwindowframe(RowFrame, 1, 1)) AS _we0#667], [customer_id#10L], [valid_from#12 ASC NULLS FIRST]
+
+(36) Filter [codegen id : 6]
+Input [4]: [customer_id#10L, valid_from#12, valid_to#13, _we0#667]
+Condition : isnotnull(valid_from#12)
+
+(37) Project [codegen id : 6]
+Output [3]: [customer_id#10L, valid_from#12, least(valid_to#13, coalesce(_we0#667, 9999-12-31)) AS valid_to#666]
+Input [4]: [customer_id#10L, valid_from#12, valid_to#13, _we0#667]
+
+(38) BroadcastExchange
+Input [3]: [customer_id#10L, valid_from#12, valid_to#666]
+Arguments: HashedRelationBroadcastMode(List(input[0, bigint, true]),false), [plan_id=6962]
+
+(39) BroadcastQueryStage
+Output [3]: [customer_id#10L, valid_from#12, valid_to#666]
+Arguments: 4
+
+(40) BroadcastHashJoin [codegen id : 8]
+Left keys [1]: [customer_id#1L]
+Right keys [1]: [customer_id#10L]
+Join type: Inner
+Join condition: ((order_date#2 >= valid_from#12) AND (order_date#2 < valid_to#666))
+
+(41) Project [codegen id : 8]
+Output [3]: [amount#3, qty#657L, refund_amount#658]
+Input [8]: [customer_id#1L, order_date#2, amount#3, qty#657L, refund_amount#658, customer_id#10L, valid_from#12, valid_to#666]
+
+(42) HashAggregate [codegen id : 8]
+Input [3]: [amount#3, qty#657L, refund_amount#658]
+Keys: []
+Functions [3]: [partial_sum(amount#3), partial_sum(refund_amount#658), partial_sum(qty#657L)]
+Aggregate Attributes [5]: [sum#673, isEmpty#674, sum#675, isEmpty#676, sum#677L]
+Results [5]: [sum#678, isEmpty#679, sum#680, isEmpty#681, sum#682L]
+
+(43) Exchange
+Input [5]: [sum#678, isEmpty#679, sum#680, isEmpty#681, sum#682L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=7229]
+
+(44) ShuffleQueryStage
+Output [5]: [sum#678, isEmpty#679, sum#680, isEmpty#681, sum#682L]
+Arguments: 6
+
+(45) HashAggregate [codegen id : 9]
+Input [5]: [sum#678, isEmpty#679, sum#680, isEmpty#681, sum#682L]
+Keys: []
+Functions [3]: [sum(amount#3), sum(refund_amount#658), sum(qty#657L)]
+Aggregate Attributes [3]: [sum(amount#3)#670, sum(refund_amount#658)#671, sum(qty#657L)#672L]
+Results [3]: [sum(amount#3)#670 AS sales#659, sum(refund_amount#658)#671 AS refunds#660, sum(qty#657L)#672L AS qty#661L]
+
+(46) ResultQueryStage
+Output [3]: [sales#659, refunds#660, qty#661L]
+Arguments: 7
+
+(47) Filter
+Input [4]: [line_id#0L, customer_id#1L, order_date#2, amount#3]
+Condition : (isnotnull(customer_id#1L) AND isnotnull(order_date#2))
+
+(48) Filter
+Input [2]: [line_id#4L, qty#6]
+Condition : isnotnull(line_id#4L)
+
+(49) HashAggregate
+Input [2]: [line_id#4L, qty#6]
+Keys [1]: [line_id#4L]
+Functions [1]: [partial_sum(qty#6)]
+Aggregate Attributes [1]: [sum#683L]
+Results [2]: [line_id#4L, sum#684L]
+
+(50) Exchange
+Input [2]: [line_id#4L, sum#684L]
+Arguments: hashpartitioning(line_id#4L, 8), ENSURE_REQUIREMENTS, [plan_id=6585]
+
+(51) HashAggregate
+Input [2]: [line_id#4L, sum#684L]
+Keys [1]: [line_id#4L]
+Functions [1]: [sum(qty#6)]
+Aggregate Attributes [1]: [sum(qty#6)#668L]
+Results [2]: [line_id#4L, sum(qty#6)#668L AS qty#657L]
+
+(52) BroadcastExchange
+Input [2]: [line_id#4L, qty#657L]
+Arguments: HashedRelationBroadcastMode(List(input[0, bigint, true]),false), [plan_id=6588]
+
+(53) BroadcastHashJoin
+Left keys [1]: [line_id#0L]
+Right keys [1]: [line_id#4L]
+Join type: LeftOuter
+Join condition: None
+
+(54) Project
+Output [5]: [line_id#0L, customer_id#1L, order_date#2, amount#3, qty#657L]
+Input [6]: [line_id#0L, customer_id#1L, order_date#2, amount#3, line_id#4L, qty#657L]
+
+(55) Filter
+Input [2]: [line_id#7L, refund_amount#9]
+Condition : isnotnull(line_id#7L)
+
+(56) HashAggregate
+Input [2]: [line_id#7L, refund_amount#9]
+Keys [1]: [line_id#7L]
+Functions [1]: [partial_sum(refund_amount#9)]
+Aggregate Attributes [2]: [sum#685, isEmpty#686]
+Results [3]: [line_id#7L, sum#687, isEmpty#688]
+
+(57) Exchange
+Input [3]: [line_id#7L, sum#687, isEmpty#688]
+Arguments: hashpartitioning(line_id#7L, 8), ENSURE_REQUIREMENTS, [plan_id=6591]
+
+(58) HashAggregate
+Input [3]: [line_id#7L, sum#687, isEmpty#688]
+Keys [1]: [line_id#7L]
+Functions [1]: [sum(refund_amount#9)]
+Aggregate Attributes [1]: [sum(refund_amount#9)#669]
+Results [2]: [line_id#7L, sum(refund_amount#9)#669 AS refund_amount#658]
+
+(59) BroadcastExchange
+Input [2]: [line_id#7L, refund_amount#658]
+Arguments: HashedRelationBroadcastMode(List(input[0, bigint, true]),false), [plan_id=6594]
+
+(60) BroadcastHashJoin
+Left keys [1]: [line_id#0L]
+Right keys [1]: [line_id#7L]
+Join type: LeftOuter
+Join condition: None
+
+(61) Project
+Output [5]: [customer_id#1L, order_date#2, amount#3, qty#657L, refund_amount#658]
+Input [7]: [line_id#0L, customer_id#1L, order_date#2, amount#3, qty#657L, line_id#7L, refund_amount#658]
+
+(62) Filter
+Input [3]: [customer_id#10L, valid_from#12, valid_to#13]
+Condition : isnotnull(customer_id#10L)
+
+(63) Exchange
+Input [3]: [customer_id#10L, valid_from#12, valid_to#13]
+Arguments: hashpartitioning(customer_id#10L, 8), ENSURE_REQUIREMENTS, [plan_id=6597]
+
+(64) Sort
+Input [3]: [customer_id#10L, valid_from#12, valid_to#13]
+Arguments: [customer_id#10L ASC NULLS FIRST, valid_from#12 ASC NULLS FIRST], false, 0
+
+(65) Window
+Input [3]: [customer_id#10L, valid_from#12, valid_to#13]
+Arguments: [lead(valid_from#12, 1, null) windowspecdefinition(customer_id#10L, valid_from#12 ASC NULLS FIRST, specifiedwindowframe(RowFrame, 1, 1)) AS _we0#667], [customer_id#10L], [valid_from#12 ASC NULLS FIRST]
+
+(66) Filter
+Input [4]: [customer_id#10L, valid_from#12, valid_to#13, _we0#667]
+Condition : isnotnull(valid_from#12)
+
+(67) Project
+Output [3]: [customer_id#10L, valid_from#12, least(valid_to#13, coalesce(_we0#667, 9999-12-31)) AS valid_to#666]
+Input [4]: [customer_id#10L, valid_from#12, valid_to#13, _we0#667]
+
+(68) BroadcastExchange
+Input [3]: [customer_id#10L, valid_from#12, valid_to#666]
+Arguments: HashedRelationBroadcastMode(List(input[0, bigint, true]),false), [plan_id=6603]
+
+(69) BroadcastHashJoin
+Left keys [1]: [customer_id#1L]
+Right keys [1]: [customer_id#10L]
+Join type: Inner
+Join condition: ((order_date#2 >= valid_from#12) AND (order_date#2 < valid_to#666))
+
+(70) Project
+Output [3]: [amount#3, qty#657L, refund_amount#658]
+Input [8]: [customer_id#1L, order_date#2, amount#3, qty#657L, refund_amount#658, customer_id#10L, valid_from#12, valid_to#666]
+
+(71) HashAggregate
+Input [3]: [amount#3, qty#657L, refund_amount#658]
+Keys: []
+Functions [3]: [partial_sum(amount#3), partial_sum(refund_amount#658), partial_sum(qty#657L)]
+Aggregate Attributes [5]: [sum#673, isEmpty#674, sum#675, isEmpty#676, sum#677L]
+Results [5]: [sum#678, isEmpty#679, sum#680, isEmpty#681, sum#682L]
+
+(72) Exchange
+Input [5]: [sum#678, isEmpty#679, sum#680, isEmpty#681, sum#682L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=6608]
+
+(73) HashAggregate
+Input [5]: [sum#678, isEmpty#679, sum#680, isEmpty#681, sum#682L]
+Keys: []
+Functions [3]: [sum(amount#3), sum(refund_amount#658), sum(qty#657L)]
+Aggregate Attributes [3]: [sum(amount#3)#670, sum(refund_amount#658)#671, sum(qty#657L)#672L]
+Results [3]: [sum(amount#3)#670 AS sales#659, sum(refund_amount#658)#671 AS refunds#660, sum(qty#657L)#672L AS qty#661L]
+
+(74) AdaptiveSparkPlan
+Output [3]: [sales#659, refunds#660, qty#661L]
+Arguments: isFinalPlan=true
+

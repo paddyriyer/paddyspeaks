@@ -158,6 +158,21 @@ rounds, in Practice, Mock interview and Assessment modes.
 - Evaluator text never enters `questions.json`. Scores are the candidate's own; the
   page never pretends to grade free text.
 
+## Senior Data Engineering Academy (`/interview.app/academy/`)
+
+Read **`docs/ACADEMY.md`** before touching `interview.app/academy/` or `interview/academy/`.
+Modules for senior to principal candidates: question, follow-ups one at a time, then a
+reference built on code that ran. First batch: 11 modules; the doc holds the true status
+of the full curriculum.
+
+- **Sources are `interview/academy/`; `interview.app/academy/data/` and `decks/` are GENERATED**
+  by `python3 interview/academy/build.py --decks` (CI `--check`). Never edit them.
+- **Never type a measured number**: write a `{{SP-01:variant:metric}}` token, filled from
+  `evidence/`, which only the Spark labs write. Run Spark labs one at a time.
+- Label evidence Executed · Published · Reconstructed · Hypothetical. DuckDB results prove
+  correctness, never Spark performance; local Spark timings are not cluster timings.
+- Original practice problems, no company attribution. Answers never enter `modules.json`.
+
 ## Company Interview Loops (`/interview.app/company-loops/`)
 
 Read **`docs/COMPANY-INTERVIEW-LOOPS.md`** before touching `interview.app/company-loops/`

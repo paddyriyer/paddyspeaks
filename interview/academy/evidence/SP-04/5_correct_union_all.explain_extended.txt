@@ -1,0 +1,57 @@
+== Parsed Logical Plan ==
+'Project ['sum('sales) AS sales#964, 'sum('refunds) AS refunds#965, 'sum('qty) AS qty#966]
++- 'SubqueryAlias __auto_generated_subquery_name
+   +- 'Union false, false
+      :- 'Union false, false
+      :  :- 'Project ['line_id, 'amount AS sales#961, cast(0 as decimal(12,2)) AS refunds#962, 0 AS qty#963]
+      :  :  +- 'SubqueryAlias l
+      :  :     +- 'UnresolvedRelation [line], [], false
+      :  +- 'Project ['line_id, unresolvedalias(0), 'refund_amount, unresolvedalias(0)]
+      :     +- 'UnresolvedRelation [refund], [], false
+      +- 'Project ['line_id, unresolvedalias(0), unresolvedalias(0), 'qty]
+         +- 'UnresolvedRelation [ship], [], false
+
+== Analyzed Logical Plan ==
+sales: decimal(22,2), refunds: decimal(22,2), qty: bigint
+Aggregate [sum(sales#961) AS sales#964, sum(refunds#962) AS refunds#965, sum(qty#963) AS qty#966L]
++- SubqueryAlias __auto_generated_subquery_name
+   +- Union false, false
+      :- Union false, false
+      :  :- Project [line_id#0L, amount#3 AS sales#961, cast(0 as decimal(12,2)) AS refunds#962, 0 AS qty#963]
+      :  :  +- SubqueryAlias l
+      :  :     +- SubqueryAlias line
+      :  :        +- View (`line`, [line_id#0L, customer_id#1L, order_date#2, amount#3])
+      :  :           +- Relation [line_id#0L,customer_id#1L,order_date#2,amount#3] parquet
+      :  +- Project [line_id#7L, cast(0#967 as decimal(12,2)) AS 0#971, refund_amount#9, 0#968]
+      :     +- Project [line_id#7L, 0 AS 0#967, refund_amount#9, 0 AS 0#968]
+      :        +- SubqueryAlias refund
+      :           +- View (`refund`, [line_id#7L, refund_no#8, refund_amount#9])
+      :              +- Relation [line_id#7L,refund_no#8,refund_amount#9] parquet
+      +- Project [line_id#4L, cast(0#969 as decimal(12,2)) AS 0#972, cast(0#970 as decimal(12,2)) AS 0#973, qty#6]
+         +- Project [line_id#4L, 0 AS 0#969, 0 AS 0#970, qty#6]
+            +- SubqueryAlias ship
+               +- View (`ship`, [line_id#4L, shipment_no#5, qty#6])
+                  +- Relation [line_id#4L,shipment_no#5,qty#6] parquet
+
+== Optimized Logical Plan ==
+Aggregate [sum(sales#961) AS sales#964, sum(refunds#962) AS refunds#965, sum(qty#963) AS qty#966L]
++- Union false, false
+   :- Project [amount#3 AS sales#961, 0.00 AS refunds#962, 0 AS qty#963]
+   :  +- Relation [line_id#0L,customer_id#1L,order_date#2,amount#3] parquet
+   :- Project [0.00 AS 0#971, refund_amount#9, 0 AS 0#968]
+   :  +- Relation [line_id#7L,refund_no#8,refund_amount#9] parquet
+   +- Project [0.00 AS 0#972, 0.00 AS 0#973, qty#6]
+      +- Relation [line_id#4L,shipment_no#5,qty#6] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[sum(sales#961), sum(refunds#962), sum(qty#963)], output=[sales#964, refunds#965, qty#966L])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=7989]
+      +- HashAggregate(keys=[], functions=[partial_sum(sales#961), partial_sum(refunds#962), partial_sum(qty#963)], output=[sum#982, isEmpty#983, sum#984, isEmpty#985, sum#986L])
+         +- Union
+            :- Project [amount#3 AS sales#961, 0.00 AS refunds#962, 0 AS qty#963]
+            :  +- FileScan parquet [amount#3] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../sp04_line], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<amount:decimal(12,2)>
+            :- Project [0.00 AS 0#971, refund_amount#9, 0 AS 0#968]
+            :  +- FileScan parquet [refund_amount#9] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../sp04_refund], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<refund_amount:decimal(12,2)>
+            +- Project [0.00 AS 0#972, 0.00 AS 0#973, qty#6]
+               +- FileScan parquet [qty#6] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../sp04_ship], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<qty:int>

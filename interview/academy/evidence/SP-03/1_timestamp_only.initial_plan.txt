@@ -1,0 +1,47 @@
+== Physical Plan ==
+AdaptiveSparkPlan (7)
++- HashAggregate (6)
+   +- Exchange (5)
+      +- HashAggregate (4)
+         +- Project (3)
+            +- Filter (2)
+               +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [4]: [event_ts#14, user_id#15L, amount#16, event_date#18]
+Batched: true
+Location: InMemoryFileIndex [file:/.../sp03_events]
+PushedFilters: [IsNotNull(event_ts), GreaterThanOrEqual(event_ts,2026-02-14 00:00:00.0), LessThan(event_ts,2026-02-15 00:00:00.0)]
+ReadSchema: struct<event_ts:timestamp,user_id:bigint,amount:decimal(10,2)>
+
+(2) Filter
+Input [4]: [event_ts#14, user_id#15L, amount#16, event_date#18]
+Condition : ((isnotnull(event_ts#14) AND (event_ts#14 >= 2026-02-14 00:00:00)) AND (event_ts#14 < 2026-02-15 00:00:00))
+
+(3) Project
+Output [2]: [amount#16, (user_id#15L % 10) AS _groupingexpression#123L]
+Input [4]: [event_ts#14, user_id#15L, amount#16, event_date#18]
+
+(4) HashAggregate
+Input [2]: [amount#16, _groupingexpression#123L]
+Keys [1]: [_groupingexpression#123L]
+Functions [2]: [partial_count(1), partial_sum(amount#16)]
+Aggregate Attributes [3]: [count#124L, sum#125, isEmpty#126]
+Results [4]: [_groupingexpression#123L, count#127L, sum#128, isEmpty#129]
+
+(5) Exchange
+Input [4]: [_groupingexpression#123L, count#127L, sum#128, isEmpty#129]
+Arguments: hashpartitioning(_groupingexpression#123L, 8), ENSURE_REQUIREMENTS, [plan_id=444]
+
+(6) HashAggregate
+Input [4]: [_groupingexpression#123L, count#127L, sum#128, isEmpty#129]
+Keys [1]: [_groupingexpression#123L]
+Functions [2]: [count(1), sum(amount#16)]
+Aggregate Attributes [2]: [count(1)#121L, sum(amount#16)#122]
+Results [3]: [_groupingexpression#123L AS bucket#118L, count(1)#121L AS n#119L, sum(amount#16)#122 AS amt#120]
+
+(7) AdaptiveSparkPlan
+Output [3]: [bucket#118L, n#119L, amt#120]
+Arguments: isFinalPlan=false
+

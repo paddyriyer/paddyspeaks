@@ -1,0 +1,24 @@
+== Optimized Logical Plan ==
+Aggregate [_groupingexpression#795L], [_groupingexpression#795L AS bucket#790L, count(1) AS n#791L, sum(amount#16) AS amt#792], Statistics(sizeInBytes=129.8 GiB)
++- Project [amount#16, (user_id#15L % 10) AS _groupingexpression#795L], Statistics(sizeInBytes=77.9 GiB)
+   +- Join Inner, (event_date#18 = event_date#19), Statistics(sizeInBytes=103.8 GiB)
+      :- Project [user_id#15L, amount#16, event_date#18], Statistics(sizeInBytes=210.5 MiB)
+      :  +- Filter isnotnull(event_date#18), Statistics(sizeInBytes=481.2 MiB)
+      :     +- Relation [event_id#13L,event_ts#14,user_id#15L,amount#16,payload#17,event_date#18] parquet, Statistics(sizeInBytes=481.2 MiB)
+      +- Project [event_date#19], Statistics(sizeInBytes=505.0 B)
+         +- Filter ((isnotnull(promo_code#21) AND (promo_code#21 = VALENTINE)) AND isnotnull(event_date#19)), Statistics(sizeInBytes=1389.0 B)
+            +- Relation [event_date#19,is_promo_day#20,promo_code#21] parquet, Statistics(sizeInBytes=1389.0 B)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[_groupingexpression#795L], functions=[count(1), sum(amount#16)], output=[bucket#790L, n#791L, amt#792])
+   +- Exchange hashpartitioning(_groupingexpression#795L, 8), ENSURE_REQUIREMENTS, [plan_id=3898]
+      +- HashAggregate(keys=[_groupingexpression#795L], functions=[partial_count(1), partial_sum(amount#16)], output=[_groupingexpression#795L, count#799L, sum#800, isEmpty#801])
+         +- Project [amount#16, (user_id#15L % 10) AS _groupingexpression#795L]
+            +- BroadcastHashJoin [event_date#18], [event_date#19], Inner, BuildRight, false, false
+               :- FileScan parquet [user_id#15L,amount#16,event_date#18] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../sp03_events], PartitionFilters: [isnotnull(event_date#18)], PushedFilters: [], ReadSchema: struct<user_id:bigint,amount:decimal(10,2)>
+               +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, date, true]),false), [plan_id=3893]
+                  +- Project [event_date#19]
+                     +- Filter ((isnotnull(promo_code#21) AND (promo_code#21 = VALENTINE)) AND isnotnull(event_date#19))
+                        +- FileScan parquet [event_date#19,promo_code#21] Batched: true, DataFilters: [isnotnull(promo_code#21), (promo_code#21 = VALENTINE), isnotnull(event_date#19)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../sp03_date_v2], PartitionFilters: [], PushedFilters: [IsNotNull(promo_code), EqualTo(promo_code,VALENTINE), IsNotNull(event_date)], ReadSchema: struct<event_date:date,promo_code:string>
+

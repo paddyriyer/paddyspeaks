@@ -1,0 +1,179 @@
+[
+ {
+  "id": "DM-01",
+  "title": "Omnichannel retail: one sale, many shipments, many refunds",
+  "area": "Dimensional modeling",
+  "minutes": 60,
+  "summary": "Declare the grain, keep each process in its own fact, and survive ten changes to the requirements.",
+  "evidence": "EXECUTED on DuckDB (relational correctness only)",
+  "labs": [
+   "sql/01_retail_model.sql",
+   "sql/07_retail_star_ddl.sql",
+   "sql/06_dashboard_validation.sql"
+  ],
+  "candidate": "<p>A retailer sells online and in stores. An order can ship in several parcels, and a line can be refunded more than once, months later. The CFO wants <strong>net sales by customer region and month</strong>. The commerce team wants <strong>fulfilment speed</strong>. Both say today's dashboard is wrong and that the two teams' numbers never agree.</p><p>Sources: <code>orders</code>, <code>order_lines</code>, <code>shipments</code>, <code>shipment_lines</code>, <code>refunds</code>, <code>customers</code> (overwritten in place), <code>products</code>. Scenario volume: 40M order lines a day, data usable by 06:00, seven years of history.</p><p>Design the analytical model. Say what you would ask first.</p>",
+  "nfollow": 6,
+  "deck": "decks/dm-01.pptx"
+ },
+ {
+  "id": "SQL-03",
+  "title": "Join fan-out and historical attribution",
+  "area": "Analytical SQL",
+  "minutes": 50,
+  "summary": "Predict the row count before you run the join; pick the dimension version that was true at the time.",
+  "evidence": "EXECUTED on DuckDB (relational correctness only)",
+  "labs": [
+   "sql/01_retail_model.sql",
+   "sql/02_historical_attribution.sql",
+   "sql/03_inventory_semiadditive.sql",
+   "sql/04_cdc_latest.sql"
+  ],
+  "candidate": "<p><code>order_line(order_line_id, customer_id, order_date, amount)</code>, <code>shipment_line(shipment_id, order_line_id)</code>, <code>refund_line(refund_id, order_line_id, refund_amount)</code>, and <code>dim_customer(customer_sk, customer_id, region, valid_from, valid_to, is_current)</code>.</p><ol><li>Return gross sales, refunds and shipped quantity per order line.</li><li>Return sales by the customer's region <strong>at the time of the order</strong>, and by the <strong>current</strong> region.</li></ol><p>C1 moved from West to East on 2026-03-10 and placed an order that same day. C9 has orders but no dimension row. Both reports must add up to the same company total.</p>",
+  "nfollow": 6,
+  "deck": "decks/sql-03.pptx"
+ },
+ {
+  "id": "PY-11",
+  "title": "API ingestion that survives failure",
+  "area": "Production Python",
+  "minutes": 55,
+  "summary": "Retry only what can heal, bound everything, and commit the data with its cursor.",
+  "evidence": "EXECUTED (CPython, pytest, simulated clock and transport)",
+  "labs": [
+   "python/ingest.py",
+   "python/validate.py",
+   "python/tests/test_labs.py"
+  ],
+  "candidate": "<p>A partner exposes <code>GET /orders?cursor=…</code>. Pages overlap, the service returns 429 with <code>Retry-After</code>, 5xx and timeouts, and the token sometimes expires. Your job runs every ten minutes and is occasionally killed.</p><p>Write an ingester that never loses an order and never shows one twice. Then show how you would test it without the real API.</p>",
+  "nfollow": 5,
+  "deck": "decks/py-11.pptx"
+ },
+ {
+  "id": "PY-18",
+  "title": "CDC, tombstones and the crash window",
+  "area": "Production Python",
+  "minutes": 50,
+  "summary": "Order by the source's clock, remember deletes, and make the replay harmless.",
+  "evidence": "EXECUTED (CPython, pytest; 200 random orderings; 5 crash points)",
+  "labs": [
+   "python/cdc.py",
+   "python/checkpoint.py",
+   "sql/04_cdc_latest.sql",
+   "python/tests/test_labs.py"
+  ],
+  "candidate": "<p>A change feed delivers inserts, updates and deletes. Events can repeat, arrive out of order and span batches. The target is a lakehouse table; the checkpoint is a file in object storage, so <strong>they can't share a transaction</strong>.</p><ol><li>Write the apply step.</li><li>The process can die at any line. For each point, say what is lost or duplicated, and prove it.</li></ol>",
+  "nfollow": 5,
+  "deck": "decks/py-18.pptx"
+ },
+ {
+  "id": "SP-03",
+  "title": "One day requested, ninety days read: pruning that is not there",
+  "area": "Spark forensics",
+  "minutes": 50,
+  "summary": "A filter listed in the plan is an intention. Files, bytes and scan output rows are the proof.",
+  "evidence": "EXECUTED on Spark 4.3.0, local[4], Parquet",
+  "labs": [
+   "spark/sp03_pruning.py",
+   "evidence/SP-03/EVIDENCE.md",
+   "evidence/SP-03/1_timestamp_only.final_plan.txt",
+   "evidence/SP-03/5_join_equality_filter_dpp.final_plan.txt"
+  ],
+  "candidate": "<p><code>events</code> is Parquet, partitioned by <code>event_date</code>, 90 days. This query asks for one day:</p><pre><code class=\"lang-sql\">select user_id % 10, count(*), sum(amount) from events\nwhere event_ts &gt;= timestamp'2026-02-14 00:00:00'\n  and event_ts &lt;  timestamp'2026-02-15 00:00:00'\ngroup by 1;</code></pre><pre><code>Scan parquet\nPushedFilters: [IsNotNull(event_ts), GreaterThanOrEqual(event_ts,2026-02-14 00:00:00.0), LessThan(event_ts,2026-02-15 00:00:00.0)]\nReadSchema: struct&lt;event_ts:timestamp,user_id:bigint,amount:decimal(10,2)&gt;</code></pre><p>The scan reports 90 files and 6,000,000 output rows. \"But the filter was pushed down!\" says your colleague. Explain, and fix it.</p>",
+  "nfollow": 5,
+  "deck": "decks/sp-03.pptx"
+ },
+ {
+  "id": "SP-01",
+  "title": "One task runs forever: data skew under the microscope",
+  "area": "Spark forensics",
+  "minutes": 60,
+  "summary": "Nine variants of the same join, identical answers, measured. Longest task and total compute do not move together.",
+  "evidence": "EXECUTED on Spark 4.3.0, local[4]",
+  "labs": [
+   "spark/sp01_skew.py",
+   "evidence/SP-01/EVIDENCE.md",
+   "evidence/SP-01/1_baseline_aqe_off.final_plan.txt",
+   "evidence/SP-01/4_aqe_lower_thresholds.final_plan.txt"
+  ],
+  "candidate": "<p>Sales by customer region is slow. The fact table joins <code>dim_customer</code> on <code>customer_id</code>. In the join stage:</p><div class=\"lp-table\"><table><thead><tr><th>Metric</th><th>Median task</th><th>Slowest task</th></tr></thead><tbody><tr><td>Duration</td><td>97 ms</td><td>2,710 ms</td></tr><tr><td>Shuffle read</td><td>3.1 MB</td><td>123.2 MB</td></tr><tr><td>Records read</td><td>43,671</td><td>1,847,170</td></tr></tbody></table></div><pre><code>* SortMergeJoin Inner\n:- * Sort\n:  +- Exchange hashpartitioning(customer_id, 32)\n:     +- * Filter isnotnull(customer_id)\n:        +- Scan parquet fact\n+- * Sort\n   +- Exchange hashpartitioning(customer_id, 32)\n      +- * Filter isnotnull(customer_id)\n         +- Scan parquet dim_customer</code></pre><p>What do you conclude, what else could it be, and what would you change first? A colleague proposes doubling the cluster.</p>",
+  "nfollow": 6,
+  "deck": "decks/sp-01.pptx"
+ },
+ {
+  "id": "SP-02",
+  "title": "Every task is slow: spill and memory pressure",
+  "area": "Spark forensics",
+  "minutes": 45,
+  "summary": "Too few partitions spill, too many drown in overhead, and carrying fewer bytes beats both.",
+  "evidence": "EXECUTED on Spark 4.3.0, local[4], 1 GB heap",
+  "labs": [
+   "spark/sp02_spill.py",
+   "evidence/SP-02/EVIDENCE.md"
+  ],
+  "candidate": "<p>A window function over 1.5 million wide events runs with 4 shuffle partitions on a small executor. In the window stage, median task time is 1,909 ms and the maximum is 1,924 ms. The job spilled 400.0 MB (memory) and 362.2 MB (disk).</p><ol><li>Is this skew?</li><li>Someone suggests 2,000 partitions \"to be safe\". Predict the result.</li><li>What would you do that isn't a setting?</li></ol>",
+  "nfollow": 5,
+  "deck": "decks/sp-02.pptx"
+ },
+ {
+  "id": "SP-04",
+  "title": "Fast, green and wrong: join fan-out at scale",
+  "area": "Spark forensics",
+  "minutes": 45,
+  "summary": "Read cardinality on every join node. The correct query was slower than the wrong one, and that is fine.",
+  "evidence": "EXECUTED on Spark 4.3.0, local[4]",
+  "labs": [
+   "spark/sp04_fanout.py",
+   "evidence/SP-04/EVIDENCE.md",
+   "evidence/SP-04/1_wrong_fanout.final_plan.txt"
+  ],
+  "candidate": "<p>One million order lines at $100 each. Every line has 2 shipments and 2 refunds of $10. The customer dimension is Type 2, and for 1% of customers the old version was never closed. The job finishes quickly, no task fails, and it reports:</p><div class=\"lp-table\"><table><thead><tr><th>Measure</th><th>Reported</th></tr></thead><tbody><tr><td>Sales</td><td>404000000.00</td></tr><tr><td>Refunds</td><td>40400000.00</td></tr><tr><td>Shipped quantity</td><td>4040000</td></tr></tbody></table></div><p>The ticket says \"slow, please tune\". Predict the error factor before looking at any plan. Then tell me which numbers in the Spark UI prove it.</p>",
+  "nfollow": 5,
+  "deck": "decks/sp-04.pptx"
+ },
+ {
+  "id": "SP-05",
+  "title": "Hundreds of cores, one task: lost parallelism",
+  "area": "Spark forensics",
+  "minutes": 45,
+  "summary": "Find SinglePartition, ask whether the requirement truly needs one place, and measure the redesign.",
+  "evidence": "EXECUTED on Spark 4.3.0, local[4]",
+  "labs": [
+   "spark/sp05_single_task.py",
+   "evidence/SP-05/EVIDENCE.md",
+   "evidence/SP-05/1_global_row_number.final_plan.txt"
+  ],
+  "candidate": "<p>Finance wants every sale ranked by revenue across the company: <code>row_number() over (order by revenue desc, sale_id)</code>. The cluster has hundreds of cores. The last stage has <strong>one</strong> task, which reads 3,000,000 records and takes 2,351 ms, while everything else waits.</p><pre><code>Window [row_number() …]\n+- * Sort\n   +- Exchange SinglePartition\n      +- Scan parquet</code></pre><p>Redesign it without changing the result. Then tell me when you'd <em>not</em> bother.</p>",
+  "nfollow": 5,
+  "deck": "decks/sp-05.pptx"
+ },
+ {
+  "id": "SQL-24",
+  "title": "Reconciliation when the totals already match",
+  "area": "Data quality",
+  "minutes": 40,
+  "summary": "Matching totals can hide errors that cancel out. Compare keys, classify breaks, and age them.",
+  "evidence": "EXECUTED on DuckDB and CPython",
+  "labs": [
+   "sql/05_financial_reconciliation.sql",
+   "python/reconcile.py",
+   "python/validate.py"
+  ],
+  "candidate": "<p>Payments total <strong>$315.00</strong>. The processor's settlement file also totals <strong>$315.00</strong>. Finance is ready to sign off.</p><p><code>payment(order_id, currency, amount)</code> and <code>settlement(settlement_id, order_id, currency, amount)</code>. One order can settle in several parts.</p><p>Would you sign? Write the query that decides.</p>",
+  "nfollow": 5,
+  "deck": "decks/sql-24.pptx"
+ },
+ {
+  "id": "BI-01",
+  "title": "The executive dashboard that is wrong and looks right",
+  "area": "Semantic layer and BI",
+  "minutes": 40,
+  "summary": "Every KPI needs a definition, a grain, a date role and an expected value before it needs a chart.",
+  "evidence": "EXECUTED on DuckDB (relational correctness only)",
+  "labs": [
+   "sql/06_dashboard_validation.sql"
+  ],
+  "candidate": "<p>An executive dashboard shows, for March: net sales, refund rate, average order value (AOV), active customers and sales by category. The CFO has found three things:</p><ul><li>Net sales is $195 here and $185 in the merchandising report.</li><li>AOV by region averages to $63.33, but the headline says $68.75.</li><li>Category sales add up to $345, while company sales are $275.</li></ul><p>Which numbers are wrong? Define every KPI so that this can't happen again.</p>",
+  "nfollow": 5,
+  "deck": "decks/bi-01.pptx"
+ }
+]
