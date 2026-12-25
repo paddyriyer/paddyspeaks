@@ -45,6 +45,8 @@ prefix sets the order. Then run the build and look at the page and the deck.
   no runtime for 4.3 yet. Run `lake_tables.py` afterwards. `{{cell:ID:table:row:column}}` quotes one recorded value.
 - **A check on an empty list passes.** The first Kafka ordering check had read nothing. `drain()` now fails if it reads nothing.
 - **Test the advice, too.** "Merge on a key" was in the SQL-16 text until the lab showed that Iceberg wrote the key twice.
+- **Modeling modules** (`01*-dm-*.md`) also have `### The model` (one row is, key), `**Lineage:**` and `## Complications`. Their labs are `sql/3x_dm_*` and `sql/4x_dm_*`:
+  tiny tables, a wrong query and a right one. `sql/bench_layouts.py` (DM-16) writes `evidence/DM-16/`.
 - If a "better" Spark variant is not faster, say so. CASE-02 keeps such a result on purpose.
 
 ## Two measurement traps we fell into
@@ -54,13 +56,13 @@ prefix sets the order. Then run the build and look at the page and the deck.
 - **The first spill lab did not spill where expected.** Filtering `row_number() = 1` lets Spark drop rows before
   the shuffle (`WindowGroupLimit`). The lab now uses `lag()`, which needs every row.
 
-## Curriculum status (2026-12-24)
+## Curriculum status (2026-12-25)
 
-Four batches are done; the academy is not finished. A module counts only when it has everything listed above.
+Five batches are done; the academy is not finished. A module counts only when it has everything listed above.
 
 | Area | Target | Done | Which |
 |---|---:|---:|---|
-| Dimensional modeling modules | 15 | 1 | DM-01 omnichannel retail |
+| Dimensional modeling modules | 15 | 16 | DM-01 omnichannel retail, 02 grain, 03 three kinds of fact, 04 factless, 05 conformed, 06 dates and flags, 07 change types, 08 keys, 09 late data, 10 bridges, 11 hierarchies, 12 measures, 13 Data Vault, 14 bitemporal, 15 semantic model, 16 star, snowflake or wide |
 | SQL topic decks | 25 | 12 | SQL-02 NULLs, 03 joins and fan-out, 04 windows, 05 latest record, 08 sessions, 09 funnels and cohorts, 10 as-of joins, 11 Type 2, 16 concurrent commits, 18 MERGE, 19 incremental, 24 reconciliation |
 | Python and PySpark topic decks | 25 | 12 | PY-01 GIL, 04 generators, 06 parsing, 08 identity, 09 time and money, 11 retries, 15 testing, 17 asyncio, 18 checkpoints, 20 schema changes, 21 pagination, 23 UDFs |
 | Data engineering topic decks | 25 | 10 | DE-02 plans, 05 joins, 06 skew, 07 partitions, 08 caching, 11 table formats, 12 clustering, 15 Kafka, 16 watermarks, 17 exactly once. The Spark cases also cover parts of DE-01 and DE-04 |
@@ -68,8 +70,8 @@ Four batches are done; the academy is not finished. A module counts only when it
 | Dashboard and BI | | 1 | BI-01 executive dashboard validation |
 | Integrated business cases | 25 | 5 | CASE-02 SaaS, 03 advertising, 05 banking, 13 fraud, 18 streaming media |
 | Mock interviews | 25 | 5 | SQL and modeling, Spark, Python reliability, staff design, principal incident |
-| Flashcards | 750 | 448 | `cards.json` |
-| Labs | 50 | 62 | 19 Python, 21 SQL files, 20 Spark, 2 Kafka (each case adds one Python, SQL and Spark lab) |
+| Flashcards | 750 | 598 | `cards.json` |
+| Labs | 50 | 77 | 19 Python, 35 SQL files, 1 layout benchmark, 20 Spark, 2 Kafka (each case adds one Python, SQL and Spark lab) |
 
 Not started: notebooks, printable assessment worksheets, Apache Hudi, warehouse-specific runs
 (Snowflake, BigQuery, Databricks, Trino). No cluster or warehouse account was available, so statements about those
