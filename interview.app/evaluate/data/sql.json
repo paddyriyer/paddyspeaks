@@ -17162,6 +17162,22 @@
       ],
       "answer": 1,
       "explanation": "Option B is correct because a top-down recursive CTE efficiently traverses from each manager down to all reports, assigning the ultimate manager_id at each level. This allows a single GROUP BY to aggregate total compensation per manager without expensive self-joins or multiple passes. WINDOW functions (C) cannot solve hierarchical traversal, and materializing adjacency lists (D) adds unnecessary overhead for this query pattern. Option A requires multiple joins which is inefficient for deep hierarchies."
+    },
+    {
+      "id": "sql-new-271",
+      "type": "single",
+      "topic": "BigQuery-specific with COALESCE",
+      "difficulty": "medium",
+      "added_date": "2026-12-25",
+      "prompt": "You're migrating a legacy data pipeline to BigQuery. The source system has a `transactions` table where `refund_amount` is NULL for non-refunded orders, but you need to report total revenue. The table has columns: `order_id INT64, gross_amount NUMERIC, refund_amount NUMERIC, applied_discount NUMERIC`. You write:\n\n```sql\nSELECT\n  order_id,\n  gross_amount - COALESCE(refund_amount, 0) - COALESCE(applied_discount, 0) AS net_revenue\nFROM `project.dataset.transactions`\nWHERE COALESCE(gross_amount, 0) > 0\n```\n\nHowever, your data analyst reports that some rows show negative net_revenue. After investigation, you discover that `applied_discount` can legitimately be NULL (meaning no discount applied), but in some edge cases, `gross_amount` itself is NULL. What is the most efficient BigQuery solution to handle this?",
+      "options": [
+        "Add another COALESCE for gross_amount: COALESCE(gross_amount, 0) - COALESCE(refund_amount, 0) - COALESCE(applied_discount, 0), and filter WHERE COALESCE(gross_amount, 0) > 0 to exclude edge cases",
+        "Use NULLIF to convert 0 values back to NULL: NULLIF(COALESCE(gross_amount, 0), 0) - COALESCE(refund_amount, 0) - COALESCE(applied_discount, 0)",
+        "Cast all columns to NUMERIC explicitly and use SAFE_SUBTRACT: SAFE_SUBTRACT(SAFE_SUBTRACT(CAST(gross_amount AS NUMERIC), COALESCE(refund_amount, 0)), COALESCE(applied_discount, 0))",
+        "Filter out NULL gross_amount before calculation: WHERE gross_amount IS NOT NULL, then apply COALESCE only to refund and discount columns"
+      ],
+      "answer": 3,
+      "explanation": "The root issue is that NULL gross_amount should exclude the row entirely from revenue reporting, not be coerced to 0. Option 3 correctly filters WHERE gross_amount IS NOT NULL first, preventing NULL gross_amount from being treated as 0 in arithmetic. Options 1 and 2 still permit NULL gross_amount rows through (WHERE COALESCE(gross_amount, 0) > 0 is false only if the result is \u22640, not if gross_amount was NULL). Option 4 naming is misleading but semantically correct\u2014however, option 3 is clearer and the standard BigQuery pattern."
     }
   ]
 }
