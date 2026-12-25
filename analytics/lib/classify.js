@@ -143,7 +143,7 @@ export function contentGroup(path) {
   const p = canonicalPath(path);
   if (p === '/' || p === '/index.html' || p === '/about' || p === '/resume') return 'homepage_navigation';
 
-  const SACRED = ['/bhagavad-gita', '/vishnu-sahasranama', '/lalitha-sahasranama', '/hanumanchalisa', '/rudramchamakam', '/soundarya-lahari', '/narayaneeyam', '/bhaja-govindam', '/durga-suktam', '/sri-suktam', '/purusha-suktam', '/medha-suktam', '/aditya-hridayam', '/bajrang-baan', '/sandhyavandanam', '/navagraha', '/abhirami-andhadhi', '/subramanya-bhujangam', '/rama-raksha-stotram', '/apaduddharakastotram', '/shashtikavacham', '/mahanyasam', '/amavasya-tharpanam'];
+  const SACRED = ['/bhagavad-gita', '/vishnu-sahasranama', '/lalitha-sahasranama', '/hanumanchalisa', '/rudramchamakam', '/soundarya-lahari', '/narayaneeyam', '/bhaja-govindam', '/durga-suktam', '/sri-suktam', '/purusha-suktam', '/medha-suktam', '/aditya-hridayam', '/bajrang-baan', '/sandhyavandanam', '/navagraha', '/rakshoghna-suktam', '/abhirami-andhadhi', '/subramanya-bhujangam', '/rama-raksha-stotram', '/apaduddharakastotram', '/shashtikavacham', '/mahanyasam', '/amavasya-tharpanam'];
   if (SACRED.some(s => p.startsWith(s))) return 'spirituality_sacred_texts';
 
   if (p.startsWith('/interview') || p.startsWith('/interview.app')) return 'interview_prep';
