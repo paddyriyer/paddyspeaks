@@ -6,6 +6,12 @@ clones fresh each time). CLAUDE.md points here._
 
 ## TL;DR of current state
 
+- **NEWEST (2026-12-25): Rakṣoghna Sūktam study edition** (`docs/RAKSHOGHNA-EDITION.md`), `/rakshoghna-suktam/`.
+  RV 4.4 and 10.87 complete (40 mantras, 715 words), landing page, why-we-chant with a sourced ritual table,
+  concordance, seven essays, glossary, references. Proven by `scripts/rakshoghna/check.py`, built by `build.py`
+  there (both in CI). **Open:** review by a Vedic scholar; the analytics Worker's page classifier does not know
+  the new path yet (it deploys separately, so it needs its own small PR).
+
 - **NEWEST (2026-12-24): Senior Data Engineering & Architecture Interview Academy, batches 1 to 4**
   (`docs/ACADEMY.md`). New Studio section `/interview.app/academy/`, sources in `interview/academy/`: at first 11 modules
   (1 modeling, 2 SQL, 2 Python, 5 Spark forensics, 1 dashboard), flashcards, editable decks, and labs with

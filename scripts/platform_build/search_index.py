@@ -264,6 +264,35 @@ def rudram_docs() -> tuple[list[dict], list[dict]]:
     return anuvakas, units
 
 
+def rakshoghna_docs() -> tuple[list[dict], list[dict]]:
+    """Rakṣoghna Sūktam study edition: its pages and essays (core) and one doc
+    per mantra (verses shard), from the edition's generated mantras.json."""
+    base = ROOT / "rakshoghna-suktam"
+    if not (base / "edition" / "mantras.json").exists():
+        return [], []
+    names = ["Rakshoghna Suktam", "Rakshogna Suktam", "Rakshogana Mantram"]
+    core = [doc("rakshoghna:4-4", "sacred", "Rakṣoghna Sūktam: Ṛgveda 4.4 (Kṛṇuṣva pājaḥ)", "/rakshoghna-suktam/rigveda-4-4.html",
+                subtitle="Sacred text · Vedic hymn", text="All fifteen mantras to Agni the protector, with svara, word-by-word grammar, translation, Sāyaṇa and a contemplative reading.",
+                tags=names + ["Krinushva Pajah", "Rig Veda 4.4", "Agni Suktam"], category="learn", source="rakshoghna-suktam/edition/mantras.json"),
+            doc("rakshoghna:10-87", "sacred", "Rakṣoghna Sūktam: Ṛgveda 10.87 (Rakṣohaṇaṃ vājinam)", "/rakshoghna-suktam/rigveda-10-87.html",
+                subtitle="Sacred text · Vedic hymn", text="All twenty-five mantras to Agni, slayer of rakṣas, with svara, word-by-word grammar, translation, Sāyaṇa and a contemplative reading.",
+                tags=names + ["Rakshohanam Vajinam", "Rig Veda 10.87"], category="learn", source="rakshoghna-suktam/edition/mantras.json"),
+            doc("rakshoghna:glossary", "sacred", "Glossary of the Rakṣoghna Sūktam", "/rakshoghna-suktam/glossary.html",
+                subtitle="Sacred text · Glossary", text="Agni, rakṣas, yātudhāna, satya, ṛta, manyu and more, and an index of every word in the two hymns.",
+                tags=names + ["Sanskrit glossary"], category="learn", source="rakshoghna-suktam/edition/glossary.txt")]
+    for p in sorted((base / "edition" / "pages").glob("*.txt")):
+        head = dict(l.split(": ", 1) for l in p.read_text(encoding="utf-8").split("\n---\n", 1)[0].split("\n") if ": " in l)
+        core.append(doc(f"rakshoghna:{p.stem}", "sacred", head["title"] if "Rakṣoghna" in head["title"] else f"{head['title']} (Rakṣoghna Sūktam)",
+                        f"/rakshoghna-suktam/{p.stem}.html", subtitle="Sacred text · Study", text=head["desc"], tags=names + ["Agni"],
+                        category="learn", source=f"rakshoghna-suktam/edition/pages/{p.name}"))
+    verses = []
+    for m in json.loads((base / "edition" / "mantras.json").read_text(encoding="utf-8"))["mantras"]:
+        verses.append(doc(f"rakshoghna:{m['ref'][3:]}", "verse", f"Rakṣoghna Sūktam, {m['ref']}: {m['title']}", m["url"].replace("https://paddyspeaks.com", ""),
+                          subtitle="Sacred text · Rakṣoghna Sūktam", text=m["translation"]["readable"], tags=[" ".join(m["samhita_plain"])],
+                          category="learn", source="rakshoghna-suktam/edition/mantras.json"))
+    return core, verses
+
+
 def upanishad_docs() -> tuple[list[dict], list[dict]]:
     """The Upaniṣads study editions (upanishads/): the collection pages, each
     edition, its studies (core) and one doc per analysed mantra (verses shard)."""
@@ -358,7 +387,8 @@ def build() -> dict[str, list[dict]]:
     dchapters, dverses = devi_docs()
     rchapters, rverses = rudram_docs()
     uchapters, uverses = upanishad_docs()
-    chapters, verses = chapters + dchapters + rchapters + uchapters, verses + dverses + rverses + uverses
+    kchapters, kverses = rakshoghna_docs()
+    chapters, verses = chapters + dchapters + rchapters + uchapters + kchapters, verses + dverses + rverses + uverses + kverses
     icore, questions = interview_docs()
     core = articles() + catalog_docs(cat) + design_docs() + icore + chapters + concept_docs()
     core.sort(key=lambda d: d["id"])
