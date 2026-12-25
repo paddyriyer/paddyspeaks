@@ -150,6 +150,13 @@ ok(!isBotOrg('Comcast Cable Communications', { views: 22, distinctIds: 1, newHit
 /* ── content grouping (fix I: replaces buggy CASE) ── */
 eq(contentGroup('/'), 'homepage_navigation', 'root → homepage');
 eq(contentGroup('/bhagavad-gita/chapter-1'), 'spirituality_sacred_texts', 'gita → sacred');
+for (const p of ['/rakshoghna-suktam/', '/rakshoghna-suktam/rigveda-4-4.html', '/rakshoghna-suktam/who-is-agni.html'])
+  eq(contentGroup(p), 'spirituality_sacred_texts', `${p} → sacred`);
+{ // the dashboard groups pages in its own SQL, so the path has to be there too
+  const { readFileSync } = await import('node:fs');
+  const sql = readFileSync(new URL('../worker/worker.js', import.meta.url), 'utf8');
+  ok(/OR page LIKE '\/rakshoghna-suktam\/%'[^`]*THEN 'Sacred Texts'/.test(sql), 'worker SQL: rakshoghna-suktam → Sacred Texts');
+}
 eq(contentGroup('/interview.app/evaluate/'), 'interview_prep', 'studio → interview_prep');
 eq(contentGroup('/articles/the-new-language-of-data.html'), 'data_engineering', 'data article → data_engineering');
 
