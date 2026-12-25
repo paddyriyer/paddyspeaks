@@ -1,0 +1,158 @@
+== Physical Plan ==
+AdaptiveSparkPlan (27)
++- Sort (26)
+   +- Exchange (25)
+      +- HashAggregate (24)
+         +- Exchange (23)
+            +- HashAggregate (22)
+               +- HashAggregate (21)
+                  +- HashAggregate (20)
+                     +- Project (19)
+                        +- Filter (18)
+                           +- Window (17)
+                              +- WindowGroupLimit (16)
+                                 +- Sort (15)
+                                    +- Exchange (14)
+                                       +- WindowGroupLimit (13)
+                                          +- Sort (12)
+                                             +- Project (11)
+                                                +- SortMergeJoin Inner (10)
+                                                   :- Sort (5)
+                                                   :  +- Exchange (4)
+                                                   :     +- Project (3)
+                                                   :        +- Filter (2)
+                                                   :           +- Scan parquet  (1)
+                                                   +- Sort (9)
+                                                      +- Exchange (8)
+                                                         +- Filter (7)
+                                                            +- Scan parquet  (6)
+
+
+(1) Scan parquet 
+Output [5]: [order_id#8L, customer_id#9L, amount#10, day#12, month#13]
+Batched: true
+Location: InMemoryFileIndex [file:/.../engine_ord]
+PushedFilters: [IsNotNull(customer_id)]
+ReadSchema: struct<order_id:bigint,customer_id:bigint,amount:double,day:date>
+
+(2) Filter
+Input [5]: [order_id#8L, customer_id#9L, amount#10, day#12, month#13]
+Condition : isnotnull(customer_id#9L)
+
+(3) Project
+Output [4]: [order_id#8L, customer_id#9L, amount#10, day#12]
+Input [5]: [order_id#8L, customer_id#9L, amount#10, day#12, month#13]
+
+(4) Exchange
+Input [4]: [order_id#8L, customer_id#9L, amount#10, day#12]
+Arguments: hashpartitioning(customer_id#9L, 16), ENSURE_REQUIREMENTS, [plan_id=2017]
+
+(5) Sort
+Input [4]: [order_id#8L, customer_id#9L, amount#10, day#12]
+Arguments: [customer_id#9L ASC NULLS FIRST], false, 0
+
+(6) Scan parquet 
+Output [2]: [customer_id#17L, segment#18]
+Batched: true
+Location: InMemoryFileIndex [file:/.../engine_cust]
+PushedFilters: [IsNotNull(customer_id)]
+ReadSchema: struct<customer_id:bigint,segment:string>
+
+(7) Filter
+Input [2]: [customer_id#17L, segment#18]
+Condition : isnotnull(customer_id#17L)
+
+(8) Exchange
+Input [2]: [customer_id#17L, segment#18]
+Arguments: hashpartitioning(customer_id#17L, 16), ENSURE_REQUIREMENTS, [plan_id=2018]
+
+(9) Sort
+Input [2]: [customer_id#17L, segment#18]
+Arguments: [customer_id#17L ASC NULLS FIRST], false, 0
+
+(10) SortMergeJoin
+Left keys [1]: [customer_id#9L]
+Right keys [1]: [customer_id#17L]
+Join type: Inner
+Join condition: None
+
+(11) Project
+Output [4]: [order_id#8L, amount#10, day#12, segment#18]
+Input [6]: [order_id#8L, customer_id#9L, amount#10, day#12, customer_id#17L, segment#18]
+
+(12) Sort
+Input [4]: [order_id#8L, amount#10, day#12, segment#18]
+Arguments: [order_id#8L ASC NULLS FIRST, day#12 ASC NULLS FIRST], false, 0
+
+(13) WindowGroupLimit
+Input [4]: [order_id#8L, amount#10, day#12, segment#18]
+Arguments: [order_id#8L], [day#12 ASC NULLS FIRST], row_number(), 1, Partial
+
+(14) Exchange
+Input [4]: [order_id#8L, amount#10, day#12, segment#18]
+Arguments: hashpartitioning(order_id#8L, 16), ENSURE_REQUIREMENTS, [plan_id=2027]
+
+(15) Sort
+Input [4]: [order_id#8L, amount#10, day#12, segment#18]
+Arguments: [order_id#8L ASC NULLS FIRST, day#12 ASC NULLS FIRST], false, 0
+
+(16) WindowGroupLimit
+Input [4]: [order_id#8L, amount#10, day#12, segment#18]
+Arguments: [order_id#8L], [day#12 ASC NULLS FIRST], row_number(), 1, Final
+
+(17) Window
+Input [4]: [order_id#8L, amount#10, day#12, segment#18]
+Arguments: [row_number() windowspecdefinition(order_id#8L, day#12 ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#205], [order_id#8L], [day#12 ASC NULLS FIRST]
+
+(18) Filter
+Input [5]: [order_id#8L, amount#10, day#12, segment#18, rn#205]
+Condition : (isnotnull(day#12) AND ((rn#205 = 1) AND (date_format(cast(day#12 as timestamp), yyyy-MM, Some(UTC)) = 2026-03)))
+
+(19) Project
+Output [3]: [order_id#8L, amount#10, segment#18]
+Input [5]: [order_id#8L, amount#10, day#12, segment#18, rn#205]
+
+(20) HashAggregate
+Input [3]: [order_id#8L, amount#10, segment#18]
+Keys [2]: [segment#18, order_id#8L]
+Functions [1]: [partial_sum(amount#10)]
+Aggregate Attributes [1]: [sum(amount#10)#210]
+Results [3]: [segment#18, order_id#8L, sum#212]
+
+(21) HashAggregate
+Input [3]: [segment#18, order_id#8L, sum#212]
+Keys [2]: [segment#18, order_id#8L]
+Functions [1]: [merge_sum(amount#10)]
+Aggregate Attributes [1]: [sum(amount#10)#210]
+Results [3]: [segment#18, order_id#8L, sum#212]
+
+(22) HashAggregate
+Input [3]: [segment#18, order_id#8L, sum#212]
+Keys [1]: [segment#18]
+Functions [2]: [merge_sum(amount#10), partial_count(distinct order_id#8L)]
+Aggregate Attributes [2]: [sum(amount#10)#210, count(order_id#8L)#209L]
+Results [3]: [segment#18, sum#212, count#215L]
+
+(23) Exchange
+Input [3]: [segment#18, sum#212, count#215L]
+Arguments: hashpartitioning(segment#18, 16), ENSURE_REQUIREMENTS, [plan_id=2037]
+
+(24) HashAggregate
+Input [3]: [segment#18, sum#212, count#215L]
+Keys [1]: [segment#18]
+Functions [2]: [sum(amount#10), count(distinct order_id#8L)]
+Aggregate Attributes [2]: [sum(amount#10)#210, count(order_id#8L)#209L]
+Results [3]: [segment#18, count(order_id#8L)#209L AS orders#206L, round(sum(amount#10)#210, 2) AS amount#207]
+
+(25) Exchange
+Input [3]: [segment#18, orders#206L, amount#207]
+Arguments: rangepartitioning(segment#18 ASC NULLS FIRST, 16), ENSURE_REQUIREMENTS, [plan_id=2040]
+
+(26) Sort
+Input [3]: [segment#18, orders#206L, amount#207]
+Arguments: [segment#18 ASC NULLS FIRST], true, 0
+
+(27) AdaptiveSparkPlan
+Output [3]: [segment#18, orders#206L, amount#207]
+Arguments: isFinalPlan=false
+

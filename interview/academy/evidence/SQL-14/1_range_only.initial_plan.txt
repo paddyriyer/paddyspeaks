@@ -1,0 +1,70 @@
+== Physical Plan ==
+AdaptiveSparkPlan (11)
++- HashAggregate (10)
+   +- Exchange (9)
+      +- HashAggregate (8)
+         +- Project (7)
+            +- BroadcastNestedLoopJoin Inner BuildRight (6)
+               :- Filter (2)
+               :  +- Scan parquet  (1)
+               +- BroadcastExchange (5)
+                  +- Filter (4)
+                     +- Scan parquet  (3)
+
+
+(1) Scan parquet 
+Output [1]: [ip#3L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../engine_visit2]
+PushedFilters: [IsNotNull(ip)]
+ReadSchema: struct<ip:bigint>
+
+(2) Filter
+Input [1]: [ip#3L]
+Condition : isnotnull(ip#3L)
+
+(3) Scan parquet 
+Output [3]: [block_id#8L, low#9L, high#10L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../engine_block]
+PushedFilters: [IsNotNull(low), IsNotNull(high)]
+ReadSchema: struct<block_id:bigint,low:bigint,high:bigint>
+
+(4) Filter
+Input [3]: [block_id#8L, low#9L, high#10L]
+Condition : (isnotnull(low#9L) AND isnotnull(high#10L))
+
+(5) BroadcastExchange
+Input [3]: [block_id#8L, low#9L, high#10L]
+Arguments: IdentityBroadcastMode, [plan_id=526]
+
+(6) BroadcastNestedLoopJoin
+Join type: Inner
+Join condition: ((ip#3L >= low#9L) AND (ip#3L <= high#10L))
+
+(7) Project
+Output [1]: [block_id#8L]
+Input [4]: [ip#3L, block_id#8L, low#9L, high#10L]
+
+(8) HashAggregate
+Input [1]: [block_id#8L]
+Keys: []
+Functions [2]: [partial_count(1), partial_sum(block_id#8L)]
+Aggregate Attributes [2]: [count#48L, sum#49L]
+Results [2]: [count#50L, sum#51L]
+
+(9) Exchange
+Input [2]: [count#50L, sum#51L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=531]
+
+(10) HashAggregate
+Input [2]: [count#50L, sum#51L]
+Keys: []
+Functions [2]: [count(1), sum(block_id#8L)]
+Aggregate Attributes [2]: [count(1)#46L, sum(block_id#8L)#47L]
+Results [2]: [count(1)#46L AS n#44L, sum(block_id#8L)#47L AS s#45L]
+
+(11) AdaptiveSparkPlan
+Output [2]: [n#44L, s#45L]
+Arguments: isFinalPlan=false
+

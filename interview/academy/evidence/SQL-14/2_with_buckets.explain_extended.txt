@@ -1,0 +1,55 @@
+== Parsed Logical Plan ==
+'Project ['count(1) AS n#123, 'sum('block_id) AS s#124]
++- 'SubqueryAlias __auto_generated_subquery_name
+   +- 'Project ['block_id]
+      +- 'Join Inner, (('v.b = 'k.b) AND 'between('ip, 'low, 'high))
+         :- 'SubqueryAlias v
+         :  +- 'Project ['ip, ('ip div 1000000) AS b#121]
+         :     +- 'UnresolvedRelation [visit2], [], false
+         +- 'SubqueryAlias k
+            +- 'Project [*, 'explode('sequence(('low div 1000000), ('high div 1000000))) AS b#122]
+               +- 'UnresolvedRelation [block], [], false
+
+== Analyzed Logical Plan ==
+n: bigint, s: bigint
+Aggregate [count(1) AS n#123L, sum(block_id#8L) AS s#124L]
++- SubqueryAlias __auto_generated_subquery_name
+   +- Project [block_id#8L]
+      +- Join Inner, ((b#121L = b#126L) AND between(ip#3L, low#9L, high#10L))
+         :- SubqueryAlias v
+         :  +- Project [ip#3L, (ip#3L div cast(1000000 as bigint)) AS b#121L]
+         :     +- SubqueryAlias visit2
+         :        +- View (`visit2`, [id#2L, ip#3L])
+         :           +- Relation [id#2L,ip#3L] parquet
+         +- SubqueryAlias k
+            +- Project [block_id#8L, low#9L, high#10L, b#126L]
+               +- Generate explode(sequence((low#9L div cast(1000000 as bigint)), (high#10L div cast(1000000 as bigint)), None, Some(UTC))), false, [b#126L]
+                  +- SubqueryAlias block
+                     +- View (`block`, [block_id#8L, low#9L, high#10L])
+                        +- Relation [block_id#8L,low#9L,high#10L] parquet
+
+== Optimized Logical Plan ==
+Aggregate [count(1) AS n#123L, sum(block_id#8L) AS s#124L]
++- Project [block_id#8L]
+   +- Join Inner, (((b#121L = b#126L) AND (ip#3L >= low#9L)) AND (ip#3L <= high#10L))
+      :- Project [ip#3L, (ip#3L div 1000000) AS b#121L]
+      :  +- Filter (isnotnull((ip#3L div 1000000)) AND isnotnull(ip#3L))
+      :     +- Relation [id#2L,ip#3L] parquet
+      +- Generate explode(sequence((low#9L div 1000000), (high#10L div 1000000), None, Some(UTC))), false, [b#126L]
+         +- Filter (isnotnull(low#9L) AND isnotnull(high#10L))
+            +- Relation [block_id#8L,low#9L,high#10L] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[count(1), sum(block_id#8L)], output=[n#123L, s#124L])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1171]
+      +- HashAggregate(keys=[], functions=[partial_count(1), partial_sum(block_id#8L)], output=[count#130L, sum#131L])
+         +- Project [block_id#8L]
+            +- BroadcastHashJoin [b#121L], [b#126L], Inner, BuildRight, ((ip#3L >= low#9L) AND (ip#3L <= high#10L)), false, false
+               :- Project [ip#3L, (ip#3L div 1000000) AS b#121L]
+               :  +- Filter (isnotnull((ip#3L div 1000000)) AND isnotnull(ip#3L))
+               :     +- FileScan parquet [ip#3L] Batched: true, DataFilters: [isnotnull((ip#3L div 1000000)), isnotnull(ip#3L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../engine_visit2], PartitionFilters: [], PushedFilters: [IsNotNull(ip)], ReadSchema: struct<ip:bigint>
+               +- BroadcastExchange HashedRelationBroadcastMode(List(input[3, bigint, false]),false), [plan_id=1166]
+                  +- Generate explode(sequence((low#9L div 1000000), (high#10L div 1000000), None, Some(UTC))), [block_id#8L, low#9L, high#10L], false, [b#126L]
+                     +- Filter (isnotnull(low#9L) AND isnotnull(high#10L))
+                        +- FileScan parquet [block_id#8L,low#9L,high#10L] Batched: true, DataFilters: [isnotnull(low#9L), isnotnull(high#10L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../engine_block], PartitionFilters: [], PushedFilters: [IsNotNull(low), IsNotNull(high)], ReadSchema: struct<block_id:bigint,low:bigint,high:bigint>

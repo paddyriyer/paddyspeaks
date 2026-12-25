@@ -1,0 +1,143 @@
+== Physical Plan ==
+AdaptiveSparkPlan (24)
++- == Final Plan ==
+   ResultQueryStage (15)
+   +- * HashAggregate (14)
+      +- ShuffleQueryStage (13), Statistics(sizeInBytes=96.0 B, rowCount=4)
+         +- Exchange (12)
+            +- * HashAggregate (11)
+               +- * Project (10)
+                  +- * BroadcastNestedLoopJoin Inner BuildRight (9)
+                     :- * Filter (3)
+                     :  +- * ColumnarToRow (2)
+                     :     +- Scan parquet  (1)
+                     +- BroadcastQueryStage (8), Statistics(sizeInBytes=625.0 KiB, rowCount=2.00E+4)
+                        +- BroadcastExchange (7)
+                           +- * Filter (6)
+                              +- * ColumnarToRow (5)
+                                 +- Scan parquet  (4)
++- == Initial Plan ==
+   HashAggregate (23)
+   +- Exchange (22)
+      +- HashAggregate (21)
+         +- Project (20)
+            +- BroadcastNestedLoopJoin Inner BuildRight (19)
+               :- Filter (16)
+               :  +- Scan parquet  (1)
+               +- BroadcastExchange (18)
+                  +- Filter (17)
+                     +- Scan parquet  (4)
+
+
+(1) Scan parquet 
+Output [1]: [ip#3L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../engine_visit2]
+PushedFilters: [IsNotNull(ip)]
+ReadSchema: struct<ip:bigint>
+
+(2) ColumnarToRow [codegen id : 2]
+Input [1]: [ip#3L]
+
+(3) Filter [codegen id : 2]
+Input [1]: [ip#3L]
+Condition : isnotnull(ip#3L)
+
+(4) Scan parquet 
+Output [3]: [block_id#8L, low#9L, high#10L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../engine_block]
+PushedFilters: [IsNotNull(low), IsNotNull(high)]
+ReadSchema: struct<block_id:bigint,low:bigint,high:bigint>
+
+(5) ColumnarToRow [codegen id : 1]
+Input [3]: [block_id#8L, low#9L, high#10L]
+
+(6) Filter [codegen id : 1]
+Input [3]: [block_id#8L, low#9L, high#10L]
+Condition : (isnotnull(low#9L) AND isnotnull(high#10L))
+
+(7) BroadcastExchange
+Input [3]: [block_id#8L, low#9L, high#10L]
+Arguments: IdentityBroadcastMode, [plan_id=413]
+
+(8) BroadcastQueryStage
+Output [3]: [block_id#8L, low#9L, high#10L]
+Arguments: 0
+
+(9) BroadcastNestedLoopJoin [codegen id : 2]
+Join type: Inner
+Join condition: ((ip#3L >= low#9L) AND (ip#3L <= high#10L))
+
+(10) Project [codegen id : 2]
+Output [1]: [block_id#8L]
+Input [4]: [ip#3L, block_id#8L, low#9L, high#10L]
+
+(11) HashAggregate [codegen id : 2]
+Input [1]: [block_id#8L]
+Keys: []
+Functions [2]: [partial_count(1), partial_sum(block_id#8L)]
+Aggregate Attributes [2]: [count#37L, sum#38L]
+Results [2]: [count#39L, sum#40L]
+
+(12) Exchange
+Input [2]: [count#39L, sum#40L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=470]
+
+(13) ShuffleQueryStage
+Output [2]: [count#39L, sum#40L]
+Arguments: 1
+
+(14) HashAggregate [codegen id : 3]
+Input [2]: [count#39L, sum#40L]
+Keys: []
+Functions [2]: [count(1), sum(block_id#8L)]
+Aggregate Attributes [2]: [count(1)#35L, sum(block_id#8L)#36L]
+Results [2]: [count(1)#35L AS n#33L, sum(block_id#8L)#36L AS s#34L]
+
+(15) ResultQueryStage
+Output [2]: [n#33L, s#34L]
+Arguments: 2
+
+(16) Filter
+Input [1]: [ip#3L]
+Condition : isnotnull(ip#3L)
+
+(17) Filter
+Input [3]: [block_id#8L, low#9L, high#10L]
+Condition : (isnotnull(low#9L) AND isnotnull(high#10L))
+
+(18) BroadcastExchange
+Input [3]: [block_id#8L, low#9L, high#10L]
+Arguments: IdentityBroadcastMode, [plan_id=385]
+
+(19) BroadcastNestedLoopJoin
+Join type: Inner
+Join condition: ((ip#3L >= low#9L) AND (ip#3L <= high#10L))
+
+(20) Project
+Output [1]: [block_id#8L]
+Input [4]: [ip#3L, block_id#8L, low#9L, high#10L]
+
+(21) HashAggregate
+Input [1]: [block_id#8L]
+Keys: []
+Functions [2]: [partial_count(1), partial_sum(block_id#8L)]
+Aggregate Attributes [2]: [count#37L, sum#38L]
+Results [2]: [count#39L, sum#40L]
+
+(22) Exchange
+Input [2]: [count#39L, sum#40L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=390]
+
+(23) HashAggregate
+Input [2]: [count#39L, sum#40L]
+Keys: []
+Functions [2]: [count(1), sum(block_id#8L)]
+Aggregate Attributes [2]: [count(1)#35L, sum(block_id#8L)#36L]
+Results [2]: [count(1)#35L AS n#33L, sum(block_id#8L)#36L AS s#34L]
+
+(24) AdaptiveSparkPlan
+Output [2]: [n#33L, s#34L]
+Arguments: isFinalPlan=true
+

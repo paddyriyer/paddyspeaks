@@ -1130,3 +1130,310 @@ def de25(m):
     p.text(20, 284, f"{s['events per second, average']:,} events per second, {s['events per second, peak']:,} at peak, {s['MB per second, peak']} MB per second: nothing exotic.", "grey", 14)
     p.text(20, 314, "Finance needs it correct, customers need it soon. Don't force both into one path.", "blue", 14, bold=True)
     return p
+
+
+# ---- batch 7: the remaining SQL and Python decks
+
+def sql01(m):
+    p = Pic(860, 330, "Read less first, then move less")
+    p.text(250, 28, "megabytes moved", "grey", 13, bold=True); p.text(560, 28, "seconds", "grey", 13, bold=True)
+    for i, x in enumerate(recorded("SQL-01", "steps")):
+        y = 40 + i * 44; h = ("red", "orange", "orange", "green", "green")[i]; p.text(238, y + 22, x[0], "grey", 14, "end")
+        a = max(4, round(x[2] * .6)); p.box(250, y, a, 32, "", h); p.text(258 + a, y + 22, f"{x[2]:g}", h, 14, bold=True)
+        b = max(4, round(x[4] * 22)); p.box(560, y, b, 32, "", h); p.text(568 + b, y + 22, f"{x[4]:.1f}", h, 14, bold=True)
+    p.line(20, 268, 840, 268); p.text(20, 298, "Does it read too much? Move too much? Do work twice? Is it uneven? In this order.", "blue", 14, bold=True)
+    return p
+
+
+def sql06(m):
+    p = Pic(860, 330, "A customer without a match still has one row")
+    p.text(20, 28, "Orders paid: 2 by Ada, none by Ben and Cy", "grey", 14, bold=True)
+    rows(p, 20, 42, (110, 130, 170, 150, 200), (("customer", "correct", "inner join", "left join, count(*)", "count first, then left join"), ("Ada", "2", "2", "2", "2"), ("Ben", "0", "missing", "1", "0"), ("Cy", "0", "missing", "1", "0")), {}, h=32)
+    for i in (1, 2):
+        y = 42 + (i + 1) * 32; p.box(260, y, 170, 32, "missing", "red"); p.box(430, y, 150, 32, "1", "red"); p.box(580, y, 200, 32, "0", "green")
+    p.line(20, 192, 840, 192); p.text(20, 220, "Time in PostgreSQL", "grey", 14, bold=True)
+    for i, (x, h) in enumerate(zip(recorded("SQL-06", "correlated"), ("red", "green", "green"))):
+        y = 232 + i * 31; w = max(5, round(x[1] * .32)); p.text(310, y + 18, x[0], "grey", 13, "end"); p.box(322, y, w, 25, "", h); p.text(330 + w, y + 18, f"{x[1]} ms", h, 14, bold=True)
+    return p
+
+
+def sql07(m):
+    r = recorded_sql("61_sql_rollup:rollup"); p = Pic(860, 340, "Sums add up. People and percentages don't")
+    data = [("country", "city", "amount", "customers", "margin")] + [(a, b, c, d, f"{e}%") for a, b, c, d, e in r]
+    rows(p, 20, 20, (130, 120, 90, 100, 90), data, {3: "orange", 4: "green", 6: "green", 7: "green"}, h=32)
+    p.text(580, 132, "a real missing value:", "orange", 14, bold=True); p.text(580, 152, "grouping(city) = 0", "orange", 14)
+    p.text(580, 188, "totals: grouping(city) = 1", "green", 14, bold=True)
+    p.text(580, 226, "180 + 120 = 300", "green", 15, bold=True); p.text(580, 250, "2 + 2 isn't 3: one buys in both", "red", 14, bold=True)
+    p.text(20, 316, "A stored rollup without a level column will be summed by someone, and give three times the revenue.", "blue", 14, bold=True)
+    return p
+
+
+def sql12(m):
+    p = Pic(860, 320, "The window needs the row that the filter threw away")
+    for i, (d, v, old) in enumerate((("30 Jan", "10", 1), ("2 Feb", "12", 0), ("5 Feb", "11", 0))):
+        p.box(20 + i * 150, 44, 120, 46, f"{d}\nprice {v}", "grey" if old else "blue", dashed=bool(old))
+        if i: p.arrow(20 + i * 150 - 30, 67, 20 + i * 150 - 4, 67, "green")
+    p.text(20, 30, "price of the pen", "grey", 14, bold=True); p.line(155, 36, 155, 100)
+    p.text(480, 62, "The report starts on 1 February,", "grey", 14); p.text(480, 82, "but 2 Feb is compared with 30 Jan.", "grey", 14)
+    for i, (t, a, h) in enumerate((("filter first, then window", "2 Feb: change is NULL", "red"), ("window over everything, then filter", "2 Feb: +2, but reads all years", "orange"), ("31 days more inside, exact filter outside", "2 Feb: +2, reads two months", "green"))):
+        y = 122 + i * 48; p.box(20, y, 330, 38, t, h); p.arrow(350, y + 19, 396, y + 19, h); p.text(406, y + 24, a, h, 15, bold=True)
+    p.line(20, 274, 840, 274); p.text(20, 302, "May the filter pass? Only if the remaining rows get the same value without the removed ones.", "blue", 14, bold=True)
+    return p
+
+
+def sql13(m):
+    p = Pic(860, 330, "3,000 folders for 28 MB")
+    p.text(170, 28, "files", "grey", 13, bold=True); p.text(290, 28, "one day, ms", "grey", 13, bold=True); p.text(580, 28, "one customer, ms", "grey", 13, bold=True)
+    for i, x in enumerate(recorded("SQL-13", "layouts")):
+        y = 40 + i * 42; h = ("green", "green", "orange", "red")[i]; p.text(150, y + 21, x[0], "grey", 14, "end"); p.text(170, y + 21, f"{x[1]:,}", h, 15, bold=True)
+        for x0, v in ((290, x[3]), (580, x[4])): w = max(4, round(v * .55)); p.box(x0, y, w, 30, "", h); p.text(x0 + w + 8, y + 21, str(v), h, 14, bold=True)
+    p.line(20, 216, 840, 216); p.text(20, 242, "Folders by load date, question about the event date", "grey", 14, bold=True)
+    for i, (x, h) in enumerate(zip(recorded("SQL-13", "late"), ("orange", "red", "green"))):
+        p.box(20 + i * 276, 254, 262, 54, f"{x[0]}\n{x[1]:,} events" + (", reads everything" if i == 0 else ", late ones missing" if i == 1 else ""), h, size=12)
+    return p
+
+
+def sql14(m):
+    r = recorded("SQL-14", "ranges"); p = Pic(860, 340, "Without an equals sign, every row meets every row")
+    p.text(20, 28, "ip between low and high", "red", 14, bold=True); p.text(470, 28, "the same, and bucket = bucket", "green", 14, bold=True)
+    for i in range(4):
+        p.box(20, 44 + i * 34, 90, 26, "visit", "blue"); p.box(300, 44 + i * 34, 90, 26, "range", "grey"); p.box(470, 44 + i * 34, 90, 26, "visit", "blue"); p.box(750, 44 + i * 34, 90, 26, "range", "grey"); p.arrow(560, 57 + i * 34, 746, 57 + i * 34, "green")
+        for j in range(4): p.line(110, 57 + i * 34, 300, 57 + j * 34, "red", False)
+    p.text(20, 202, f"8 billion comparisons, {r[0][2]:g} task seconds", "red", 15, bold=True); p.text(470, 202, f"{r[1][2]:g} task seconds", "green", 15, bold=True)
+    p.line(20, 220, 840, 220); p.text(20, 246, "Sent over the network, for a join with 1,000 GB", "grey", 14, bold=True)
+    mv = recorded("SQL-14", "moved")
+    for i, x in enumerate(mv[1:3]):
+        p.box(20 + i * 420, 258, 400, 60, f"10 GB copied to {x[1]} machines: {x[2]:,} GB\nboth sides redistributed: {x[3]:,} GB", "green" if x[2] < x[3] else "red", size=14)
+    return p
+
+
+def sql15(m):
+    p = Pic(860, 330, "The planner multiplies, as if city and country were strangers")
+    e = recorded("SQL-15", "estimates")[2]
+    p.box(20, 40, 170, 50, "city = 'city 7'\n1 of 1,000 rows", "blue"); p.text(200, 70, "×", "grey", 18, bold=True); p.box(222, 40, 190, 50, "country = 'country 7'\n1 of 50 rows", "blue"); p.text(424, 70, "×  1,000,000 rows  =", "grey", 14, bold=True); p.box(600, 40, 110, 50, "20 rows", "red", size=16); p.text(724, 70, f"came: {e[1]:,}", "red", 15, bold=True)
+    p.text(20, 130, "But every row of city 7 is in country 7. After CREATE STATISTICS (dependencies):", "grey", 14); p.box(600, 108, 110, 36, f"{e[3]} rows", "green", size=15)
+    p.line(20, 164, 840, 164); p.text(20, 192, "What an estimate of 1 row does to a join with 1,000,000", "grey", 14, bold=True)
+    for i, (x, h) in enumerate(zip(recorded("SQL-15", "join"), ("red", "green"))):
+        y = 206 + i * 40; w = round(x[3] * 300); p.text(120, y + 20, x[0], "grey", 14, "end"); p.box(132, y, w, 30, "", h); p.text(142 + w, y + 20, f"{x[3]} s" + (", chosen" if i == 0 else ""), h, 15, bold=True)
+    p.text(20, 316, "Find the first step, from the scans upwards, where expected and actual rows differ ten times.", "blue", 14, bold=True)
+    return p
+
+
+def sql17(m):
+    p = Pic(860, 330, "Every change has a sign")
+    p.text(20, 28, "What happened", "grey", 14, bold=True); p.text(340, 28, "As changes", "grey", 14, bold=True); p.text(620, 28, "Stored total", "grey", 14, bold=True)
+    for i, (a, b, c) in enumerate((("new: cap, 40", "+1  cap 40", "cap: 1 row, 40"), ("corrected: pen, 30 becomes 25", "−1  pen 30     +1  pen 25", "pen: 2 rows, 40 becomes 35"), ("deleted: ink, 20", "−1  ink 20", "ink: 0 rows, so delete it"))):
+        y = 42 + i * 48; p.box(20, y, 260, 38, a, "grey"); p.arrow(280, y + 19, 336, y + 19); p.box(340, y, 220, 38, b, "blue"); p.arrow(560, y + 19, 616, y + 19, "green"); p.box(620, y, 220, 38, c, "green")
+    p.line(20, 196, 840, 196)
+    p.text(20, 224, "Only new rows added, without the minus:", "red", 14, bold=True); p.text(320, 224, "pen 65 instead of 35, and ink still sells 20", "red", 14)
+    for i, (t, d, h) in enumerate((("sum, count, avg", "exact from the changes", "green"), ("max, min", "recalculate for that group", "orange"), ("distinct count", "keep a counter per value", "orange"))): p.box(20 + i * 276, 244, 262, 48, f"{t}\n{d}", h)
+    p.text(20, 320, "Each change exactly once: store its position in the same transaction.", "blue", 14, bold=True)
+    return p
+
+
+def sql20(m):
+    p = Pic(860, 340, "Multiply along a path, add over the paths")
+    p.box(330, 20, 120, 40, "1 bike", "blue"); p.arrow(350, 60, 210, 106, "blue"); p.arrow(430, 60, 570, 106, "blue"); p.text(236, 82, "× 2", "blue", 15, "end", bold=True); p.text(530, 82, "× 1", "blue", 15, bold=True)
+    p.box(140, 110, 120, 40, "2 wheels", "blue"); p.box(520, 110, 120, 40, "1 frame", "blue")
+    for x1, x2, t, lab, h in ((170, 90, "60 spokes", "× 30", "blue"), (230, 290, "8 screws", "× 4", "orange"), (550, 490, "6 screws", "× 6", "orange"), (610, 690, "3 tubes", "× 3", "blue")):
+        p.arrow(x1, 150, x2, 196, h); p.box(x2 - 60, 200, 120, 40, t, h); p.text((x1 + x2) / 2 + (-14 if x2 < x1 else 14), 172, lab, h, 14, "end" if x2 < x1 else "start", bold=True)
+    p.text(390, 226, "+", "orange", 20, "middle", bold=True); p.text(390, 268, "14 screws", "orange", 17, "middle", bold=True)
+    p.line(20, 284, 840, 284); p.text(20, 312, "Use UNION ALL. With UNION, two paths that give the same part and quantity become one, and screws are missing.", "blue", 14, bold=True)
+    return p
+
+
+def sql21(m):
+    p = Pic(860, 330, "Two lists in one row: unfold them one at a time")
+    p.box(20, 40, 160, 90, "order 1\nitems: A, B\ncoupons: X, Y\nrevenue 25", "blue")
+    p.arrow(180, 66, 256, 66, "red", "both"); p.box(260, 30, 270, 70, "A·X   A·Y   B·X   B·Y\n4 rows, revenue 50", "red"); p.text(546, 60, "and every order with one", "red", 14, bold=True); p.text(546, 80, "empty list is gone", "red", 14, bold=True)
+    p.arrow(180, 112, 256, 134, "green"); p.box(260, 112, 270, 48, "items → sum per order\nrevenue 25", "green"); p.text(546, 142, "then coupons, separately", "green", 14, bold=True)
+    p.line(20, 178, 840, 178); p.text(20, 206, "Three kinds of nothing", "grey", 14, bold=True)
+    for i, (a, b) in enumerate((("[ ]", "known: there are none"), ("null", "known field, no value"), ("field is missing", "perhaps an older sender"))): p.box(20 + i * 184, 218, 174, 48, f"{a}\n{b}", "grey", size=12)
+    b = recorded_sql("65_sql_json:big_ids")[0]; p.text(590, 206, "An id that went through a float", "grey", 14, bold=True); p.box(590, 218, 250, 48, f"{b[0]} becomes\n{b[1]}", "red")
+    p.text(20, 306, "Parse JSON once, in the clean layer, into typed columns and one table per list.", "blue", 14, bold=True)
+    return p
+
+
+def sql22(m):
+    p = Pic(860, 330, "One of them isn't all of them")
+    p.text(20, 28, "Required: sql and python", "grey", 14, bold=True)
+    rows(p, 20, 42, (90, 220, 130, 150, 170), (("person", "has done", "IN (…)", "count rows", "count distinct courses"), ("Ada", "sql, python, spark", "yes", "2, yes", "2, yes"), ("Ben", "sql, sql", "yes", "2, yes", "1, no"), ("Cy", "sql, python", "yes", "2, yes", "2, yes")), {}, h=34)
+    p.box(330, 110, 130, 34, "yes", "red"); p.box(460, 110, 150, 34, "2, yes", "red"); p.box(610, 110, 170, 34, "1, no", "green")
+    p.line(20, 200, 840, 200); p.text(20, 228, "Are both tables equal?", "grey", 14, bold=True)
+    p.box(20, 242, 170, 44, "a: 1, 2, 2, 3", "blue"); p.box(204, 242, 170, 44, "b: 1, 2, 3, 3", "blue")
+    p.box(420, 214, 200, 40, "EXCEPT: 0 differences", "red"); p.box(420, 262, 200, 40, "EXCEPT ALL: 2 differences", "green"); p.text(634, 239, "duplicates removed first", "red", 13); p.text(634, 287, "every row counts", "green", 13)
+    p.text(20, 322, "Same number of rows, too. A count wouldn't have found it.", "blue", 14, bold=True)
+    return p
+
+
+def sql23(m):
+    a = {x[0]: x for x in recorded("SQL-23", "answers")}; p = Pic(860, 330, "Four engines, no error, different answers")
+    keys = (("7 / 2", "7 / 2"), ("cast(2.5 as integer)", "cast(2.5 as integer)"), ("cast('12x' as integer)", "cast('12x' as integer)"), ("0.1 + 0.2 = 0.3", "0.1 + 0.2 = 0.3"), ("order by x: first row of 1, NULL", "order by x: first of 1, NULL"), ("round(2.5)", "round(2.5)"))
+    data = [("", "PostgreSQL", "DuckDB", "Spark", "SQLite")] + [(t, *a[k][1:5]) for k, t in keys]
+    rows(p, 20, 20, (240, 140, 140, 140, 140), data, {}, h=34)
+    for i, (k, _) in enumerate(keys):
+        v = a[k][1:5]; y = 54 + i * 34; p.box(20, y, 240, 34, keys[i][1], "grey")
+        for j, x in enumerate(v): p.box(260 + j * 140, y, 140, 34, x, "green" if len(set(v)) == 1 else "blue" if x == v[0] else "orange")
+    p.text(20, 288, "The translated query runs. Only the comparison of results shows what changed.", "grey", 14)
+    p.text(20, 314, "Write what you mean: 1.0 * a / b, nulls last, floor or round, a date as a parameter.", "blue", 14, bold=True)
+    return p
+
+
+def sql25(m):
+    p = Pic(860, 330, "45 minutes: the plan and the four traps")
+    x = 20
+    for t, n, h in (("1", 10, "blue"), ("2", 10, "blue"), ("3", 12, "blue"), ("4", 8, "blue"), ("check", 5, "green")):
+        w = n * 18; p.box(x, 24, w - 4, 50, f"{'question ' + t if t != 'check' else t}\n{n} min", h); x += w
+    p.text(20, 108, "Question", "grey", 14, bold=True); p.text(290, 108, "Trap in the data", "red", 14, bold=True); p.text(570, 108, "What saves you", "green", 14, bold=True)
+    for i, (a, b, c) in enumerate((("1  rides and money per month", "two payments, one ride: fare counts twice", "one row per ride first"), ("2  first and second ride", "riders without a ride, cancelled rides", "number, then pivot"), ("3  share of active riders", "inactive riders aren't in the rides", "frame: month × rider"), ("4  fare against payment", "a cancelled ride should cost 0", "start with all rides"))):
+        y = 120 + i * 40; p.box(20, y, 250, 32, a, "grey"); p.box(286, y, 270, 32, b, "red", size=12); p.box(572, y, 260, 32, c, "green")
+    p.text(20, 314, "Before you write: \"one row per …\". It's the most useful sentence in the interview.", "blue", 14, bold=True)
+    return p
+
+
+def py02(m):
+    p = Pic(860, 330, "A new dict with the old list inside")
+    p.box(20, 40, 150, 56, "DEFAULTS\ncolumns", "grey"); p.box(20, 120, 150, 56, "cfg = dict(…)\ncolumns", "blue"); p.arrow(170, 68, 246, 100, "red"); p.arrow(170, 148, 246, 116, "red"); p.box(250, 80, 170, 56, "one list\nid, amount, iban", "red"); p.text(20, 206, "append changes both", "red", 15, bold=True)
+    p.box(470, 40, 150, 56, "DEFAULTS\ncolumns", "grey"); p.box(470, 120, 150, 56, "cfg, built new\ncolumns", "blue"); p.arrow(620, 68, 676, 68, "green"); p.arrow(620, 148, 676, 148, "green"); p.box(680, 40, 160, 56, "list\nid, amount", "green"); p.box(680, 120, 160, 56, "new list\nid, amount, iban", "green"); p.text(470, 206, "nothing is shared", "green", 15, bold=True)
+    p.line(20, 226, 840, 226)
+    for i, (a, b) in enumerate((("def f(x, errors=[])", "one list for all calls"), ("lambda in a loop", "all use the last value"), ("remove while looping", "the next one is skipped"))): p.box(20 + i * 276, 242, 262, 46, f"{a}\n{b}", "orange")
+    p.text(20, 316, "A test with one call can't find shared state. It needs two.", "blue", 14, bold=True)
+    return p
+
+
+def py03(m):
+    p = Pic(860, 320, "Twice the data, four times the wait")
+    p.text(150, 28, "search a list for each order", "red", 14, bold=True); p.text(600, 28, "look up in a dict", "green", 14, bold=True)
+    for i, (n, a, b) in enumerate(recorded("PY-03", "join")):
+        y = 42 + i * 46; p.text(130, y + 23, f"{n:,} orders", "grey", 14, "end"); w = max(5, round(a * 1.15)); p.box(150, y, w, 34, "", "red"); p.text(158 + w, y + 23, f"{a:.0f} ms", "red", 15, bold=True)
+        p.box(600, y, 5, 34, "", "green"); p.text(616, y + 23, f"{b:.1f} ms", "green", 15, bold=True)
+    p.line(20, 190, 840, 190); p.text(20, 218, "The second loop hides here:", "grey", 14, bold=True)
+    for i, t in enumerate(("x in some_list", "list.index(x)", "list.count(x)", "list.pop(0)", "next(… for … if …)")): p.box(20 + i * 166, 230, 154, 34, t, "orange")
+    p.text(20, 300, "Test with two sizes. One timing says nothing about how it grows.", "blue", 14, bold=True)
+    return p
+
+
+def py05(m):
+    p = Pic(860, 320, "Each step has a name and can be tested alone")
+    p.box(20, 40, 190, 120, "report()\nreads, checks, converts,\ndecides, adds up,\nformats", "red"); p.text(20, 188, "if amount:  0 is \"missing\"", "red", 14, bold=True)
+    for i, (t, d) in enumerate((("number(text)", "text → Decimal or None"), ("clean(row)", "one row → one row or None"), ("by_country(rows)", "many rows → few"))):
+        y = 30 + i * 54; p.box(300, y, 230, 44, f"{t}\n{d}", "green")
+        if i < 2: p.arrow(415, y + 44, 415, y + 53, "green", width=1)
+        p.arrow(530, y + 22, 586, y + 22, "blue"); p.box(590, y, 250, 44, ("\"0\" gives 0, \"\" gives None", "a free order is kept", "sums, without any parsing")[i], "blue", dashed=True)
+    p.arrow(210, 100, 296, 100, "grey", "one at a time")
+    p.line(20, 214, 840, 214)
+    for i, (t, h) in enumerate((("record today's output", "grey"), ("take out one function", "blue"), ("same output?", "orange"), ("correct old errors later", "green"))):
+        p.box(20 + i * 208, 230, 190, 40, t, h)
+        if i: p.arrow(20 + i * 208 - 18, 250, 20 + i * 208 - 2, 250, "grey")
+    p.text(20, 304, "False in Python: None, 0, 0.0, \"\", [ ], { }. Write \"is not None\" when zero is allowed.", "blue", 14, bold=True)
+    return p
+
+
+def py07(m):
+    s = recorded("PY-07", "stable"); p = Pic(860, 320, "Equal timestamps: arrival decides, and arrival changes")
+    p.text(20, 28, "Two events of the same order, both at 10:00", "grey", 14, bold=True)
+    for i, (a, b, c) in enumerate((("open, seq 1", "paid, seq 2", "open"), ("paid, seq 2", "open, seq 1", "paid"))):
+        y = 42 + i * 50; p.text(20, y + 25, f"run {i + 1}", "grey", 14, bold=True); p.box(80, y, 130, 38, a, "blue"); p.box(222, y, 130, 38, b, "blue"); p.arrow(352, y + 19, 416, y + 19, "red"); p.box(420, y, 110, 38, c, "red"); p.arrow(530, y + 19, 656, y + 19, "green", "time, then seq"); p.box(660, y, 110, 38, "paid", "green")
+    p.text(420, 162, f"{s[0][1]} different answers in 200 orders of arrival", "red", 14, bold=True); p.text(420, 184, f"{s[1][1]} with the full key", "green", 14, bold=True)
+    p.line(20, 204, 840, 204)
+    for i, (t, d) in enumerate((("1  is there a time?", "missing counts as oldest"), ("2  the time", "in UTC"), ("3  sequence number", "as a number, not as text"))): p.box(20 + i * 276, 220, 262, 48, f"{t}\n{d}", "green")
+    p.text(20, 302, "No two different rows may be equal. Shuffle the input in the test.", "blue", 14, bold=True)
+    return p
+
+
+def py10(m):
+    c = recorded("PY-10", "crash"); p = Pic(860, 330, "Write beside it, then rename")
+    p.text(20, 28, "open(path, 'w')", "red", 15, bold=True); p.box(20, 42, 150, 44, "yesterday\n100 rows", "green"); p.arrow(170, 64, 206, 64, "red"); p.box(210, 42, 150, 44, "empty", "red"); p.arrow(360, 64, 396, 64, "red"); p.box(400, 42, 150, 44, f"today\n{c[0][1]} of 100 rows", "red"); p.text(566, 60, "crash: yesterday is lost,", "red", 14, bold=True); p.text(566, 80, "today is incomplete", "red", 14, bold=True)
+    p.text(20, 122, "temporary file, fsync, os.replace", "green", 15, bold=True); p.box(20, 136, 340, 44, "yesterday, 100 rows: still there", "green"); p.box(20, 188, 340, 40, "report.tmp, in the same folder", "orange", dashed=True); p.arrow(360, 206, 446, 166, "green"); p.text(420, 212, "rename", "green", 13); p.box(450, 142, 170, 44, "today\n100 rows", "green"); p.text(636, 160, "a reader sees the", "green", 14, bold=True); p.text(636, 180, "old or the new one", "green", 14, bold=True)
+    p.line(20, 246, 840, 246); p.text(20, 274, "On S3, one upload is all or nothing. For many files, write a manifest last.", "grey", 14)
+    p.text(20, 304, "A cut-off .gz fails only at its end, after thousands of good lines. Check its size or checksum first.", "blue", 14, bold=True)
+    return p
+
+
+def py12(m):
+    r = recorded("PY-12", "rows"); p = Pic(860, 330, "Hints check the code. Someone has to check the data")
+    p.text(230, 28, "dataclass with hints", "red", 14, bold=True); p.text(480, 28, "Order.parse()", "green", 14, bold=True)
+    for i, x in enumerate(r):
+        y = 40 + i * 34; p.text(20, y + 19, x[0].replace("amount as text ", "amount "), "grey", 14); p.box(230, y, 230, 28, "accepted, amount is text", "red"); p.box(480, y, 360, 28, x[2], "green" if i == 0 else "blue", size=12)
+    p.line(20, 252, 840, 252)
+    p.box(20, 264, 150, 40, "API, file, queue", "grey"); p.arrow(170, 284, 216, 284); p.box(220, 264, 170, 40, "check once, here", "green"); p.arrow(390, 284, 436, 284, "green"); p.box(440, 264, 190, 40, "inside: trust it", "blue"); p.text(646, 289, "bad rows: quarantine", "orange", 14, bold=True)
+    return p
+
+
+def py13(m):
+    p = Pic(860, 330, "The later source wins, and the log says which it was")
+    for i, (a, b) in enumerate((("default", "safe values, in the code"), ("file", "in Git, reviewed"), ("environment", "test or production"), ("command line", "this run only"))):
+        p.box(20 + i * 208, 24, 190, 50, f"{a}\n{b}", "blue" if i else "grey")
+        if i: p.arrow(20 + i * 208 - 18, 49, 20 + i * 208 - 2, 49, "blue")
+    s = recorded("PY-13", "sources"); rows(p, 20, 96, (120, 150, 120), [("setting", "value", "from")] + [tuple(x) for x in s], {2: "orange"}, h=30)
+    p.text(450, 114, "bool(\"False\") is True", "red", 16, bold=True); p.text(450, 136, "Any text that isn't empty is true.", "red", 14)
+    p.text(450, 172, "At the start, all errors at once:", "green", 14, bold=True)
+    for i, x in enumerate(recorded("PY-13", "errors")): p.text(450, 194 + i * 20, "· " + x[0], "green", 13)
+    p.line(20, 272, 840, 272); p.text(20, 302, "A secret is never in Git and never in a log. Best is none at all: the job has its own identity.", "blue", 14, bold=True)
+    return p
+
+
+def py14(m):
+    p = Pic(860, 330, "Decisions inside, the outside world handed in")
+    p.box(300, 40, 260, 110, "plan(orders, now)\nwhich are old enough?\nhow far may the mark move?", "green"); p.text(430, 172, "pure: tested in milliseconds", "green", 14, "middle", bold=True)
+    p.box(30, 40, 150, 46, "Source", "blue", dashed=True); p.box(30, 104, 150, 46, "clock", "blue", dashed=True); p.box(680, 70, 150, 46, "Store", "blue", dashed=True); p.arrow(180, 63, 296, 76, "blue", "orders"); p.arrow(180, 127, 296, 116, "blue", "now"); p.arrow(560, 93, 676, 93, "blue", "rows + mark")
+    p.line(20, 192, 840, 192); p.text(20, 220, "A run with small fakes instead of an API and a database", "grey", 14, bold=True)
+    r = recorded("PY-14", "runs")
+    for i, x in enumerate(r[:3]): p.box(20 + i * 276, 234, 262, 50, f"{x[0]}\n" + (f"{x[1]} saved, mark {x[3]}" if i != 1 else f"nothing saved, mark stays {x[3]}"), "red" if i == 1 else "green")
+    p.text(20, 316, "If a test needs five patches, the decision is in the wrong place.", "blue", 14, bold=True)
+    return p
+
+
+def py16(m):
+    v = recorded("PY-16", "versions"); f = recorded("PY-16", "profile"); p = Pic(860, 330, "Measure first: the suspect took 4%")
+    p.text(20, 28, "Share of the time", "grey", 14, bold=True); a = round(f[1][1] * 7); p.box(20, 40, a, 40, f"strptime {f[1][1]}%", "red"); p.box(20 + a, 40, round((f[0][1] - f[1][1]) * 7), 40, "other parsing", "orange", size=12); p.box(20 + round(f[0][1] * 7), 40, 40, 40, f"{f[2][1]}%", "blue"); p.text(740, 65, "the loop", "blue", 14, bold=True)
+    p.line(20, 100, 840, 100); p.text(230, 126, "milliseconds", "grey", 13, bold=True); p.text(680, 126, "peak memory", "grey", 13, bold=True)
+    for i, (x, h) in enumerate(zip(v, ("red", "red", "green", "green"))):
+        y = 136 + i * 36; w = round(x[1] * .85); p.text(218, y + 19, x[0], "grey", 13, "end"); p.box(230, y, w, 27, "", h); p.text(238 + w, y + 19, str(x[1]), h, 14, bold=True); p.text(680, y + 19, f"{x[2]:g} MB", "green" if x[2] < 1 else "grey", 14, bold=True)
+    p.text(20, 312, "Calculating or waiting? Then profile, change one thing, compare time and result.", "blue", 14, bold=True)
+    return p
+
+
+def py19(m):
+    p = Pic(860, 330, "Same data, same question, other answer")
+    v = recorded("PY-19", "values"); lab = ("id beside a missing id", "sum of all groups", "join, both keys missing", "sum of nothing")
+    rows(p, 20, 20, (200, 170, 170, 170), [("", "pandas", "Polars", "Arrow")] + [(t, *x[1:4]) for t, x in zip(lab, v)], {}, h=32)
+    for i in range(3): p.box(220, 52 + i * 32, 170, 32, v[i][1], "red")
+    p.line(20, 196, 840, 196); p.text(20, 222, "Ten million rows: one country, then the sum per customer, in seconds", "grey", 14, bold=True)
+    for i, (x, h) in enumerate(zip(recorded("PY-19", "speed"), ("blue", "red", "green", "blue"))):
+        y = 232 + i * 23; w = max(5, round(x[1] * 190)); p.text(180, y + 15, x[0], "grey", 13, "end"); p.box(192, y, w, 19, "", h); p.text(200 + w, y + 15, f"{x[1]:g}", h, 13, bold=True)
+    return p
+
+
+def py22(m):
+    p = Pic(860, 340, "Fewer round trips, fewer commits")
+    p.text(290, 28, "rows per second", "grey", 13, bold=True)
+    for i, (x, h) in enumerate(zip(recorded("PY-22", "speed"), ("red", "orange", "blue", "blue", "green"))):
+        y = 38 + i * 32; w = max(4, round(x[1] / 2000)); p.text(278, y + 17, x[0], "grey", 13, "end"); p.box(290, y, w, 24, "", h); p.text(298 + w, y + 17, f"{x[1]:,}", h, 14, bold=True)
+    p.line(20, 206, 840, 206); p.text(20, 232, "Pages with OFFSET, while someone deletes 1 and 2", "grey", 14, bold=True)
+    for i in range(8): p.box(20 + i * 44, 242, 38, 30, str(i + 1), "grey" if i < 2 else "green" if i < 4 or i > 5 else "red", dashed=i < 2)
+    p.text(390, 252, "page 1 was 1 to 4. The rest moves up by two,", "grey", 13); p.text(390, 270, "so page 2 starts at 7. Nobody reads 5 and 6.", "red", 13, bold=True)
+    p.text(20, 306, "Better: where id > last id order by id limit n.", "green", 14, bold=True); p.text(20, 330, "COPY to a staging table, then one upsert, in one transaction: fast and safe to repeat.", "blue", 14, bold=True)
+    return p
+
+
+def py24(m):
+    p = Pic(860, 320, "The exit code is the only thing the scheduler reads")
+    rows(p, 20, 24, (300, 100, 110, 160), [("what happened", "log says", "exit code", "scheduler shows")] + [("database down, only logged" if "only" in x[0] else x[0], *[str(c) for c in x[1:4]]) for x in recorded("PY-24", "exits")], {1: "green", 2: "orange", 3: "orange", 4: "red"}, h=36)
+    p.text(706, 192, "nobody notices", "red", 14, bold=True)
+    p.line(20, 220, 840, 220)
+    for i, (a, b) in enumerate((("exit code", "0 only if it worked"), ("run id in each log line", "from alarm to log in one search"), ("age of the data", "rings even if no job started"))): p.box(20 + i * 276, 236, 262, 46, f"{a}\n{b}", "green")
+    p.text(20, 310, "\"Handled\" means that something was done about it. Otherwise let the error through.", "blue", 14, bold=True)
+    return p
+
+
+def py25(m):
+    p = Pic(860, 330, "What happens if it stops between two steps?")
+    p.box(20, 60, 120, 60, "API page\n3 rows", "grey"); p.arrow(140, 90, 186, 90); p.box(190, 60, 120, 60, "check\neach row", "blue"); p.arrow(310, 90, 366, 90)
+    p.box(370, 30, 330, 124, "", "green", dashed=True); p.text(535, 50, "one transaction", "green", 14, "middle", bold=True); p.box(384, 62, 96, 76, "orders\nupsert if\nnewer", "green", size=12); p.box(488, 62, 96, 76, "rejects\nwith\nreason", "orange", size=12); p.box(592, 62, 96, 76, "cursor", "green", size=13)
+    p.arrow(700, 90, 746, 90, "blue"); p.text(752, 86, "next page", "blue", 14, bold=True)
+    p.text(20, 146, "temporary error: wait, retry, at most 4 times", "grey", 13)
+    p.line(20, 172, 840, 172); p.text(20, 200, "Stopped on purpose, then started again", "grey", 14, bold=True)
+    for i, x in enumerate(recorded("PY-25", "crashes")): p.box(20 + i * 207, 212, 196, 66, f"{x[0]}\n{x[1]} orders, sum {x[2]:g}\n{x[4]} calls to the API", "green" if i == 0 else "blue", size=12)
+    p.text(20, 308, "The result is the same every time. Rows first or cursor first in separate commits: twice, or lost.", "blue", 14, bold=True)
+    return p

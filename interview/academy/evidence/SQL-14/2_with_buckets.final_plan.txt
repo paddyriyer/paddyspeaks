@@ -1,0 +1,167 @@
+== Physical Plan ==
+AdaptiveSparkPlan (28)
++- == Final Plan ==
+   ResultQueryStage (17)
+   +- * HashAggregate (16)
+      +- ShuffleQueryStage (15), Statistics(sizeInBytes=96.0 B, rowCount=4)
+         +- Exchange (14)
+            +- * HashAggregate (13)
+               +- * Project (12)
+                  +- * BroadcastHashJoin Inner BuildRight (11)
+                     :- * Project (4)
+                     :  +- * Filter (3)
+                     :     +- * ColumnarToRow (2)
+                     :        +- Scan parquet  (1)
+                     +- BroadcastQueryStage (10), Statistics(sizeInBytes=64.0 MiB, rowCount=2.00E+4)
+                        +- BroadcastExchange (9)
+                           +- * Generate (8)
+                              +- * Filter (7)
+                                 +- * ColumnarToRow (6)
+                                    +- Scan parquet  (5)
++- == Initial Plan ==
+   HashAggregate (27)
+   +- Exchange (26)
+      +- HashAggregate (25)
+         +- Project (24)
+            +- BroadcastHashJoin Inner BuildRight (23)
+               :- Project (19)
+               :  +- Filter (18)
+               :     +- Scan parquet  (1)
+               +- BroadcastExchange (22)
+                  +- Generate (21)
+                     +- Filter (20)
+                        +- Scan parquet  (5)
+
+
+(1) Scan parquet 
+Output [1]: [ip#3L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../engine_visit2]
+PushedFilters: [IsNotNull(ip)]
+ReadSchema: struct<ip:bigint>
+
+(2) ColumnarToRow [codegen id : 2]
+Input [1]: [ip#3L]
+
+(3) Filter [codegen id : 2]
+Input [1]: [ip#3L]
+Condition : (isnotnull((ip#3L div 1000000)) AND isnotnull(ip#3L))
+
+(4) Project [codegen id : 2]
+Output [2]: [ip#3L, (ip#3L div 1000000) AS b#96L]
+Input [1]: [ip#3L]
+
+(5) Scan parquet 
+Output [3]: [block_id#8L, low#9L, high#10L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../engine_block]
+PushedFilters: [IsNotNull(low), IsNotNull(high)]
+ReadSchema: struct<block_id:bigint,low:bigint,high:bigint>
+
+(6) ColumnarToRow [codegen id : 1]
+Input [3]: [block_id#8L, low#9L, high#10L]
+
+(7) Filter [codegen id : 1]
+Input [3]: [block_id#8L, low#9L, high#10L]
+Condition : (isnotnull(low#9L) AND isnotnull(high#10L))
+
+(8) Generate [codegen id : 1]
+Input [3]: [block_id#8L, low#9L, high#10L]
+Arguments: explode(sequence((low#9L div 1000000), (high#10L div 1000000), None, Some(UTC))), [block_id#8L, low#9L, high#10L], false, [b#101L]
+
+(9) BroadcastExchange
+Input [4]: [block_id#8L, low#9L, high#10L, b#101L]
+Arguments: HashedRelationBroadcastMode(List(input[3, bigint, false]),false), [plan_id=999]
+
+(10) BroadcastQueryStage
+Output [4]: [block_id#8L, low#9L, high#10L, b#101L]
+Arguments: 0
+
+(11) BroadcastHashJoin [codegen id : 2]
+Left keys [1]: [b#96L]
+Right keys [1]: [b#101L]
+Join type: Inner
+Join condition: ((ip#3L >= low#9L) AND (ip#3L <= high#10L))
+
+(12) Project [codegen id : 2]
+Output [1]: [block_id#8L]
+Input [6]: [ip#3L, b#96L, block_id#8L, low#9L, high#10L, b#101L]
+
+(13) HashAggregate [codegen id : 2]
+Input [1]: [block_id#8L]
+Keys: []
+Functions [2]: [partial_count(1), partial_sum(block_id#8L)]
+Aggregate Attributes [2]: [count#103L, sum#104L]
+Results [2]: [count#105L, sum#106L]
+
+(14) Exchange
+Input [2]: [count#105L, sum#106L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1056]
+
+(15) ShuffleQueryStage
+Output [2]: [count#105L, sum#106L]
+Arguments: 1
+
+(16) HashAggregate [codegen id : 3]
+Input [2]: [count#105L, sum#106L]
+Keys: []
+Functions [2]: [count(1), sum(block_id#8L)]
+Aggregate Attributes [2]: [count(1)#100L, sum(block_id#8L)#102L]
+Results [2]: [count(1)#100L AS n#98L, sum(block_id#8L)#102L AS s#99L]
+
+(17) ResultQueryStage
+Output [2]: [n#98L, s#99L]
+Arguments: 2
+
+(18) Filter
+Input [1]: [ip#3L]
+Condition : (isnotnull((ip#3L div 1000000)) AND isnotnull(ip#3L))
+
+(19) Project
+Output [2]: [ip#3L, (ip#3L div 1000000) AS b#96L]
+Input [1]: [ip#3L]
+
+(20) Filter
+Input [3]: [block_id#8L, low#9L, high#10L]
+Condition : (isnotnull(low#9L) AND isnotnull(high#10L))
+
+(21) Generate
+Input [3]: [block_id#8L, low#9L, high#10L]
+Arguments: explode(sequence((low#9L div 1000000), (high#10L div 1000000), None, Some(UTC))), [block_id#8L, low#9L, high#10L], false, [b#101L]
+
+(22) BroadcastExchange
+Input [4]: [block_id#8L, low#9L, high#10L, b#101L]
+Arguments: HashedRelationBroadcastMode(List(input[3, bigint, false]),false), [plan_id=965]
+
+(23) BroadcastHashJoin
+Left keys [1]: [b#96L]
+Right keys [1]: [b#101L]
+Join type: Inner
+Join condition: ((ip#3L >= low#9L) AND (ip#3L <= high#10L))
+
+(24) Project
+Output [1]: [block_id#8L]
+Input [6]: [ip#3L, b#96L, block_id#8L, low#9L, high#10L, b#101L]
+
+(25) HashAggregate
+Input [1]: [block_id#8L]
+Keys: []
+Functions [2]: [partial_count(1), partial_sum(block_id#8L)]
+Aggregate Attributes [2]: [count#103L, sum#104L]
+Results [2]: [count#105L, sum#106L]
+
+(26) Exchange
+Input [2]: [count#105L, sum#106L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=970]
+
+(27) HashAggregate
+Input [2]: [count#105L, sum#106L]
+Keys: []
+Functions [2]: [count(1), sum(block_id#8L)]
+Aggregate Attributes [2]: [count(1)#100L, sum(block_id#8L)#102L]
+Results [2]: [count(1)#100L AS n#98L, sum(block_id#8L)#102L AS s#99L]
+
+(28) AdaptiveSparkPlan
+Output [2]: [n#98L, s#99L]
+Arguments: isFinalPlan=true
+

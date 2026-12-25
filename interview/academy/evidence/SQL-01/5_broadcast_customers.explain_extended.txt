@@ -1,0 +1,50 @@
+== Parsed Logical Plan ==
+'Sort ['segment ASC NULLS FIRST], true
++- 'UnresolvedHint BROADCAST, ['cust]
+   +- 'Aggregate ['segment], ['segment, 'count(1) AS orders#738, 'round('sum('amount), 2) AS amount#739]
+      +- 'Filter ('month = 2026-03)
+         +- 'Join UsingJoin(Inner, [customer_id])
+            :- 'UnresolvedRelation [ord], [], false
+            +- 'UnresolvedRelation [cust], [], false
+
+== Analyzed Logical Plan ==
+segment: string, orders: bigint, amount: double
+Sort [segment#18 ASC NULLS FIRST], true
++- Aggregate [segment#18], [segment#18, count(1) AS orders#738L, round(sum(amount#10), 2) AS amount#739]
+   +- Filter (month#13 = 2026-03)
+      +- Project [customer_id#9L, order_id#8L, amount#10, note#11, day#12, month#13, segment#18]
+         +- Join Inner, (customer_id#9L = customer_id#17L)
+            :- SubqueryAlias ord
+            :  +- View (`ord`, [order_id#8L, customer_id#9L, amount#10, note#11, day#12, month#13])
+            :     +- Relation [order_id#8L,customer_id#9L,amount#10,note#11,day#12,month#13] parquet
+            +- ResolvedHint (strategy=broadcast)
+               +- SubqueryAlias cust
+                  +- View (`cust`, [customer_id#17L, segment#18])
+                     +- Relation [customer_id#17L,segment#18] parquet
+
+== Optimized Logical Plan ==
+Sort [segment#18 ASC NULLS FIRST], true
++- Aggregate [segment#18], [segment#18, count(1) AS orders#738L, round(sum(amount#10), 2) AS amount#739]
+   +- Project [amount#10, segment#18]
+      +- Join Inner, (customer_id#9L = customer_id#17L), rightHint=(strategy=broadcast)
+         :- Project [customer_id#9L, amount#10]
+         :  +- Filter ((isnotnull(month#13) AND (month#13 = 2026-03)) AND isnotnull(customer_id#9L))
+         :     +- Relation [order_id#8L,customer_id#9L,amount#10,note#11,day#12,month#13] parquet
+         +- Filter isnotnull(customer_id#17L)
+            +- Relation [customer_id#17L,segment#18] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- Sort [segment#18 ASC NULLS FIRST], true, 0
+   +- Exchange rangepartitioning(segment#18 ASC NULLS FIRST, 16), ENSURE_REQUIREMENTS, [plan_id=7549]
+      +- HashAggregate(keys=[segment#18], functions=[count(1), sum(amount#10)], output=[segment#18, orders#738L, amount#739])
+         +- Exchange hashpartitioning(segment#18, 16), ENSURE_REQUIREMENTS, [plan_id=7546]
+            +- HashAggregate(keys=[segment#18], functions=[partial_count(1), partial_sum(amount#10)], output=[segment#18, count#744L, sum#745])
+               +- Project [amount#10, segment#18]
+                  +- BroadcastHashJoin [customer_id#9L], [customer_id#17L], Inner, BuildRight, false, false
+                     :- Project [customer_id#9L, amount#10]
+                     :  +- Filter isnotnull(customer_id#9L)
+                     :     +- FileScan parquet [customer_id#9L,amount#10,month#13] Batched: true, DataFilters: [isnotnull(customer_id#9L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../engine_ord], PartitionFilters: [isnotnull(month#13), (month#13 = 2026-03)], PushedFilters: [IsNotNull(customer_id)], ReadSchema: struct<customer_id:bigint,amount:double>
+                     +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, bigint, false]),false), [plan_id=7541]
+                        +- Filter isnotnull(customer_id#17L)
+                           +- FileScan parquet [customer_id#17L,segment#18] Batched: true, DataFilters: [isnotnull(customer_id#17L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../engine_cust], PartitionFilters: [], PushedFilters: [IsNotNull(customer_id)], ReadSchema: struct<customer_id:bigint,segment:string>
