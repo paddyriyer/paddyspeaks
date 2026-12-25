@@ -115,6 +115,249 @@ def dm01(m):
     return p
 
 
+def recorded_sql(key):
+    import json
+    from pathlib import Path
+    return json.loads((Path(__file__).parent / "evidence" / "sql.json").read_text())[key]["rows"]
+
+
+def dm02(m):
+    p = Pic(860, 350, "A fee belongs to the order: divide it by a rule, or keep it in its own fact")
+    p.text(20, 28, "Wrong: copied to each line", "red", 14, bold=True); p.text(330, 28, "Right: divided", "green", 14, bold=True)
+    p.box(20, 100, 100, 60, "order O1\nfee 5.00", "grey")
+    share = [r[4] for r in recorded_sql("30_dm_grain:allocated")[:3]]
+    for i, d in enumerate(("pizza", "salad", "pizza")):
+        y = 44 + i * 62
+        p.arrow(120, 130, 166, y + 24, "red"); p.box(170, y, 120, 48, f"{d}\nfee 5.00", "red")
+        p.box(330, y, 130, 48, f"{d}\nfee {share[i]:.2f}", "green")
+    p.text(230, 252, "15.00", "red", 17, "middle", True); p.text(395, 252, "5.00", "green", 17, "middle", True)
+    p.line(490, 40, 490, 330); p.text(515, 28, "Three processes, three grains", "grey", 14, bold=True)
+    for i, (n, g) in enumerate((("fact_order_line", "1 row = 1 line"), ("fact_order", "1 row = 1 order"), ("fact_trip", "1 row = 1 trip"))):
+        p.box(515, 44 + i * 100, 170, 54, f"{n}\n{g}")
+        if i: p.arrow(600, 44 + i * 100, 600, 44 + i * 100 - 42, "blue"); p.text(612, 44 + i * 100 - 18, "1 to many", "grey", 12)
+    p.text(700, 66, "amount, fee share", "grey", 12); p.text(700, 166, "delivery fee", "grey", 12); p.text(700, 266, "courier cost", "grey", 12)
+    p.text(20, 320, "SUM(DISTINCT fee) breaks when two orders have the same fee.", "red", 13, bold=True)
+    return p
+
+
+def dm03(m):
+    p = Pic(860, 350, "Events are the base; two snapshots answer what events can't answer quickly")
+    x = lambda day: 110 + day * 7.3
+    for n, d in (("January", 0), ("February", 31), ("March", 59)): p.text(x(d) + 4, 24, n, "grey", 13)
+    for d in (31, 59, 90): p.line(x(d), 12, x(d), 176)
+    p.text(20, 58, "Claim A", "grey", 13, bold=True); p.box(x(4), 40, x(19) - x(4), 28, "open", "blue"); p.box(x(63), 40, x(90) - x(63), 28, "open again", "orange")
+    p.text(20, 100, "Claim B", "grey", 13, bold=True); p.box(x(9), 82, x(45) - x(9), 28, "open", "blue")
+    p.text(20, 142, "Claim C", "grey", 13, bold=True); p.box(x(31), 124, x(90) - x(31), 28, "open, no event in March", "blue")
+    a, b = ([r[1] for r in recorded_sql(f"31_dm_three_facts:{n}")] for n in ("periodic", "wrong_open_from_accumulating"))
+    p.text(20, 198, "Open at month end", "grey", 13, bold=True)
+    for d, g, w in zip((31, 59, 90), a, b):
+        p.text(x(d), 198, str(g), "green", 17, "middle", True); g == w or p.text(x(d) + 26, 198, f"not {w}", "red", 13, "start", True)
+    p.line(20, 216, 840, 216)
+    p.box(20, 246, 220, 60, "fact_claim_event\n1 row = 1 event: how much paid"); p.arrow(240, 266, 316, 250, "green"); p.arrow(240, 286, 316, 312, "green")
+    p.box(320, 230, 250, 46, "fact_claim_month\n1 row = claim at month end", "green"); p.text(585, 257, "how many open", "green", 13, bold=True)
+    p.box(320, 290, 250, 46, "fact_claim\n1 row = 1 claim, updated", "orange"); p.text(585, 310, "how long between steps;", "orange", 13, bold=True); p.text(585, 328, "forgets its own past", "orange", 13)
+    return p
+
+
+def dm04(m):
+    p = Pic(860, 330, "What was offered, minus what sold; then ask the stock table why")
+    for x, t in ((20, "Offered"), (200, "Units sold"), (380, "Days in stock"), (580, "What it means")): p.text(x, 28, t, "grey", 14, bold=True)
+    sold = recorded_sql("32_dm_factless:coverage_result"); why = recorded_sql("32_dm_factless:why_no_sale")
+    for i, (s, w) in enumerate(zip(sold, why)):
+        y = 42 + i * 44; zero = s[2] == 0
+        p.box(20, y, 130, 34, f"{s[0]}, {s[1]}", "blue"); p.arrow(150, y + 17, 196, y + 17, "blue")
+        p.box(200, y, 130, 34, str(s[2]), "red" if zero else "green")
+        p.box(380, y, 130, 34, f"{w[3]} of {w[2]}", "red" if w[3] == 0 else "grey")
+        p.text(580, y + 22, "sold" if not zero else "the shelf was empty" if w[3] == 0 else "on the shelf, nobody bought", "green" if not zero else "orange" if w[3] == 0 else "red", 13, bold=zero)
+    p.line(20, 274, 840, 274)
+    p.text(20, 302, "The sales table alone says: 3 of 3 promoted products sold. A product without a sale has no row in it.", "red", 13, bold=True)
+    return p
+
+
+def dm05(m):
+    p = Pic(860, 340, "Bring both facts to the shared level, translate the names, then full join")
+    p.box(20, 40, 170, 54, "fact_sales\n1 row = 1 receipt"); p.box(20, 230, 170, 54, "fact_budget\n1 row = region and month")
+    p.arrow(190, 67, 266, 67, "blue", "group"); p.box(270, 40, 170, 54, "per region, month\nWest 300, Asia 80", "orange")
+    p.arrow(190, 257, 266, 257, "blue", "map"); p.box(270, 230, 170, 54, "names translated\nAPAC is Asia", "orange")
+    p.box(270, 134, 170, 54, "dim_region\none row per region, all codes", "grey", True, size=12); p.arrow(355, 188, 355, 226, "grey"); p.arrow(355, 134, 355, 98, "grey")
+    p.arrow(440, 67, 546, 140, "green"); p.arrow(440, 257, 546, 182, "green"); p.box(550, 134, 90, 54, "FULL\nJOIN", "green")
+    p.arrow(640, 161, 676, 161, "green")
+    p.text(690, 58, "Sales / budget", "grey", 13, bold=True)
+    for i, r in enumerate(recorded_sql("33_dm_conformed:correct")): p.box(680, 72 + i * 62, 160, 50, f"{r[0]}\n{r[2]} / {r[3]}", "green")
+    p.text(20, 320, "Joined to receipts instead: West's budget is 960, and Asia and North are gone.", "red", 13, bold=True)
+    return p
+
+
+def dm06(m):
+    p = Pic(860, 330, "One date table in two roles, and each role has its own name")
+    p.box(300, 100, 230, 120, "fact_order\norder_date_key\nship_date_key\nflags_key\norder_number", "blue")
+    p.box(20, 60, 190, 54, "dim_date as order date\nMarch: 320", "green"); p.box(20, 200, 190, 54, "dim_date as ship date\nMarch: 300", "orange")
+    p.arrow(210, 87, 296, 130, "green"); p.arrow(210, 227, 296, 180, "orange"); p.text(20, 50, "1 day to many orders, twice", "grey", 12)
+    p.box(620, 60, 220, 54, "dim_order_flags\none row per combination", "grey"); p.arrow(620, 87, 534, 140, "grey"); p.text(620, 50, "1 to many orders", "grey", 12)
+    p.box(620, 200, 220, 54, "order number\nno table: it describes nothing", "grey", True); p.line(534, 200, 616, 227)
+    p.text(415, 90, "1 row = 1 order", "grey", 12, "middle")
+    p.text(20, 272, "ship date \"not yet\" is a row, not a NULL", "orange", 13)
+    p.text(20, 310, "One join for both dates: 200. Only orders placed and shipped in March are left.", "red", 13, bold=True)
+    return p
+
+
+def dm07(m):
+    p = Pic(860, 330, "The same sales, three correct reports: the question decides the type")
+    p.text(20, 28, "Customer C1", "grey", 14, bold=True)
+    for x, w, r, h, s in ((20, 200, "West", "grey", 100), (220, 200, "North", "orange", 40), (420, 200, "East", "green", 60)):
+        p.box(x, 40, w, 40, r, h); p.arrow(x + 100, 116, x + 100, 84, "blue"); p.text(x + 100, 132, f"sale {s}", "blue", 13, "middle")
+    p.text(640, 66, "C2: always West, sale 70", "grey", 13)
+    p.line(20, 150, 840, 150)
+    for x, t in ((330, "West"), (430, "North"), (530, "East")): p.text(x + 40, 178, t, "grey", 13, "middle", True)
+    t = {r[0]: r[1:] for r in recorded_sql("35_dm_scd_types:three_answers")}
+    for i, (q, k, h) in enumerate((("Region at the sale", "Type 2", "blue"), ("Region today", "Type 1", "green"), ("First region", "Type 0", "orange"))):
+        y = 190 + i * 40; p.text(20, y + 21, q, h, 14, bold=True); p.text(220, y + 21, k, "grey", 13)
+        for x, r in ((330, "West"), (430, "North"), (530, "East")): p.box(x, y, 80, 32, str(t[r][i]), h)
+        p.text(640, y + 21, "= 270", "grey", 14, bold=True)
+    p.text(720, 232, "Type 6 keeps", "grey", 13); p.text(720, 250, "all three", "grey", 13)
+    return p
+
+
+def dm08(m):
+    p = Pic(860, 330, "Facts keep their first key; a separate table says who is the same person")
+    for x, t in ((20, "Source"), (240, "customer_key"), (480, "same_person"), (690, "Report")): p.text(x, 28, t, "grey", 14, bold=True)
+    for i, (s, k) in enumerate((("shop 17", 1), ("shop 42", 2), ("crm 17", 3), ("crm 88", 4))):
+        y = 44 + i * 52; p.box(20, y, 130, 38, s, "blue"); p.arrow(150, y + 19, 236, y + 19, "blue"); p.box(240, y, 90, 38, str(k), "blue")
+    p.arrow(330, 63, 476, 63, "grey"); p.arrow(330, 115, 476, 78, "orange", "2 is 1"); p.box(480, 44, 130, 54, "person 1\n20 March, e-mail", "orange", True, size=12)
+    p.arrow(610, 70, 686, 70, "green"); p.box(690, 44, 150, 54, "person 1\nsales 150", "green")
+    p.arrow(330, 167, 686, 167, "green"); p.box(690, 148, 150, 38, "person 3", "green"); p.arrow(330, 219, 686, 219, "green"); p.box(690, 200, 150, 38, "person 4", "green")
+    p.line(20, 262, 840, 262)
+    p.text(20, 288, "Wrong merge? Delete one row in same_person. The facts were never touched.", "green", 13, bold=True)
+    p.text(20, 312, "With the source number as key, shop 17 and crm 17 are one customer: two strangers, 130.", "red", 13, bold=True)
+    return p
+
+
+def dm09(m):
+    p = Pic(860, 330, "Three kinds of late, three repairs; only the last one changes loaded facts")
+    for i, (h, t, a, b, note) in enumerate((("orange", "Customer unknown", "placeholder C9\nregion Unknown", "same row filled in\nregion South", "facts untouched"),
+                                            ("blue", "Sale arrives late", "sale of 5 March\narrives 20 March", "version valid on 5 March\nWest, not East", "facts untouched"),
+                                            ("red", "Move was earlier", "C1 moved 4 March\nnot 10 March", "facts of 4 to 9 March\nget the East key", "facts corrected"))):
+        y = 30 + i * 92; p.text(20, y + 34, t, h, 14, bold=True)
+        p.box(190, y, 180, 56, a, h); p.arrow(370, y + 28, 446, y + 28, h); p.box(450, y, 210, 56, b, "green")
+        p.text(680, y + 34, note, "red" if i == 2 else "green", 13, bold=True)
+    p.text(20, 314, "Always 180 in total. An inner join would have shown 140.", "grey", 13, bold=True)
+    return p
+
+
+def dm10(m):
+    p = Pic(860, 330, "Share adds up to the bank's total; access doesn't, and shouldn't")
+    p.text(20, 28, "Balance, 28 February", "grey", 14, bold=True); p.text(300, 28, "Bridge: weight and dates", "grey", 14, bold=True)
+    p.text(560, 28, "Customer", "grey", 14, bold=True); p.text(690, 28, "Share", "green", 14, bold=True); p.text(780, 28, "Access", "orange", 14, bold=True)
+    p.box(20, 72, 130, 50, "A1\n1,200"); p.box(20, 186, 130, 50, "A2\n500")
+    for y, t, h, d in ((44, "Ada 0.5", "blue", False), (94, "Bo 0.5, until 10 Feb", "grey", True), (144, "Cy 0.5", "blue", False), (194, "Ada 1", "blue", False)): p.box(300, y, 190, 36, t, h, d)
+    p.arrow(150, 90, 296, 62, "blue"); p.arrow(150, 98, 296, 112, "grey", dashed=True); p.arrow(150, 108, 296, 160, "blue"); p.arrow(150, 211, 296, 211, "blue")
+    p.box(560, 66, 90, 40, "Ada", "grey"); p.box(560, 156, 90, 40, "Cy", "grey")
+    p.arrow(490, 62, 556, 80, "blue"); p.arrow(490, 206, 556, 98, "blue"); p.arrow(490, 162, 556, 174, "blue")
+    v = {r[0]: r[2:] for r in recorded_sql("38_dm_bridge:allocated")}
+    for y, n in ((92, "Ada"), (182, "Cy")): p.text(690, y, f"{v[n][0]:,}", "green", 17, bold=True); p.text(780, y, f"{v[n][1]:,}", "orange", 17, bold=True)
+    p.line(680, 212, 840, 212); p.text(690, 240, "1,700", "green", 17, bold=True); p.text(780, 240, "2,900", "orange", 17, bold=True)
+    p.line(20, 262, 840, 262)
+    p.text(20, 288, "Plain join in January: 3,500 for a bank that holds 1,500.", "red", 13, bold=True)
+    p.text(20, 312, "Weights without dates: 2,500, because old and new holders both count.", "red", 13, bold=True)
+    return p
+
+
+def dm11(m):
+    p = Pic(860, 350, "Uneven branches, and a team that moves on 1 March")
+    p.box(250, 20, 130, 42, "Company", "grey")
+    p.box(110, 106, 120, 42, "Sales"); p.box(400, 106, 120, 42, "Legal\n30", "orange")
+    p.box(30, 192, 120, 42, "West\n10"); p.box(200, 192, 120, 42, "East")
+    p.box(30, 278, 120, 42, "Team 1\n100", "red"); p.box(200, 278, 120, 42, "Team 2\n50")
+    for a in ((290, 62, 190, 102), (340, 62, 440, 102), (150, 148, 100, 188), (190, 148, 250, 188), (260, 234, 260, 274)): p.arrow(*a, "blue")
+    p.arrow(80, 234, 80, 274, "grey", dashed=True); p.arrow(222, 236, 140, 274, "red"); p.text(340, 262, "from 1 March", "red", 12, "start", True)
+    p.line(550, 20, 550, 330)
+    r = {x[0]: x[1:] for x in recorded_sql("39_dm_hierarchy:rollup")}; new = dict(recorded_sql("39_dm_hierarchy:restated"))
+    for x, t in ((655, "Feb"), (725, "March"), (800, "Feb, new tree")): p.text(x, 36, t, "grey", 12, "middle", True)
+    for i, n in enumerate(("Company", "West", "East")):
+        y = 50 + i * 46; p.text(562, y + 23, n, "grey", 12, bold=True)
+        for x, val, h in ((625, r[n][0], "blue"), (695, r[n][1], "red" if n == "East" else "blue"), (770, new.get(n, r[n][0]), "green")): p.box(x, y, 60, 36, str(val), h)
+    p.text(570, 220, "East didn't spend more.", "green", 13, bold=True); p.text(570, 240, "It got a team.", "green", 13, bold=True)
+    p.text(570, 284, "Fixed levels show 150: Legal has", "red", 13, bold=True); p.text(570, 304, "no team, and West's own 10 is lost.", "red", 13, bold=True)
+    return p
+
+
+def dm12(m):
+    p = Pic(860, 330, "Both rates rose, and the total halved: the visitors moved to the weaker device")
+    c = {r[0]: r[1:] for r in recorded_sql("40_dm_measures:conversion")}
+    for i, (wk, mob) in enumerate((("Week 1", .1), ("Week 2", .9))):
+        y = 44 + i * 84; p.text(20, y + 30, wk, "grey", 14, bold=True)
+        w = 480 * mob
+        p.box(100, y, w, 48, f"{c['mobile'][i]:g}%" if mob < .5 else f"mobile: 900 visits, {c['mobile'][i]:g}%", "orange"); p.box(100 + w, y, 480 - w, 48, f"{c['desktop'][i]:g}%" if mob > .5 else f"desktop: 900 visits, {c['desktop'][i]:g}%", "blue")
+        p.text(610, y + 32, f"total {c['all'][i]:g}%", "green" if i == 0 else "red", 19, bold=True)
+    p.text(100, 30, "mobile", "orange", 12); p.text(580, 208, "desktop", "blue", 12, "end")
+    r = recorded_sql("40_dm_measures:mix")[0]
+    p.line(20, 222, 840, 222)
+    p.box(20, 240, 190, 44, f"better rates\n+{r[0]:g} points", "green"); p.box(230, 240, 190, 44, f"other mix\n{r[1]:g} points", "red"); p.box(460, 240, 190, 44, f"change\n{r[2]:g} points", "grey"); p.text(440, 267, "=", "grey", 16, "middle")
+    p.text(20, 314, "Store orders and visits. Never the rate: an average of the two rates says that conversion rose.", "grey", 13, bold=True)
+    return p
+
+
+def dm13(m):
+    p = Pic(860, 340, "Insert-only loading, and a star for the readers")
+    p.box(20, 40, 110, 44, "CRM", "grey"); p.box(20, 150, 110, 44, "Billing", "grey"); p.box(20, 226, 110, 34, "next source", "grey", True, size=12)
+    p.box(210, 90, 150, 54, "hub_customer\nC1, C2, C3", "blue")
+    p.arrow(130, 72, 206, 106, "blue"); p.arrow(130, 162, 206, 130, "blue")
+    p.box(410, 32, 180, 64, "satellite CRM\nC1: West, East, West", "orange"); p.box(410, 142, 180, 54, "satellite billing\nC1: 500, 900", "orange"); p.box(410, 226, 180, 34, "one more satellite", "grey", True, size=12)
+    p.arrow(360, 106, 406, 70, "blue"); p.arrow(360, 128, 406, 162, "blue"); p.line(130, 243, 406, 243)
+    p.arrow(590, 70, 636, 104, "green"); p.arrow(590, 164, 636, 130, "green"); p.box(640, 90, 80, 54, "PIT\nper load", "green"); p.arrow(720, 117, 746, 117, "green"); p.box(750, 90, 94, 54, "star\nfor reports", "green", size=12)
+    p.line(20, 276, 840, 276)
+    p.text(20, 300, "\"Insert if not there yet\" skips the return to West. Compare with the latest row only.", "red", 13, bold=True)
+    p.text(20, 324, "Join both satellites without the PIT table: 3 × 2 = 6 rows for C1.", "red", 13, bold=True)
+    return p
+
+
+def dm14(m):
+    p = Pic(860, 360, "Each past belief can still be read, because corrections only end a row")
+    X = {"January": 190, "February": 340, "March": 490}
+    for n, x in X.items(): p.text(x + 70, 40, n, "grey", 13, "middle", True)
+    p.text(20, 40, "Known on", "grey", 13, bold=True); p.text(400, 18, "Valid for", "grey", 13, "middle")
+    for i, (k, vals) in enumerate((("until 19 March", (5000, 5000, 5000)), ("20 March to 9 April", (5000, 5500, 5500)), ("from 10 April", (5000, 5400, 5400)))):
+        y = 54 + i * 56; p.text(20, y + 28, k, "grey", 13)
+        for (n, x), v in zip(X.items(), vals): p.box(x, y, 140, 44, f"{v:,}", {5000: "blue", 5500: "orange", 5400: "green"}[v])
+    p.text(650, 82, "January and February", "blue", 12); p.text(650, 98, "payroll read this line", "blue", 12); p.text(650, 138, "March payroll and the", "orange", 12); p.text(650, 154, "auditor read this line", "orange", 12); p.text(650, 202, "true as far as we know", "green", 12)
+    p.line(20, 232, 840, 232)
+    b = recorded_sql("42_dm_bitemporal:both_clocks")
+    for y, t, k, h in ((260, "paid", 1, "blue"), (288, "still owed", 4, "red")):
+        p.text(20, y, t, h, 14, bold=True)
+        for (n, x), r in zip(X.items(), b): p.text(x + 70, y, f"{r[k]:,}", h, 15, "middle", True)
+    p.text(650, 288, f"= {sum(r[4] for r in b)}", "red", 17, bold=True)
+    p.text(20, 336, "Type 2 keeps only the last line. It claims that we paid 5,400 in February.", "red", 13, bold=True)
+    return p
+
+
+def dm15(m):
+    p = Pic(860, 340, "A total is computed again from the detail; it isn't the sum of the rows above")
+    for x, t in ((20, "Total row"), (200, "On the dashboard"), (380, "Defined once"), (560, "Why")): p.text(x, 28, t, "grey", 14, bold=True)
+    w, g = recorded_sql("43_dm_semantic:wrong_dashboard")[-1], recorded_sql("43_dm_semantic:semantic")[-1]
+    for i, (n, k, why) in enumerate((("Revenue", 1, "additive: safe either way"), ("Customers", 2, "C1 is in two regions"), ("Orders", 3, "lines were counted"), ("Margin %", 4, "average of averages"))):
+        y = 42 + i * 48; ok = w[k] == g[k]
+        p.text(20, y + 24, n, "grey", 14, bold=True); p.box(200, y, 130, 38, f"{w[k]:,}", "green" if ok else "red"); p.box(380, y, 130, 38, f"{g[k]:,}", "green"); p.text(560, y + 24, why, "green" if ok else "red", 13)
+    p.line(20, 246, 840, 246)
+    for x, w_, t, h in ((20, 130, "login", "grey"), (200, 150, "dim_customer\nregion", "blue"), (400, 130, "fact_sales", "blue"), (580, 260, "semantic model\none formula per metric", "green")): p.box(x, 266, w_, 46, t, h)
+    p.arrow(150, 289, 196, 289, "orange", "filters"); p.arrow(350, 289, 396, 289, "blue", "filters"); p.arrow(530, 289, 576, 289, "green")
+    return p
+
+
+def dm16(m):
+    p = Pic(860, 340, "The wide table reads fastest, and pays when an attribute changes")
+    s = recorded("DM-16", "speed"); z = recorded("DM-16", "sizes"); c = recorded("DM-16", "change"); t = recorded("DM-16", "month")
+    for x, h in ((170, "Two joins, s"), (400, "Storage, MB"), (630, "Written again, MB")): p.text(x, 28, h, "grey", 14, bold=True)
+    for i, n in enumerate(("star", "snowflake", "wide")):
+        y = 42 + i * 50; hue = "green" if n != "wide" else "orange"; p.text(20, y + 24, n, "grey", 14, bold=True)
+        for x, v, top in ((170, s[1][i + 1], .4), (400, z[i][1], 560), (630, c[i][1], 560)):
+            good = (n == "wide") == (x == 170); p.box(x, y, max(4, round(140 * v / top)), 36, "", "green" if good else "red"); p.text(x + max(4, round(140 * v / top)) + 8, y + 24, f"{v:g}" if v >= .01 else "under 0.01", "green" if good else "red", 13, bold=True)
+    p.line(20, 206, 840, 206); p.text(20, 232, "One month, MB read", "grey", 14, bold=True)
+    for i, r in enumerate(t):
+        x = 20 + i * 275; p.box(x, 246, 260, 46, f"{r[0]}\n{r[2]:g} MB", "red" if i == 2 else "green")
+    p.text(20, 322, "How you filter matters more than the shape. Star as the source; a wide table built from it, where needed.", "grey", 13, bold=True)
+    return p
+
+
 def sql03(m):
     p = Pic(860, 350, "Two independent one-to-many joins multiply one line into four rows")
     p.box(20, 130, 120, 60, "Line L1\n$100")

@@ -9,7 +9,7 @@ How it works, the rules and the honest curriculum status: `docs/ACADEMY.md`.
 | `cases/` | One file per integrated case, eight phases | same |
 | `mocks/` | Mock interviews, plus `challenges.json` (what the interviewer pushes back on) | same |
 | `python/` | Ingestion, validation, CDC, checkpoint and reconciliation labs; `python/cases/` holds the case pipelines, `python/topics/` the topic labs | `python3 -m pytest interview/academy/python/tests` |
-| `sql/` | Runnable SQL with expected results | `python3 interview/academy/sql/lab_sql.py` (`--write` records results for the cases) |
+| `sql/` | Runnable SQL with expected results | `python3 interview/academy/sql/lab_sql.py` (`--write` records results for the pages); `bench_layouts.py` for DM-16, about 30 s |
 | `spark/` | Spark investigations; each writes `evidence/<case>/` | `python3 interview/academy/spark/sp01_skew.py`, `case_plans.py CASE-05`, `topics.py DE-05`, `lakehouse.py delta conflicts` (Delta and Iceberg; versions in the file) |
 | `kafka/` | One real broker, crashes and transactions | `KAFKA_HOME=… python3 interview/academy/kafka/lab.py` |
 | `evidence/` | Generated: metrics, plans, EVIDENCE.md. Never edit | |
