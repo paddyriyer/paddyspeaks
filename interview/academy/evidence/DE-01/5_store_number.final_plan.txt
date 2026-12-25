@@ -1,0 +1,95 @@
+== Physical Plan ==
+AdaptiveSparkPlan (15)
++- == Final Plan ==
+   ResultQueryStage (9)
+   +- * HashAggregate (8)
+      +- ShuffleQueryStage (7), Statistics(sizeInBytes=120.0 B, rowCount=5)
+         +- Exchange (6)
+            +- * HashAggregate (5)
+               +- * Project (4)
+                  +- * Filter (3)
+                     +- * ColumnarToRow (2)
+                        +- Scan parquet  (1)
++- == Initial Plan ==
+   HashAggregate (14)
+   +- Exchange (13)
+      +- HashAggregate (12)
+         +- Project (11)
+            +- Filter (10)
+               +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [3]: [store_id#1L, amount#2, sale_date#4]
+Batched: true
+Location: InMemoryFileIndex [file:/.../engine_sale]
+PushedFilters: [IsNotNull(store_id), EqualTo(store_id,4242)]
+ReadSchema: struct<store_id:bigint,amount:double>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [3]: [store_id#1L, amount#2, sale_date#4]
+
+(3) Filter [codegen id : 1]
+Input [3]: [store_id#1L, amount#2, sale_date#4]
+Condition : (isnotnull(store_id#1L) AND (store_id#1L = 4242))
+
+(4) Project [codegen id : 1]
+Output [1]: [amount#2]
+Input [3]: [store_id#1L, amount#2, sale_date#4]
+
+(5) HashAggregate [codegen id : 1]
+Input [1]: [amount#2]
+Keys: []
+Functions [2]: [partial_count(1), partial_sum(amount#2)]
+Aggregate Attributes [2]: [count#299L, sum#300]
+Results [2]: [count#301L, sum#302]
+
+(6) Exchange
+Input [2]: [count#301L, sum#302]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1732]
+
+(7) ShuffleQueryStage
+Output [2]: [count#301L, sum#302]
+Arguments: 0
+
+(8) HashAggregate [codegen id : 2]
+Input [2]: [count#301L, sum#302]
+Keys: []
+Functions [2]: [count(1), sum(amount#2)]
+Aggregate Attributes [2]: [count(1)#297L, sum(amount#2)#298]
+Results [2]: [count(1)#297L AS n#295L, round(sum(amount#2)#298, 1) AS s#296]
+
+(9) ResultQueryStage
+Output [2]: [n#295L, s#296]
+Arguments: 1
+
+(10) Filter
+Input [3]: [store_id#1L, amount#2, sale_date#4]
+Condition : (isnotnull(store_id#1L) AND (store_id#1L = 4242))
+
+(11) Project
+Output [1]: [amount#2]
+Input [3]: [store_id#1L, amount#2, sale_date#4]
+
+(12) HashAggregate
+Input [1]: [amount#2]
+Keys: []
+Functions [2]: [partial_count(1), partial_sum(amount#2)]
+Aggregate Attributes [2]: [count#299L, sum#300]
+Results [2]: [count#301L, sum#302]
+
+(13) Exchange
+Input [2]: [count#301L, sum#302]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1711]
+
+(14) HashAggregate
+Input [2]: [count#301L, sum#302]
+Keys: []
+Functions [2]: [count(1), sum(amount#2)]
+Aggregate Attributes [2]: [count(1)#297L, sum(amount#2)#298]
+Results [2]: [count(1)#297L AS n#295L, round(sum(amount#2)#298, 1) AS s#296]
+
+(15) AdaptiveSparkPlan
+Output [2]: [n#295L, s#296]
+Arguments: isFinalPlan=true
+

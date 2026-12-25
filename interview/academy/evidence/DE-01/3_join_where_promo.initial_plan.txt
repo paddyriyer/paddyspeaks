@@ -1,0 +1,72 @@
+== Physical Plan ==
+AdaptiveSparkPlan (11)
++- HashAggregate (10)
+   +- Exchange (9)
+      +- HashAggregate (8)
+         +- Project (7)
+            +- BroadcastHashJoin Inner BuildRight (6)
+               :- Scan parquet  (1)
+               +- BroadcastExchange (5)
+                  +- Project (4)
+                     +- Filter (3)
+                        +- Scan parquet  (2)
+
+
+(1) Scan parquet 
+Output [2]: [amount#2, sale_date#4]
+Batched: true
+Location: InMemoryFileIndex [file:/.../engine_sale]
+PartitionFilters: [isnotnull(sale_date#4)]
+ReadSchema: struct<amount:double>
+
+(2) Scan parquet 
+Output [2]: [day#10, promo#11]
+Batched: true
+Location: InMemoryFileIndex [file:/.../engine_calendar]
+PushedFilters: [IsNotNull(promo), EqualTo(promo,true), IsNotNull(day)]
+ReadSchema: struct<day:date,promo:boolean>
+
+(3) Filter
+Input [2]: [day#10, promo#11]
+Condition : ((isnotnull(promo#11) AND promo#11) AND isnotnull(day#10))
+
+(4) Project
+Output [1]: [day#10]
+Input [2]: [day#10, promo#11]
+
+(5) BroadcastExchange
+Input [1]: [day#10]
+Arguments: HashedRelationBroadcastMode(List(input[0, date, true]),false), [plan_id=829]
+
+(6) BroadcastHashJoin
+Left keys [1]: [sale_date#4]
+Right keys [1]: [day#10]
+Join type: Inner
+Join condition: None
+
+(7) Project
+Output [1]: [amount#2]
+Input [3]: [amount#2, sale_date#4, day#10]
+
+(8) HashAggregate
+Input [1]: [amount#2]
+Keys: []
+Functions [2]: [partial_count(1), partial_sum(amount#2)]
+Aggregate Attributes [2]: [count#174L, sum#175]
+Results [2]: [count#176L, sum#177]
+
+(9) Exchange
+Input [2]: [count#176L, sum#177]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=834]
+
+(10) HashAggregate
+Input [2]: [count#176L, sum#177]
+Keys: []
+Functions [2]: [count(1), sum(amount#2)]
+Aggregate Attributes [2]: [count(1)#172L, sum(amount#2)#173]
+Results [2]: [count(1)#172L AS n#170L, round(sum(amount#2)#173, 1) AS s#171]
+
+(11) AdaptiveSparkPlan
+Output [2]: [n#170L, s#171]
+Arguments: isFinalPlan=false
+

@@ -1,0 +1,47 @@
+== Physical Plan ==
+AdaptiveSparkPlan (7)
++- HashAggregate (6)
+   +- Exchange (5)
+      +- HashAggregate (4)
+         +- Project (3)
+            +- Filter (2)
+               +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [3]: [store_id#6L, amount#7, sale_date#9]
+Batched: true
+Location: InMemoryFileIndex [file:/.../engine_sale_unsorted]
+PushedFilters: [IsNotNull(store_id), EqualTo(store_id,4242)]
+ReadSchema: struct<store_id:bigint,amount:double>
+
+(2) Filter
+Input [3]: [store_id#6L, amount#7, sale_date#9]
+Condition : (isnotnull(store_id#6L) AND (store_id#6L = 4242))
+
+(3) Project
+Output [1]: [amount#7]
+Input [3]: [store_id#6L, amount#7, sale_date#9]
+
+(4) HashAggregate
+Input [1]: [amount#7]
+Keys: []
+Functions [2]: [partial_count(1), partial_sum(amount#7)]
+Aggregate Attributes [2]: [count#417L, sum#418]
+Results [2]: [count#419L, sum#420]
+
+(5) Exchange
+Input [2]: [count#419L, sum#420]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=2191]
+
+(6) HashAggregate
+Input [2]: [count#419L, sum#420]
+Keys: []
+Functions [2]: [count(1), sum(amount#7)]
+Aggregate Attributes [2]: [count(1)#415L, sum(amount#7)#416]
+Results [2]: [count(1)#415L AS n#413L, round(sum(amount#7)#416, 1) AS s#414]
+
+(7) AdaptiveSparkPlan
+Output [2]: [n#413L, s#414]
+Arguments: isFinalPlan=false
+

@@ -1,0 +1,24 @@
+== Optimized Logical Plan ==
+Aggregate [count(1) AS n#186L, round(sum(amount#2), 1) AS s#187], Statistics(sizeInBytes=24.0 B, rowCount=1)
++- Project [amount#2], Statistics(sizeInBytes=18.3 GiB)
+   +- Join Inner, (sale_date#4 = day#10), Statistics(sizeInBytes=27.5 GiB)
+      :- Project [amount#2, sale_date#4], Statistics(sizeInBytes=58.4 MiB)
+      :  +- Filter isnotnull(sale_date#4), Statistics(sizeInBytes=163.6 MiB)
+      :     +- Relation [sale_id#0L,store_id#1L,amount#2,code#3,sale_date#4] parquet, Statistics(sizeInBytes=163.6 MiB)
+      +- Project [day#10], Statistics(sizeInBytes=482.0 B)
+         +- Filter ((isnotnull(promo#11) AND promo#11) AND isnotnull(day#10)), Statistics(sizeInBytes=1326.0 B)
+            +- Relation [day#10,promo#11,season#12] parquet, Statistics(sizeInBytes=1326.0 B)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[count(1), sum(amount#2)], output=[n#186L, s#187])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=902]
+      +- HashAggregate(keys=[], functions=[partial_count(1), partial_sum(amount#2)], output=[count#192L, sum#193])
+         +- Project [amount#2]
+            +- BroadcastHashJoin [sale_date#4], [day#10], Inner, BuildRight, false, false
+               :- FileScan parquet [amount#2,sale_date#4] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../engine_sale], PartitionFilters: [isnotnull(sale_date#4)], PushedFilters: [], ReadSchema: struct<amount:double>
+               +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, date, true]),false), [plan_id=897]
+                  +- Project [day#10]
+                     +- Filter ((isnotnull(promo#11) AND promo#11) AND isnotnull(day#10))
+                        +- FileScan parquet [day#10,promo#11] Batched: true, DataFilters: [isnotnull(promo#11), promo#11, isnotnull(day#10)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../engine_calendar], PartitionFilters: [], PushedFilters: [IsNotNull(promo), EqualTo(promo,true), IsNotNull(day)], ReadSchema: struct<day:date,promo:boolean>
+

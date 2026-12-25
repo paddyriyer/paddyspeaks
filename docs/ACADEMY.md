@@ -58,20 +58,20 @@ prefix sets the order. Then run the build and look at the page and the deck.
 
 ## Curriculum status (2026-12-25)
 
-Five batches are done; the academy is not finished. A module counts only when it has everything listed above.
+Six batches are done; the academy is not finished. A module counts only when it has everything listed above.
 
 | Area | Target | Done | Which |
 |---|---:|---:|---|
 | Dimensional modeling modules | 15 | 16 | DM-01 omnichannel retail, 02 grain, 03 three kinds of fact, 04 factless, 05 conformed, 06 dates and flags, 07 change types, 08 keys, 09 late data, 10 bridges, 11 hierarchies, 12 measures, 13 Data Vault, 14 bitemporal, 15 semantic model, 16 star, snowflake or wide |
 | SQL topic decks | 25 | 12 | SQL-02 NULLs, 03 joins and fan-out, 04 windows, 05 latest record, 08 sessions, 09 funnels and cohorts, 10 as-of joins, 11 Type 2, 16 concurrent commits, 18 MERGE, 19 incremental, 24 reconciliation |
 | Python and PySpark topic decks | 25 | 12 | PY-01 GIL, 04 generators, 06 parsing, 08 identity, 09 time and money, 11 retries, 15 testing, 17 asyncio, 18 checkpoints, 20 schema changes, 21 pagination, 23 UDFs |
-| Data engineering topic decks | 25 | 10 | DE-02 plans, 05 joins, 06 skew, 07 partitions, 08 caching, 11 table formats, 12 clustering, 15 Kafka, 16 watermarks, 17 exactly once. The Spark cases also cover parts of DE-01 and DE-04 |
+| Data engineering topic decks | 25 | 25 | DE-01 skipping, 02 plans, 03 stages, 04 shuffle, 05 joins, 06 skew, 07 partitions, 08 caching, 09 memory, 10 Parquet, 11 table formats, 12 clustering, 13 layers, 14 CDC, 15 Kafka, 16 watermarks, 17 exactly once, 18 orchestration, 19 quality, 20 incidents, 21 cost, 22 privacy, 23 vector search, 24 capacity, 25 system design |
 | Spark investigations | 5, then more | 5 | SP-01 to SP-05 |
 | Dashboard and BI | | 1 | BI-01 executive dashboard validation |
 | Integrated business cases | 25 | 5 | CASE-02 SaaS, 03 advertising, 05 banking, 13 fraud, 18 streaming media |
 | Mock interviews | 25 | 5 | SQL and modeling, Spark, Python reliability, staff design, principal incident |
-| Flashcards | 750 | 598 | `cards.json` |
-| Labs | 50 | 77 | 19 Python, 35 SQL files, 1 layout benchmark, 20 Spark, 2 Kafka (each case adds one Python, SQL and Spark lab) |
+| Flashcards | 750 | 751 | `cards.json` |
+| Labs | 50 | 91 | 25 Python, 36 SQL files, 1 layout benchmark, 24 Spark, 2 Kafka, 1 PostgreSQL, 1 Airflow, 1 FAISS (each case adds one Python, SQL and Spark lab) |
 
 Not started: notebooks, printable assessment worksheets, Apache Hudi, warehouse-specific runs
 (Snowflake, BigQuery, Databricks, Trino). No cluster or warehouse account was available, so statements about those

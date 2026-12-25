@@ -1,0 +1,204 @@
+== Physical Plan ==
+AdaptiveSparkPlan (25)
++- == Final Plan ==
+   ResultQueryStage (15)
+   +- * HashAggregate (14)
+      +- ShuffleQueryStage (13), Statistics(sizeInBytes=72.0 B, rowCount=3)
+         +- Exchange (12)
+            +- * HashAggregate (11)
+               +- * Project (10)
+                  +- * BroadcastHashJoin Inner BuildRight (9)
+                     :- * ColumnarToRow (2)
+                     :  +- Scan parquet  (1)
+                     +- BroadcastQueryStage (8), Statistics(sizeInBytes=32.0 MiB, rowCount=3)
+                        +- BroadcastExchange (7)
+                           +- * Project (6)
+                              +- * Filter (5)
+                                 +- * ColumnarToRow (4)
+                                    +- Scan parquet  (3)
++- == Initial Plan ==
+   HashAggregate (24)
+   +- Exchange (23)
+      +- HashAggregate (22)
+         +- Project (21)
+            +- BroadcastHashJoin Inner BuildRight (20)
+               :- Scan parquet  (16)
+               +- BroadcastExchange (19)
+                  +- Project (18)
+                     +- Filter (17)
+                        +- Scan parquet  (3)
+
+
+(1) Scan parquet 
+Output [2]: [amount#2, sale_date#4]
+Batched: true
+Location: InMemoryFileIndex [file:/.../engine_sale]
+PartitionFilters: [isnotnull(sale_date#4), dynamicpruningexpression(sale_date#4 IN dynamicpruning#234)]
+ReadSchema: struct<amount:double>
+
+(2) ColumnarToRow [codegen id : 2]
+Input [2]: [amount#2, sale_date#4]
+
+(3) Scan parquet 
+Output [2]: [day#10, season#12]
+Batched: true
+Location: InMemoryFileIndex [file:/.../engine_calendar]
+PushedFilters: [IsNotNull(season), EqualTo(season,spring), IsNotNull(day)]
+ReadSchema: struct<day:date,season:string>
+
+(4) ColumnarToRow [codegen id : 1]
+Input [2]: [day#10, season#12]
+
+(5) Filter [codegen id : 1]
+Input [2]: [day#10, season#12]
+Condition : ((isnotnull(season#12) AND (season#12 = spring)) AND isnotnull(day#10))
+
+(6) Project [codegen id : 1]
+Output [1]: [day#10]
+Input [2]: [day#10, season#12]
+
+(7) BroadcastExchange
+Input [1]: [day#10]
+Arguments: HashedRelationBroadcastMode(List(input[0, date, true]),false), [plan_id=1344]
+
+(8) BroadcastQueryStage
+Output [1]: [day#10]
+Arguments: 0
+
+(9) BroadcastHashJoin [codegen id : 2]
+Left keys [1]: [sale_date#4]
+Right keys [1]: [day#10]
+Join type: Inner
+Join condition: None
+
+(10) Project [codegen id : 2]
+Output [1]: [amount#2]
+Input [3]: [amount#2, sale_date#4, day#10]
+
+(11) HashAggregate [codegen id : 2]
+Input [1]: [amount#2]
+Keys: []
+Functions [2]: [partial_count(1), partial_sum(amount#2)]
+Aggregate Attributes [2]: [count#235L, sum#236]
+Results [2]: [count#237L, sum#238]
+
+(12) Exchange
+Input [2]: [count#237L, sum#238]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1411]
+
+(13) ShuffleQueryStage
+Output [2]: [count#237L, sum#238]
+Arguments: 1
+
+(14) HashAggregate [codegen id : 3]
+Input [2]: [count#237L, sum#238]
+Keys: []
+Functions [2]: [count(1), sum(amount#2)]
+Aggregate Attributes [2]: [count(1)#232L, sum(amount#2)#233]
+Results [2]: [count(1)#232L AS n#230L, round(sum(amount#2)#233, 1) AS s#231]
+
+(15) ResultQueryStage
+Output [2]: [n#230L, s#231]
+Arguments: 2
+
+(16) Scan parquet 
+Output [2]: [amount#2, sale_date#4]
+Batched: true
+Location: InMemoryFileIndex [file:/.../engine_sale]
+PartitionFilters: [isnotnull(sale_date#4), dynamicpruningexpression(sale_date#4 IN dynamicpruning#234)]
+ReadSchema: struct<amount:double>
+
+(17) Filter
+Input [2]: [day#10, season#12]
+Condition : ((isnotnull(season#12) AND (season#12 = spring)) AND isnotnull(day#10))
+
+(18) Project
+Output [1]: [day#10]
+Input [2]: [day#10, season#12]
+
+(19) BroadcastExchange
+Input [1]: [day#10]
+Arguments: HashedRelationBroadcastMode(List(input[0, date, true]),false), [plan_id=1308]
+
+(20) BroadcastHashJoin
+Left keys [1]: [sale_date#4]
+Right keys [1]: [day#10]
+Join type: Inner
+Join condition: None
+
+(21) Project
+Output [1]: [amount#2]
+Input [3]: [amount#2, sale_date#4, day#10]
+
+(22) HashAggregate
+Input [1]: [amount#2]
+Keys: []
+Functions [2]: [partial_count(1), partial_sum(amount#2)]
+Aggregate Attributes [2]: [count#235L, sum#236]
+Results [2]: [count#237L, sum#238]
+
+(23) Exchange
+Input [2]: [count#237L, sum#238]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1313]
+
+(24) HashAggregate
+Input [2]: [count#237L, sum#238]
+Keys: []
+Functions [2]: [count(1), sum(amount#2)]
+Aggregate Attributes [2]: [count(1)#232L, sum(amount#2)#233]
+Results [2]: [count(1)#232L AS n#230L, round(sum(amount#2)#233, 1) AS s#231]
+
+(25) AdaptiveSparkPlan
+Output [2]: [n#230L, s#231]
+Arguments: isFinalPlan=true
+
+===== Subqueries =====
+
+Subquery:1 Hosting operator id = 1 Hosting Expression = sale_date#4 IN dynamicpruning#234
+AdaptiveSparkPlan (33)
++- == Final Plan ==
+   ResultQueryStage (28)
+   +- BroadcastQueryStage (27), Statistics(sizeInBytes=32.0 MiB, rowCount=3)
+      +- ReusedExchange (26)
++- == Initial Plan ==
+   BroadcastExchange (32)
+   +- Project (31)
+      +- Filter (30)
+         +- Scan parquet  (29)
+
+
+(26) ReusedExchange [Reuses operator id: 7]
+Output [1]: [day#10]
+
+(27) BroadcastQueryStage
+Output [1]: [day#10]
+Arguments: 1
+
+(28) ResultQueryStage
+Output [1]: [day#10]
+Arguments: 2
+
+(29) Scan parquet 
+Output [2]: [day#10, season#12]
+Batched: true
+Location: InMemoryFileIndex [file:/.../engine_calendar]
+PushedFilters: [IsNotNull(season), EqualTo(season,spring), IsNotNull(day)]
+ReadSchema: struct<day:date,season:string>
+
+(30) Filter
+Input [2]: [day#10, season#12]
+Condition : ((isnotnull(season#12) AND (season#12 = spring)) AND isnotnull(day#10))
+
+(31) Project
+Output [1]: [day#10]
+Input [2]: [day#10, season#12]
+
+(32) BroadcastExchange
+Input [1]: [day#10]
+Arguments: HashedRelationBroadcastMode(List(input[0, date, true]),false), [plan_id=1389]
+
+(33) AdaptiveSparkPlan
+Output [1]: [day#10]
+Arguments: isFinalPlan=true
+
+

@@ -3136,6 +3136,76 @@
   "a": "Boundaries come from sampling. Two evaluations over changing input can disagree and make the offsets wrong."
  },
  {
+  "id": "DE-01-01",
+  "module": "DE-01",
+  "type": "Definition",
+  "q": "What is dynamic partition pruning?",
+  "a": "The values for skipping partitions come from the other side of a join, while the query is running."
+ },
+ {
+  "id": "DE-01-02",
+  "module": "DE-01",
+  "type": "Verification",
+  "q": "How do you prove that partitions were skipped?",
+  "a": "Compare the number of files or partitions read on the scan with the total. The filter in the plan isn't enough."
+ },
+ {
+  "id": "DE-01-03",
+  "module": "DE-01",
+  "type": "Trap",
+  "q": "A filter is pushed down, and all rows are still read. Why?",
+  "a": "The values are spread over all files or row groups, so no smallest and largest value rules any out."
+ },
+ {
+  "id": "DE-01-04",
+  "module": "DE-01",
+  "type": "Trap",
+  "q": "Why can cast(store_id as string) = '4242' stop skipping?",
+  "a": "The statistics are for the original column. Change the constant, not the column."
+ },
+ {
+  "id": "DE-01-05",
+  "module": "DE-01",
+  "type": "Mechanism",
+  "q": "A join filter is a bare Boolean column and no pruning happens. What may be the reason?",
+  "a": "Spark prunes dynamically only if it expects the filter to be selective."
+ },
+ {
+  "id": "DE-01-06",
+  "module": "DE-01",
+  "type": "Trap",
+  "q": "You sorted by store before a partitioned write, and the files aren't sorted. Why?",
+  "a": "The write sorts by the partition column again. Sort by the partition column first, then by store."
+ },
+ {
+  "id": "DE-01-07",
+  "module": "DE-01",
+  "type": "Concept",
+  "q": "At which levels can data be skipped?",
+  "a": "Partition, file, row group and page, and column."
+ },
+ {
+  "id": "DE-01-08",
+  "module": "DE-01",
+  "type": "Decision",
+  "q": "Partitions of a few megabytes each. What's wrong?",
+  "a": "Too many small files and slow planning. Use larger partitions, or clustering."
+ },
+ {
+  "id": "DE-01-09",
+  "module": "DE-01",
+  "type": "Technique",
+  "q": "When does a Bloom filter help?",
+  "a": "Equality on a column with many distinct values. Not for ranges."
+ },
+ {
+  "id": "DE-01-10",
+  "module": "DE-01",
+  "type": "Trade-off",
+  "q": "Can skipping pages make a query slower?",
+  "a": "Yes, on fast local storage, when jumping costs more than reading. Measure it."
+ },
+ {
   "id": "DE-02-01",
   "module": "DE-02",
   "type": "Diagnosis",
@@ -3204,6 +3274,153 @@
   "type": "Definition",
   "q": "What can't you see in a plan?",
   "a": "Skew, GC, waiting and spill. These are in the stage and task metrics."
+ },
+ {
+  "id": "DE-03-01",
+  "module": "DE-03",
+  "type": "Mechanism",
+  "q": "What cuts a job into stages?",
+  "a": "Shuffles. Everything between two shuffles runs in one stage."
+ },
+ {
+  "id": "DE-03-02",
+  "module": "DE-03",
+  "type": "Mechanism",
+  "q": "How many tasks does a stage have?",
+  "a": "One per partition."
+ },
+ {
+  "id": "DE-03-03",
+  "module": "DE-03",
+  "type": "Definition",
+  "q": "Narrow against wide transformation?",
+  "a": "Narrow: each output partition needs one input partition. Wide: it needs many, so data is shuffled."
+ },
+ {
+  "id": "DE-03-04",
+  "module": "DE-03",
+  "type": "Trap",
+  "q": "What runs when you call filter and select?",
+  "a": "Nothing, until an action such as count or write."
+ },
+ {
+  "id": "DE-03-05",
+  "module": "DE-03",
+  "type": "Mechanism",
+  "q": "Why does orderBy start two jobs?",
+  "a": "The first takes a sample to find ranges of equal size. The second sorts."
+ },
+ {
+  "id": "DE-03-06",
+  "module": "DE-03",
+  "type": "Reading the UI",
+  "q": "What does a skipped stage mean?",
+  "a": "Its shuffle files already exist and are used again."
+ },
+ {
+  "id": "DE-03-07",
+  "module": "DE-03",
+  "type": "Reading the UI",
+  "q": "With adaptive execution, why are there more jobs?",
+  "a": "Each shuffle stage is submitted alone, so that Spark can look at real sizes before it plans the rest."
+ },
+ {
+  "id": "DE-03-08",
+  "module": "DE-03",
+  "type": "Diagnosis",
+  "q": "A stage has fewer tasks than the cluster has cores. Meaning?",
+  "a": "The remaining cores are idle."
+ },
+ {
+  "id": "DE-03-09",
+  "module": "DE-03",
+  "type": "Trap",
+  "q": "What's the price of calling count() after each step?",
+  "a": "Each count computes all steps before it again."
+ },
+ {
+  "id": "DE-03-10",
+  "module": "DE-03",
+  "type": "Recovery",
+  "q": "Why must a Spark task be repeatable?",
+  "a": "After a failure it's run again, and with speculation even twice at once."
+ },
+ {
+  "id": "DE-03-11",
+  "module": "DE-03",
+  "type": "Diagnosis",
+  "q": "The driver runs out of memory while executors are idle. Likely cause?",
+  "a": "collect(), toPandas(), or a broadcast table that's too large."
+ },
+ {
+  "id": "DE-04-01",
+  "module": "DE-04",
+  "type": "Method",
+  "q": "First question about a slow shuffle?",
+  "a": "Why does this data move at all? Then fewer rows, fewer columns, balance, and last the number of partitions."
+ },
+ {
+  "id": "DE-04-02",
+  "module": "DE-04",
+  "type": "Mechanism",
+  "q": "Why does sum shuffle less than collect_list?",
+  "a": "Each task sends one partial sum per key. collect_list has to send every value."
+ },
+ {
+  "id": "DE-04-03",
+  "module": "DE-04",
+  "type": "Technique",
+  "q": "When may you group before a join?",
+  "a": "If the other side has one row per key, and the function can be computed in two steps."
+ },
+ {
+  "id": "DE-04-04",
+  "module": "DE-04",
+  "type": "Trap",
+  "q": "Can you average partial averages after the join?",
+  "a": "No. Carry sum and count, and divide at the end."
+ },
+ {
+  "id": "DE-04-05",
+  "module": "DE-04",
+  "type": "Definition",
+  "q": "What is spill?",
+  "a": "A task's data doesn't fit in its memory, so it writes pieces to disk and merges them later."
+ },
+ {
+  "id": "DE-04-06",
+  "module": "DE-04",
+  "type": "Mechanism",
+  "q": "What does a shuffle cost besides network?",
+  "a": "Sorting, turning rows into bytes, compressing, writing to disk, and all of it back."
+ },
+ {
+  "id": "DE-04-07",
+  "module": "DE-04",
+  "type": "Trap",
+  "q": "Do more shuffle partitions reduce the volume?",
+  "a": "No. They make the pieces smaller, not the total."
+ },
+ {
+  "id": "DE-04-08",
+  "module": "DE-04",
+  "type": "Diagnosis",
+  "q": "What does high fetch wait mean?",
+  "a": "Tasks wait for data from other machines: busy network or disks, lost executors, or too many tiny blocks."
+ },
+ {
+  "id": "DE-04-09",
+  "module": "DE-04",
+  "type": "Rule",
+  "q": "Reasonable size of a shuffle partition?",
+  "a": "About 100 to 200 MB."
+ },
+ {
+  "id": "DE-04-10",
+  "module": "DE-04",
+  "type": "Architecture",
+  "q": "How can a join of two large tables avoid a shuffle?",
+  "a": "Both are already laid out by the join key, with the same number of buckets or partitions."
  },
  {
   "id": "DE-05-01",
@@ -3414,6 +3631,146 @@
   "type": "Recovery",
   "q": "The source changes during a cached job. What may you get?",
   "a": "A mix of old cached and new recomputed partitions. Read a fixed table version."
+ },
+ {
+  "id": "DE-09-01",
+  "module": "DE-09",
+  "type": "Calculation",
+  "q": "How much of a 1 GB heap can Spark use for joins and caching?",
+  "a": "About 434 MB: (1,024 − 300) × 0.6."
+ },
+ {
+  "id": "DE-09-02",
+  "module": "DE-09",
+  "type": "Diagnosis",
+  "q": "Container killed, no Java error. Where do you look?",
+  "a": "Outside the heap: Python workers and native libraries. Raise the memory overhead."
+ },
+ {
+  "id": "DE-09-03",
+  "module": "DE-09",
+  "type": "Diagnosis",
+  "q": "OutOfMemoryError in one task, the others are fast. Cause?",
+  "a": "Skew, or one giant value. Not a cluster that's too small."
+ },
+ {
+  "id": "DE-09-04",
+  "module": "DE-09",
+  "type": "Concept",
+  "q": "What can't be spilled to disk?",
+  "a": "One single value such as a giant collected list, a broadcast table, and what collect() brings to the driver."
+ },
+ {
+  "id": "DE-09-05",
+  "module": "DE-09",
+  "type": "Trap",
+  "q": "Is spill always bad?",
+  "a": "No. Compare it with the input and the stage time. On fast disks it may cost little."
+ },
+ {
+  "id": "DE-09-06",
+  "module": "DE-09",
+  "type": "Rule",
+  "q": "What do you try before more memory?",
+  "a": "More partitions, fewer columns, a different query."
+ },
+ {
+  "id": "DE-09-07",
+  "module": "DE-09",
+  "type": "Mechanism",
+  "q": "Who shares the unified memory?",
+  "a": "All tasks of the executor, and cached data."
+ },
+ {
+  "id": "DE-09-08",
+  "module": "DE-09",
+  "type": "Rule",
+  "q": "When is garbage collection suspicious?",
+  "a": "Above roughly 10% of the task time."
+ },
+ {
+  "id": "DE-09-09",
+  "module": "DE-09",
+  "type": "Trap",
+  "q": "A 200 MB table on disk fails to broadcast. Why?",
+  "a": "Unpacked as a hash table it's several times larger, and it has to fit on the driver first."
+ },
+ {
+  "id": "DE-09-10",
+  "module": "DE-09",
+  "type": "Trade-off",
+  "q": "What do fewer cores per executor change?",
+  "a": "Each task gets more memory, and you pay for more machines with idle CPUs."
+ },
+ {
+  "id": "DE-10-01",
+  "module": "DE-10",
+  "type": "Definition",
+  "q": "What are the levels inside a Parquet file?",
+  "a": "Row group, column chunk, page. The footer describes them."
+ },
+ {
+  "id": "DE-10-02",
+  "module": "DE-10",
+  "type": "Mechanism",
+  "q": "What does a reader look at first?",
+  "a": "The footer: schema, positions, and the smallest and largest value per column chunk."
+ },
+ {
+  "id": "DE-10-03",
+  "module": "DE-10",
+  "type": "Definition",
+  "q": "What is dictionary encoding?",
+  "a": "Each distinct value is stored once, and rows hold only its number."
+ },
+ {
+  "id": "DE-10-04",
+  "module": "DE-10",
+  "type": "Trap",
+  "q": "You sort by customer and the file grows. How?",
+  "a": "Another column, such as the time, lost its order and compresses worse."
+ },
+ {
+  "id": "DE-10-05",
+  "module": "DE-10",
+  "type": "Decision",
+  "q": "Main reason to sort a file by customer?",
+  "a": "Skipping: only a few row groups can hold the customer you look for."
+ },
+ {
+  "id": "DE-10-06",
+  "module": "DE-10",
+  "type": "Trap",
+  "q": "Why not use very small row groups?",
+  "a": "Each has its own dictionaries and statistics. Files grow, and so does the footer."
+ },
+ {
+  "id": "DE-10-07",
+  "module": "DE-10",
+  "type": "Definition",
+  "q": "Parquet against Arrow?",
+  "a": "Parquet is for storage, compact and encoded. Arrow is the layout in memory, ready to compute."
+ },
+ {
+  "id": "DE-10-08",
+  "module": "DE-10",
+  "type": "Definition",
+  "q": "What is vectorized execution?",
+  "a": "The engine processes batches of column values, not single rows."
+ },
+ {
+  "id": "DE-10-09",
+  "module": "DE-10",
+  "type": "Modeling",
+  "q": "Why real types instead of text?",
+  "a": "Correct comparisons, useful statistics and no parsing. Size is the smaller reason."
+ },
+ {
+  "id": "DE-10-10",
+  "module": "DE-10",
+  "type": "Rule",
+  "q": "Usual size of a Parquet file in a lake?",
+  "a": "About 128 MB to 1 GB."
  },
  {
   "id": "DE-16-01",
@@ -3696,6 +4053,153 @@
   "a": "When the table is written more than it is read with selective filters, since each write causes more rewriting."
  },
  {
+  "id": "DE-13-01",
+  "module": "DE-13",
+  "type": "Definition",
+  "q": "What is the one job of the raw layer?",
+  "a": "Keep what was received, unchanged, so that everything below can be rebuilt."
+ },
+ {
+  "id": "DE-13-02",
+  "module": "DE-13",
+  "type": "Definition",
+  "q": "What is the one job of the clean layer?",
+  "a": "One version of each event with types and shared rules, and rejected rows kept visible."
+ },
+ {
+  "id": "DE-13-03",
+  "module": "DE-13",
+  "type": "Trap",
+  "q": "Two teams read raw data and report different revenue. Why?",
+  "a": "Each wrote its own rules for duplicates and refunds."
+ },
+ {
+  "id": "DE-13-04",
+  "module": "DE-13",
+  "type": "Recovery",
+  "q": "A cleaning rule was wrong for months. What do you need to repair it?",
+  "a": "The raw data of these months. Change the rule and rebuild from there."
+ },
+ {
+  "id": "DE-13-05",
+  "module": "DE-13",
+  "type": "Decision",
+  "q": "How long do you keep raw data?",
+  "a": "As long as you may have to correct the past, within the limits of the law."
+ },
+ {
+  "id": "DE-13-06",
+  "module": "DE-13",
+  "type": "Decision",
+  "q": "When is an extra layer worth it?",
+  "a": "When several tables below would otherwise repeat the same rule."
+ },
+ {
+  "id": "DE-13-07",
+  "module": "DE-13",
+  "type": "Control",
+  "q": "Which count proves that no event was lost?",
+  "a": "Received = repeats + loaded + rejected."
+ },
+ {
+  "id": "DE-13-08",
+  "module": "DE-13",
+  "type": "Trap",
+  "q": "A type column is dropped during cleaning because nobody uses it. Risk?",
+  "a": "A later correction may need it, and it's gone."
+ },
+ {
+  "id": "DE-13-09",
+  "module": "DE-13",
+  "type": "Architecture",
+  "q": "Where does \"active customer\" belong?",
+  "a": "In the star or the semantic layer. It's a business rule with an owner."
+ },
+ {
+  "id": "DE-13-10",
+  "module": "DE-13",
+  "type": "Operations",
+  "q": "How do you rebuild a large table without stopping reports?",
+  "a": "Into a new version, by partition, compare, then switch."
+ },
+ {
+  "id": "DE-14-01",
+  "module": "DE-14",
+  "type": "Trap",
+  "q": "How can polling by updated_at miss a row for ever?",
+  "a": "Its transaction committed after the bookmark had already passed its timestamp."
+ },
+ {
+  "id": "DE-14-02",
+  "module": "DE-14",
+  "type": "Trap",
+  "q": "Which change can polling never see?",
+  "a": "A delete. Also the steps between two polls."
+ },
+ {
+  "id": "DE-14-03",
+  "module": "DE-14",
+  "type": "Mechanism",
+  "q": "In which order does the log show changes?",
+  "a": "By commit, not by when each statement ran."
+ },
+ {
+  "id": "DE-14-04",
+  "module": "DE-14",
+  "type": "Definition",
+  "q": "What is a replication slot?",
+  "a": "A bookmark in the database's log. The log is kept from there until the reader confirms it."
+ },
+ {
+  "id": "DE-14-05",
+  "module": "DE-14",
+  "type": "Risk",
+  "q": "The CDC reader is down for two days. What's in danger?",
+  "a": "The source. Its log grows until the disk is full."
+ },
+ {
+  "id": "DE-14-06",
+  "module": "DE-14",
+  "type": "Technique",
+  "q": "How do you start a CDC copy of a big table without a gap?",
+  "a": "With a snapshot that belongs to a known log position, then the log from there."
+ },
+ {
+  "id": "DE-14-07",
+  "module": "DE-14",
+  "type": "Correctness",
+  "q": "How does a merge stay right when changes arrive twice or late?",
+  "a": "It keeps the highest log position per key."
+ },
+ {
+  "id": "DE-14-08",
+  "module": "DE-14",
+  "type": "Definition",
+  "q": "What is the outbox pattern?",
+  "a": "The application writes an event to its own table in the same transaction. Consumers read only that table."
+ },
+ {
+  "id": "DE-14-09",
+  "module": "DE-14",
+  "type": "Limit",
+  "q": "Does reading a 5-minute overlap fix polling?",
+  "a": "No. It catches short late commits, but not longer ones and never deletes."
+ },
+ {
+  "id": "DE-14-10",
+  "module": "DE-14",
+  "type": "Control",
+  "q": "What do you run daily even with log-based CDC?",
+  "a": "A comparison of counts and sums with the source."
+ },
+ {
+  "id": "DE-14-11",
+  "module": "DE-14",
+  "type": "Protection",
+  "q": "How do you keep a stopped CDC reader from filling the source's disk?",
+  "a": "Alert on the slot's lag, and set max_slot_wal_keep_size. After it's exceeded, you need a new snapshot."
+ },
+ {
   "id": "DE-15-01",
   "module": "DE-15",
   "type": "Definition",
@@ -3834,6 +4338,573 @@
   "type": "Data quality",
   "q": "How do you prove that a crash test passed?",
   "a": "Compare source and target by id. Equal totals can hide one missing and one doubled row."
+ },
+ {
+  "id": "DE-18-01",
+  "module": "DE-18",
+  "type": "Definition",
+  "q": "When is a task idempotent?",
+  "a": "When running it again for the same period gives the same result."
+ },
+ {
+  "id": "DE-18-02",
+  "module": "DE-18",
+  "type": "Trap",
+  "q": "A worker is lost after the write, and the task is retried. What does an append do?",
+  "a": "It writes the day twice. The run is still green."
+ },
+ {
+  "id": "DE-18-03",
+  "module": "DE-18",
+  "type": "Trap",
+  "q": "A daily task uses today's date. What does a backfill do?",
+  "a": "It loads today again and again. The old days stay empty."
+ },
+ {
+  "id": "DE-18-04",
+  "module": "DE-18",
+  "type": "Rule",
+  "q": "Where does a task get its date from?",
+  "a": "From the period of its run, such as data_interval_start. Never from the clock."
+ },
+ {
+  "id": "DE-18-05",
+  "module": "DE-18",
+  "type": "Limit",
+  "q": "What does a green run tell you?",
+  "a": "That the code ended without an error. Not that the data is right."
+ },
+ {
+  "id": "DE-18-06",
+  "module": "DE-18",
+  "type": "Pattern",
+  "q": "How do you load a day so that reruns are safe?",
+  "a": "Replace the whole day in one transaction, or merge on a key."
+ },
+ {
+  "id": "DE-18-07",
+  "module": "DE-18",
+  "type": "Definition",
+  "q": "Retry, rerun, backfill?",
+  "a": "Retry: again after an error. Rerun: again on request. Backfill: many old periods."
+ },
+ {
+  "id": "DE-18-08",
+  "module": "DE-18",
+  "type": "Architecture",
+  "q": "How should one pipeline wait for another?",
+  "a": "For the data: a complete partition or an updated asset. Not for a clock time."
+ },
+ {
+  "id": "DE-18-09",
+  "module": "DE-18",
+  "type": "Operations",
+  "q": "Runs take longer than their interval. First protection?",
+  "a": "One active run at a time, so that they don't write over each other."
+ },
+ {
+  "id": "DE-18-10",
+  "module": "DE-18",
+  "type": "Trade-off",
+  "q": "Airflow against Dagster in one line?",
+  "a": "Airflow is built around tasks, Dagster around the tables they produce."
+ },
+ {
+  "id": "DE-19-01",
+  "module": "DE-19",
+  "type": "Pattern",
+  "q": "What is write, audit, publish?",
+  "a": "Load where readers don't look, test there, then make it visible in one step."
+ },
+ {
+  "id": "DE-19-02",
+  "module": "DE-19",
+  "type": "Trap",
+  "q": "What's wrong with testing after the load?",
+  "a": "Readers and exports have already used the data."
+ },
+ {
+  "id": "DE-19-03",
+  "module": "DE-19",
+  "type": "Concept",
+  "q": "Name the three kinds of data check.",
+  "a": "Single rows, the set as a whole, and a comparison with what's usual."
+ },
+ {
+  "id": "DE-19-04",
+  "module": "DE-19",
+  "type": "Scenario",
+  "q": "Half of the files are missing and every row is valid. Which check finds it?",
+  "a": "Volume against the usual."
+ },
+ {
+  "id": "DE-19-05",
+  "module": "DE-19",
+  "type": "Scenario",
+  "q": "Amounts arrive in cents. Which check finds it?",
+  "a": "The typical amount against the last one. Better: the unit in the contract and in the name."
+ },
+ {
+  "id": "DE-19-06",
+  "module": "DE-19",
+  "type": "Decision",
+  "q": "Stop or quarantine?",
+  "a": "Quarantine a few bad rows. Stop when there are many, or when the whole batch is doubtful."
+ },
+ {
+  "id": "DE-19-07",
+  "module": "DE-19",
+  "type": "Definition",
+  "q": "What belongs in a data contract besides types?",
+  "a": "Meaning, units, keys, freshness, completeness, an owner, and how changes are announced."
+ },
+ {
+  "id": "DE-19-08",
+  "module": "DE-19",
+  "type": "Trade-off",
+  "q": "The audit fails and readers see yesterday's data. What must they be told?",
+  "a": "The date of the data."
+ },
+ {
+  "id": "DE-19-09",
+  "module": "DE-19",
+  "type": "Operations",
+  "q": "How do you introduce a check that can stop a load?",
+  "a": "As a warning first. After a few weeks without false alarms, let it stop."
+ },
+ {
+  "id": "DE-19-10",
+  "module": "DE-19",
+  "type": "Governance",
+  "q": "Where should a contract be tested first?",
+  "a": "In the producer's build, before the change goes live."
+ },
+ {
+  "id": "DE-20-01",
+  "module": "DE-20",
+  "type": "Concept",
+  "q": "Name the five signals of data observability.",
+  "a": "Freshness, volume, distribution, schema and lineage."
+ },
+ {
+  "id": "DE-20-02",
+  "module": "DE-20",
+  "type": "Trap",
+  "q": "Why does \"three standard deviations\" miss half a Tuesday?",
+  "a": "Weekdays and weekends are mixed, so the normal spread is huge."
+ },
+ {
+  "id": "DE-20-03",
+  "module": "DE-20",
+  "type": "Technique",
+  "q": "Which comparison suits data with a weekly pattern?",
+  "a": "The median of the last same weekdays."
+ },
+ {
+  "id": "DE-20-04",
+  "module": "DE-20",
+  "type": "Technique",
+  "q": "Why the median and not the average?",
+  "a": "One earlier incident doesn't move it."
+ },
+ {
+  "id": "DE-20-05",
+  "module": "DE-20",
+  "type": "Incident",
+  "q": "First step when an executive reports a wrong number?",
+  "a": "Say that you know, and when the next message comes. Mark the dashboard."
+ },
+ {
+  "id": "DE-20-06",
+  "module": "DE-20",
+  "type": "Incident",
+  "q": "Where do you start looking?",
+  "a": "At the first broken table that has only healthy tables before it."
+ },
+ {
+  "id": "DE-20-07",
+  "module": "DE-20",
+  "type": "Incident",
+  "q": "What do you do before you repair anything?",
+  "a": "Limit the damage: stop exports, go back to the last good version."
+ },
+ {
+  "id": "DE-20-08",
+  "module": "DE-20",
+  "type": "Decision",
+  "q": "You may have one alarm. Which one?",
+  "a": "Freshness of the table that people use."
+ },
+ {
+  "id": "DE-20-09",
+  "module": "DE-20",
+  "type": "Metric",
+  "q": "Which numbers show that incident handling improves?",
+  "a": "Time to notice, time to fix, and how often you noticed before the users."
+ },
+ {
+  "id": "DE-20-10",
+  "module": "DE-20",
+  "type": "Culture",
+  "q": "What belongs in a review after an incident?",
+  "a": "What happened, which check was missing, and one or two actions with an owner. No blame."
+ },
+ {
+  "id": "DE-21-01",
+  "module": "DE-21",
+  "type": "Method",
+  "q": "First comparison when a warehouse bill is too high?",
+  "a": "Billed hours against hours of real work."
+ },
+ {
+  "id": "DE-21-02",
+  "module": "DE-21",
+  "type": "Trap",
+  "q": "Queries become twice as fast and the bill stays the same. Why?",
+  "a": "The warehouse never stops, so the saved time is idle time."
+ },
+ {
+  "id": "DE-21-03",
+  "module": "DE-21",
+  "type": "Trap",
+  "q": "A dashboard refreshes every 5 minutes, and the stop time is 10 minutes. Result?",
+  "a": "The warehouse runs all day."
+ },
+ {
+  "id": "DE-21-04",
+  "module": "DE-21",
+  "type": "Mechanism",
+  "q": "When does a warehouse of twice the size cost the same?",
+  "a": "When the query takes half the time."
+ },
+ {
+  "id": "DE-21-05",
+  "module": "DE-21",
+  "type": "Trap",
+  "q": "Price per byte scanned: does LIMIT 100 help?",
+  "a": "Normally not. The columns are read before the limit applies."
+ },
+ {
+  "id": "DE-21-06",
+  "module": "DE-21",
+  "type": "Decision",
+  "q": "Queries wait in a queue. Bigger or more?",
+  "a": "More clusters. A bigger one is for single queries that are slow or spill."
+ },
+ {
+  "id": "DE-21-07",
+  "module": "DE-21",
+  "type": "Trade-off",
+  "q": "What's the price of stopping a warehouse quickly?",
+  "a": "Local caches are lost, and each start has a short wait and a minimum charge."
+ },
+ {
+  "id": "DE-21-08",
+  "module": "DE-21",
+  "type": "Governance",
+  "q": "Why tag queries?",
+  "a": "To see the cost per team and purpose. Without that, nobody is responsible."
+ },
+ {
+  "id": "DE-21-09",
+  "module": "DE-21",
+  "type": "Decision",
+  "q": "When is a materialized view worth it?",
+  "a": "When it's read much more often than its source changes."
+ },
+ {
+  "id": "DE-21-10",
+  "module": "DE-21",
+  "type": "Metric",
+  "q": "Better measure than the total bill?",
+  "a": "Cost per unit of business, such as per order."
+ },
+ {
+  "id": "DE-22-01",
+  "module": "DE-22",
+  "type": "Trap",
+  "q": "Why isn't a hashed phone number anonymous?",
+  "a": "There are few possible numbers. Hash them all and compare."
+ },
+ {
+  "id": "DE-22-02",
+  "module": "DE-22",
+  "type": "Definition",
+  "q": "Pseudonymous against anonymous?",
+  "a": "Pseudonymous: someone can get back to the person. Anonymous: nobody can, even with other data."
+ },
+ {
+  "id": "DE-22-03",
+  "module": "DE-22",
+  "type": "Definition",
+  "q": "What is a quasi-identifier?",
+  "a": "A harmless column that identifies people together with others, such as birth date with postcode."
+ },
+ {
+  "id": "DE-22-04",
+  "module": "DE-22",
+  "type": "Definition",
+  "q": "What does k-anonymity measure?",
+  "a": "The size of the smallest group of people with the same combination of values."
+ },
+ {
+  "id": "DE-22-05",
+  "module": "DE-22",
+  "type": "Technique",
+  "q": "How do you erase a person from an append-only lake?",
+  "a": "Events hold only a random token. Delete the link between token and person."
+ },
+ {
+  "id": "DE-22-06",
+  "module": "DE-22",
+  "type": "Trap",
+  "q": "You deleted a row from a Delta or Iceberg table. Is it gone?",
+  "a": "Not from old versions. Cleanup has to remove the old files."
+ },
+ {
+  "id": "DE-22-07",
+  "module": "DE-22",
+  "type": "Trap",
+  "q": "Does a salt stored next to the data help?",
+  "a": "Only against prepared lists. It must be secret and stored elsewhere."
+ },
+ {
+  "id": "DE-22-08",
+  "module": "DE-22",
+  "type": "Architecture",
+  "q": "Why tie access rules to tags?",
+  "a": "New tables with a tagged column are protected without another rule."
+ },
+ {
+  "id": "DE-22-09",
+  "module": "DE-22",
+  "type": "Use",
+  "q": "What does column-level lineage give privacy?",
+  "a": "It shows where a personal value went, and where a deletion must reach."
+ },
+ {
+  "id": "DE-22-10",
+  "module": "DE-22",
+  "type": "Technique",
+  "q": "When is an HMAC the right choice?",
+  "a": "When several systems must compute the same pseudonym, with a key kept in a key service."
+ },
+ {
+  "id": "DE-23-01",
+  "module": "DE-23",
+  "type": "Definition",
+  "q": "What is RAG?",
+  "a": "Look up matching text first, then let a language model answer from it."
+ },
+ {
+  "id": "DE-23-02",
+  "module": "DE-23",
+  "type": "Definition",
+  "q": "What does recall mean in vector search?",
+  "a": "The share of the true nearest neighbours that the index found."
+ },
+ {
+  "id": "DE-23-03",
+  "module": "DE-23",
+  "type": "Trap",
+  "q": "Search 10, then filter by customer. What goes wrong?",
+  "a": "If the customer owns 1% of the documents, almost nothing is left."
+ },
+ {
+  "id": "DE-23-04",
+  "module": "DE-23",
+  "type": "Pattern",
+  "q": "How do you search safely when each customer owns a small part?",
+  "a": "Search only in their part, exactly if it's small."
+ },
+ {
+  "id": "DE-23-05",
+  "module": "DE-23",
+  "type": "Trap",
+  "q": "Half of the documents are embedded with a new model. Effect?",
+  "a": "Vectors of two models can't be compared, so about half can't be found."
+ },
+ {
+  "id": "DE-23-06",
+  "module": "DE-23",
+  "type": "Pattern",
+  "q": "How do you change the embedding model?",
+  "a": "Build a second index completely, test it, switch in one step."
+ },
+ {
+  "id": "DE-23-07",
+  "module": "DE-23",
+  "type": "Data quality",
+  "q": "A document changed and the assistant quotes the old text. What was missing?",
+  "a": "Replacing and deleting its old pieces by document id and version."
+ },
+ {
+  "id": "DE-23-08",
+  "module": "DE-23",
+  "type": "Security",
+  "q": "Where must access rights be applied in RAG?",
+  "a": "Before the text reaches the model."
+ },
+ {
+  "id": "DE-23-09",
+  "module": "DE-23",
+  "type": "Technique",
+  "q": "What finds exact codes that embeddings miss?",
+  "a": "A word search such as BM25, combined with vector search."
+ },
+ {
+  "id": "DE-23-10",
+  "module": "DE-23",
+  "type": "Test",
+  "q": "How do you notice that retrieval got worse?",
+  "a": "A fixed set of questions with known sources, measured after every change."
+ },
+ {
+  "id": "DE-23-11",
+  "module": "DE-23",
+  "type": "Trade-off",
+  "q": "What does a wider search in an HNSW index change?",
+  "a": "It finds more of the true neighbours and takes longer."
+ },
+ {
+  "id": "DE-24-01",
+  "module": "DE-24",
+  "type": "Mechanism",
+  "q": "Why does waiting explode near 100% busy?",
+  "a": "Arrivals are uneven, and there's no free capacity to work off a burst."
+ },
+ {
+  "id": "DE-24-02",
+  "module": "DE-24",
+  "type": "Formula",
+  "q": "How long does catching up take after an outage?",
+  "a": "Hours down × busy ÷ (1 − busy). At 80%, two hours need eight."
+ },
+ {
+  "id": "DE-24-03",
+  "module": "DE-24",
+  "type": "Definition",
+  "q": "What does Little's law say?",
+  "a": "Number in the system = arrival rate × time in the system."
+ },
+ {
+  "id": "DE-24-04",
+  "module": "DE-24",
+  "type": "Trap",
+  "q": "The average wait looks fine at 90% busy. What do you check?",
+  "a": "The 99th percentile."
+ },
+ {
+  "id": "DE-24-05",
+  "module": "DE-24",
+  "type": "Rule",
+  "q": "How busy should a system be if someone is waiting?",
+  "a": "About 50 to 70% at the usual peak."
+ },
+ {
+  "id": "DE-24-06",
+  "module": "DE-24",
+  "type": "Argument",
+  "q": "How do you explain spare capacity to Finance?",
+  "a": "It's what works off the backlog after a failure. Without it, two hours down can cost days."
+ },
+ {
+  "id": "DE-24-07",
+  "module": "DE-24",
+  "type": "Method",
+  "q": "How do you find the number of workers?",
+  "a": "Measure one, divide the peak by it and by the target share, and add one for failures."
+ },
+ {
+  "id": "DE-24-08",
+  "module": "DE-24",
+  "type": "Estimate",
+  "q": "2 billion events a day: how many per second?",
+  "a": "About 23,000 on average. Then multiply by the peak factor."
+ },
+ {
+  "id": "DE-24-09",
+  "module": "DE-24",
+  "type": "Trap",
+  "q": "You double the workers and nothing gets faster. Why?",
+  "a": "Something else is the narrowest place, such as the database."
+ },
+ {
+  "id": "DE-24-10",
+  "module": "DE-24",
+  "type": "Alarm",
+  "q": "Best single alarm for a stream?",
+  "a": "The age of the oldest event that hasn't been processed."
+ },
+ {
+  "id": "DE-25-01",
+  "module": "DE-25",
+  "type": "Method",
+  "q": "What do you do in the first seven minutes of a design interview?",
+  "a": "Ask who uses it, how fast it must be and how correct. No boxes yet."
+ },
+ {
+  "id": "DE-25-02",
+  "module": "DE-25",
+  "type": "Method",
+  "q": "Most useful question for each user?",
+  "a": "What happens if the number is wrong, and what if it's late?"
+ },
+ {
+  "id": "DE-25-03",
+  "module": "DE-25",
+  "type": "Trap",
+  "q": "What's weak about drawing five products at once?",
+  "a": "None has a reason. Each box should follow from a requirement or a number."
+ },
+ {
+  "id": "DE-25-04",
+  "module": "DE-25",
+  "type": "Estimate",
+  "q": "2 billion events of 800 bytes a day: volume per day?",
+  "a": "About 1.6 TB before compression, 23,000 events per second on average."
+ },
+ {
+  "id": "DE-25-05",
+  "module": "DE-25",
+  "type": "Architecture",
+  "q": "Why give the bill its own batch path?",
+  "a": "It needs complete days, corrections and reruns. A day's delay is fine, an error isn't."
+ },
+ {
+  "id": "DE-25-06",
+  "module": "DE-25",
+  "type": "Architecture",
+  "q": "Why is the parcel id the Kafka key?",
+  "a": "Events of one parcel stay in order in one partition."
+ },
+ {
+  "id": "DE-25-07",
+  "module": "DE-25",
+  "type": "Correctness",
+  "q": "A scan arrives three hours late. How do you avoid a wrong state?",
+  "a": "Compare event times. An older event never overwrites a newer one."
+ },
+ {
+  "id": "DE-25-08",
+  "module": "DE-25",
+  "type": "Communication",
+  "q": "How do you use the last minutes?",
+  "a": "Repeat the decisions, name the biggest risks and what you'd test first."
+ },
+ {
+  "id": "DE-25-09",
+  "module": "DE-25",
+  "type": "Judgement",
+  "q": "What does leaving things out show?",
+  "a": "That you know what a feature costs, and wait for a reason."
+ },
+ {
+  "id": "DE-25-10",
+  "module": "DE-25",
+  "type": "Negotiation",
+  "q": "The budget is halved. Best reaction?",
+  "a": "Put a price on each promise and let the business choose which one goes."
  },
  {
   "id": "SQL-24-01",

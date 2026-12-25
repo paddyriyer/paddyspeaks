@@ -1,0 +1,27 @@
+== Parsed Logical Plan ==
+'Project ['count(1) AS n#421, 'round('sum('amount), 1) AS s#422]
++- 'Filter ('store_id = 4242)
+   +- 'UnresolvedRelation [sale_unsorted], [], false
+
+== Analyzed Logical Plan ==
+n: bigint, s: double
+Aggregate [count(1) AS n#421L, round(sum(amount#7), 1) AS s#422]
++- Filter (store_id#6L = cast(4242 as bigint))
+   +- SubqueryAlias sale_unsorted
+      +- View (`sale_unsorted`, [sale_id#5L, store_id#6L, amount#7, code#8, sale_date#9])
+         +- Relation [sale_id#5L,store_id#6L,amount#7,code#8,sale_date#9] parquet
+
+== Optimized Logical Plan ==
+Aggregate [count(1) AS n#421L, round(sum(amount#7), 1) AS s#422]
++- Project [amount#7]
+   +- Filter (isnotnull(store_id#6L) AND (store_id#6L = 4242))
+      +- Relation [sale_id#5L,store_id#6L,amount#7,code#8,sale_date#9] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[count(1), sum(amount#7)], output=[n#421L, s#422])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=2208]
+      +- HashAggregate(keys=[], functions=[partial_count(1), partial_sum(amount#7)], output=[count#427L, sum#428])
+         +- Project [amount#7]
+            +- Filter (isnotnull(store_id#6L) AND (store_id#6L = 4242))
+               +- FileScan parquet [store_id#6L,amount#7,sale_date#9] Batched: true, DataFilters: [isnotnull(store_id#6L), (store_id#6L = 4242)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../engine_sale_unsorted], PartitionFilters: [], PushedFilters: [IsNotNull(store_id), EqualTo(store_id,4242)], ReadSchema: struct<store_id:bigint,amount:double>

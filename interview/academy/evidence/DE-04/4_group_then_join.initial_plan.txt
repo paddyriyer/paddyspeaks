@@ -1,0 +1,103 @@
+== Physical Plan ==
+AdaptiveSparkPlan (16)
++- HashAggregate (15)
+   +- Exchange (14)
+      +- HashAggregate (13)
+         +- Project (12)
+            +- SortMergeJoin Inner (11)
+               :- Sort (6)
+               :  +- HashAggregate (5)
+               :     +- Exchange (4)
+               :        +- HashAggregate (3)
+               :           +- Filter (2)
+               :              +- Scan parquet  (1)
+               +- Sort (10)
+                  +- Exchange (9)
+                     +- Filter (8)
+                        +- Scan parquet  (7)
+
+
+(1) Scan parquet 
+Output [2]: [page#4L, ms#5L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../engine_click]
+PushedFilters: [IsNotNull(page)]
+ReadSchema: struct<page:bigint,ms:bigint>
+
+(2) Filter
+Input [2]: [page#4L, ms#5L]
+Condition : isnotnull(page#4L)
+
+(3) HashAggregate
+Input [2]: [page#4L, ms#5L]
+Keys [1]: [page#4L]
+Functions [1]: [partial_sum(ms#5L)]
+Aggregate Attributes [1]: [sum#462L]
+Results [2]: [page#4L, sum#463L]
+
+(4) Exchange
+Input [2]: [page#4L, sum#463L]
+Arguments: hashpartitioning(page#4L, 16), ENSURE_REQUIREMENTS, [plan_id=2455]
+
+(5) HashAggregate
+Input [2]: [page#4L, sum#463L]
+Keys [1]: [page#4L]
+Functions [1]: [sum(ms#5L)]
+Aggregate Attributes [1]: [sum(ms#5L)#458L]
+Results [2]: [page#4L, sum(ms#5L)#458L AS s#456L]
+
+(6) Sort
+Input [2]: [page#4L, s#456L]
+Arguments: [page#4L ASC NULLS FIRST], false, 0
+
+(7) Scan parquet 
+Output [2]: [page#10L, section#11L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../engine_page]
+PushedFilters: [IsNotNull(page)]
+ReadSchema: struct<page:bigint,section:bigint>
+
+(8) Filter
+Input [2]: [page#10L, section#11L]
+Condition : isnotnull(page#10L)
+
+(9) Exchange
+Input [2]: [page#10L, section#11L]
+Arguments: hashpartitioning(page#10L, 16), ENSURE_REQUIREMENTS, [plan_id=2459]
+
+(10) Sort
+Input [2]: [page#10L, section#11L]
+Arguments: [page#10L ASC NULLS FIRST], false, 0
+
+(11) SortMergeJoin
+Left keys [1]: [page#4L]
+Right keys [1]: [page#10L]
+Join type: Inner
+Join condition: None
+
+(12) Project
+Output [2]: [s#456L, section#11L]
+Input [4]: [page#4L, s#456L, page#10L, section#11L]
+
+(13) HashAggregate
+Input [2]: [s#456L, section#11L]
+Keys [1]: [section#11L]
+Functions [1]: [partial_sum(s#456L)]
+Aggregate Attributes [1]: [sum#460L]
+Results [2]: [section#11L, sum#461L]
+
+(14) Exchange
+Input [2]: [section#11L, sum#461L]
+Arguments: hashpartitioning(section#11L, 16), ENSURE_REQUIREMENTS, [plan_id=2466]
+
+(15) HashAggregate
+Input [2]: [section#11L, sum#461L]
+Keys [1]: [section#11L]
+Functions [1]: [sum(s#456L)]
+Aggregate Attributes [1]: [sum(s#456L)#459L]
+Results [2]: [section#11L, sum(s#456L)#459L AS s#457L]
+
+(16) AdaptiveSparkPlan
+Output [2]: [section#11L, s#457L]
+Arguments: isFinalPlan=false
+
