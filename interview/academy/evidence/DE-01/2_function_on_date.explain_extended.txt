@@ -1,0 +1,26 @@
+== Parsed Logical Plan ==
+'Project ['count(1) AS n#119, 'round('sum('amount), 1) AS s#120]
++- 'Filter 'between('date_format('sale_date, yyyyMMdd), 20260302, 20260304)
+   +- 'UnresolvedRelation [sale], [], false
+
+== Analyzed Logical Plan ==
+n: bigint, s: double
+Aggregate [count(1) AS n#119L, round(sum(amount#2), 1) AS s#120]
++- Filter between(date_format(cast(sale_date#4 as timestamp), yyyyMMdd, Some(UTC)), 20260302, 20260304)
+   +- SubqueryAlias sale
+      +- View (`sale`, [sale_id#0L, store_id#1L, amount#2, code#3, sale_date#4])
+         +- Relation [sale_id#0L,store_id#1L,amount#2,code#3,sale_date#4] parquet
+
+== Optimized Logical Plan ==
+Aggregate [count(1) AS n#119L, round(sum(amount#2), 1) AS s#120]
++- Project [amount#2]
+   +- Filter (isnotnull(sale_date#4) AND ((date_format(cast(sale_date#4 as timestamp), yyyyMMdd, Some(UTC)) >= 20260302) AND (date_format(cast(sale_date#4 as timestamp), yyyyMMdd, Some(UTC)) <= 20260304)))
+      +- Relation [sale_id#0L,store_id#1L,amount#2,code#3,sale_date#4] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[count(1), sum(amount#2)], output=[n#119L, s#120])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=404]
+      +- HashAggregate(keys=[], functions=[partial_count(1), partial_sum(amount#2)], output=[count#126L, sum#127])
+         +- Project [amount#2]
+            +- FileScan parquet [amount#2,sale_date#4] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../engine_sale], PartitionFilters: [isnotnull(sale_date#4), (date_format(cast(sale_date#4 as timestamp), yyyyMMdd, Some(UTC)) >= 202..., PushedFilters: [], ReadSchema: struct<amount:double>

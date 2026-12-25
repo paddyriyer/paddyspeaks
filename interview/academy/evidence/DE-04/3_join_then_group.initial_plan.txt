@@ -1,0 +1,87 @@
+== Physical Plan ==
+AdaptiveSparkPlan (14)
++- HashAggregate (13)
+   +- Exchange (12)
+      +- HashAggregate (11)
+         +- Project (10)
+            +- SortMergeJoin Inner (9)
+               :- Sort (4)
+               :  +- Exchange (3)
+               :     +- Filter (2)
+               :        +- Scan parquet  (1)
+               +- Sort (8)
+                  +- Exchange (7)
+                     +- Filter (6)
+                        +- Scan parquet  (5)
+
+
+(1) Scan parquet 
+Output [2]: [page#4L, ms#5L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../engine_click]
+PushedFilters: [IsNotNull(page)]
+ReadSchema: struct<page:bigint,ms:bigint>
+
+(2) Filter
+Input [2]: [page#4L, ms#5L]
+Condition : isnotnull(page#4L)
+
+(3) Exchange
+Input [2]: [page#4L, ms#5L]
+Arguments: hashpartitioning(page#4L, 16), ENSURE_REQUIREMENTS, [plan_id=1544]
+
+(4) Sort
+Input [2]: [page#4L, ms#5L]
+Arguments: [page#4L ASC NULLS FIRST], false, 0
+
+(5) Scan parquet 
+Output [2]: [page#10L, section#11L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../engine_page]
+PushedFilters: [IsNotNull(page)]
+ReadSchema: struct<page:bigint,section:bigint>
+
+(6) Filter
+Input [2]: [page#10L, section#11L]
+Condition : isnotnull(page#10L)
+
+(7) Exchange
+Input [2]: [page#10L, section#11L]
+Arguments: hashpartitioning(page#10L, 16), ENSURE_REQUIREMENTS, [plan_id=1545]
+
+(8) Sort
+Input [2]: [page#10L, section#11L]
+Arguments: [page#10L ASC NULLS FIRST], false, 0
+
+(9) SortMergeJoin
+Left keys [1]: [page#4L]
+Right keys [1]: [page#10L]
+Join type: Inner
+Join condition: None
+
+(10) Project
+Output [2]: [ms#5L, section#11L]
+Input [4]: [page#4L, ms#5L, page#10L, section#11L]
+
+(11) HashAggregate
+Input [2]: [ms#5L, section#11L]
+Keys [1]: [section#11L]
+Functions [1]: [partial_sum(ms#5L)]
+Aggregate Attributes [1]: [sum#401L]
+Results [2]: [section#11L, sum#402L]
+
+(12) Exchange
+Input [2]: [section#11L, sum#402L]
+Arguments: hashpartitioning(section#11L, 16), ENSURE_REQUIREMENTS, [plan_id=1552]
+
+(13) HashAggregate
+Input [2]: [section#11L, sum#402L]
+Keys [1]: [section#11L]
+Functions [1]: [sum(ms#5L)]
+Aggregate Attributes [1]: [sum(ms#5L)#400L]
+Results [2]: [section#11L, sum(ms#5L)#400L AS s#399L]
+
+(14) AdaptiveSparkPlan
+Output [2]: [section#11L, s#399L]
+Arguments: isFinalPlan=false
+

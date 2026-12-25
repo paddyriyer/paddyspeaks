@@ -1,0 +1,101 @@
+== Physical Plan ==
+AdaptiveSparkPlan (11)
++- HashAggregate (10)
+   +- Exchange (9)
+      +- HashAggregate (8)
+         +- Project (7)
+            +- BroadcastHashJoin Inner BuildRight (6)
+               :- Scan parquet  (1)
+               +- BroadcastExchange (5)
+                  +- Project (4)
+                     +- Filter (3)
+                        +- Scan parquet  (2)
+
+
+(1) Scan parquet 
+Output [2]: [amount#2, sale_date#4]
+Batched: true
+Location: InMemoryFileIndex [file:/.../engine_sale]
+PartitionFilters: [isnotnull(sale_date#4), dynamicpruningexpression(sale_date#4 IN dynamicpruning#252)]
+ReadSchema: struct<amount:double>
+
+(2) Scan parquet 
+Output [2]: [day#10, season#12]
+Batched: true
+Location: InMemoryFileIndex [file:/.../engine_calendar]
+PushedFilters: [IsNotNull(season), EqualTo(season,spring), IsNotNull(day)]
+ReadSchema: struct<day:date,season:string>
+
+(3) Filter
+Input [2]: [day#10, season#12]
+Condition : ((isnotnull(season#12) AND (season#12 = spring)) AND isnotnull(day#10))
+
+(4) Project
+Output [1]: [day#10]
+Input [2]: [day#10, season#12]
+
+(5) BroadcastExchange
+Input [1]: [day#10]
+Arguments: HashedRelationBroadcastMode(List(input[0, date, true]),false), [plan_id=1491]
+
+(6) BroadcastHashJoin
+Left keys [1]: [sale_date#4]
+Right keys [1]: [day#10]
+Join type: Inner
+Join condition: None
+
+(7) Project
+Output [1]: [amount#2]
+Input [3]: [amount#2, sale_date#4, day#10]
+
+(8) HashAggregate
+Input [1]: [amount#2]
+Keys: []
+Functions [2]: [partial_count(1), partial_sum(amount#2)]
+Aggregate Attributes [2]: [count#253L, sum#254]
+Results [2]: [count#255L, sum#256]
+
+(9) Exchange
+Input [2]: [count#255L, sum#256]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1496]
+
+(10) HashAggregate
+Input [2]: [count#255L, sum#256]
+Keys: []
+Functions [2]: [count(1), sum(amount#2)]
+Aggregate Attributes [2]: [count(1)#250L, sum(amount#2)#251]
+Results [2]: [count(1)#250L AS n#248L, round(sum(amount#2)#251, 1) AS s#249]
+
+(11) AdaptiveSparkPlan
+Output [2]: [n#248L, s#249]
+Arguments: isFinalPlan=false
+
+===== Subqueries =====
+
+Subquery:1 Hosting operator id = 1 Hosting Expression = sale_date#4 IN dynamicpruning#252
+AdaptiveSparkPlan (15)
++- Project (14)
+   +- Filter (13)
+      +- Scan parquet  (12)
+
+
+(12) Scan parquet 
+Output [2]: [day#10, season#12]
+Batched: true
+Location: InMemoryFileIndex [file:/.../engine_calendar]
+PushedFilters: [IsNotNull(season), EqualTo(season,spring), IsNotNull(day)]
+ReadSchema: struct<day:date,season:string>
+
+(13) Filter
+Input [2]: [day#10, season#12]
+Condition : ((isnotnull(season#12) AND (season#12 = spring)) AND isnotnull(day#10))
+
+(14) Project
+Output [1]: [day#10]
+Input [2]: [day#10, season#12]
+
+(15) AdaptiveSparkPlan
+Output [1]: [day#10]
+Arguments: isFinalPlan=false
+
+

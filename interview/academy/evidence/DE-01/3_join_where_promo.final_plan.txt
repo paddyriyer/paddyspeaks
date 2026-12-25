@@ -1,0 +1,147 @@
+== Physical Plan ==
+AdaptiveSparkPlan (24)
++- == Final Plan ==
+   ResultQueryStage (15)
+   +- * HashAggregate (14)
+      +- ShuffleQueryStage (13), Statistics(sizeInBytes=120.0 B, rowCount=5)
+         +- Exchange (12)
+            +- * HashAggregate (11)
+               +- * Project (10)
+                  +- * BroadcastHashJoin Inner BuildRight (9)
+                     :- * ColumnarToRow (2)
+                     :  +- Scan parquet  (1)
+                     +- BroadcastQueryStage (8), Statistics(sizeInBytes=32.0 MiB, rowCount=3)
+                        +- BroadcastExchange (7)
+                           +- * Project (6)
+                              +- * Filter (5)
+                                 +- * ColumnarToRow (4)
+                                    +- Scan parquet  (3)
++- == Initial Plan ==
+   HashAggregate (23)
+   +- Exchange (22)
+      +- HashAggregate (21)
+         +- Project (20)
+            +- BroadcastHashJoin Inner BuildRight (19)
+               :- Scan parquet  (1)
+               +- BroadcastExchange (18)
+                  +- Project (17)
+                     +- Filter (16)
+                        +- Scan parquet  (3)
+
+
+(1) Scan parquet 
+Output [2]: [amount#2, sale_date#4]
+Batched: true
+Location: InMemoryFileIndex [file:/.../engine_sale]
+PartitionFilters: [isnotnull(sale_date#4)]
+ReadSchema: struct<amount:double>
+
+(2) ColumnarToRow [codegen id : 2]
+Input [2]: [amount#2, sale_date#4]
+
+(3) Scan parquet 
+Output [2]: [day#10, promo#11]
+Batched: true
+Location: InMemoryFileIndex [file:/.../engine_calendar]
+PushedFilters: [IsNotNull(promo), EqualTo(promo,true), IsNotNull(day)]
+ReadSchema: struct<day:date,promo:boolean>
+
+(4) ColumnarToRow [codegen id : 1]
+Input [2]: [day#10, promo#11]
+
+(5) Filter [codegen id : 1]
+Input [2]: [day#10, promo#11]
+Condition : ((isnotnull(promo#11) AND promo#11) AND isnotnull(day#10))
+
+(6) Project [codegen id : 1]
+Output [1]: [day#10]
+Input [2]: [day#10, promo#11]
+
+(7) BroadcastExchange
+Input [1]: [day#10]
+Arguments: HashedRelationBroadcastMode(List(input[0, date, true]),false), [plan_id=732]
+
+(8) BroadcastQueryStage
+Output [1]: [day#10]
+Arguments: 0
+
+(9) BroadcastHashJoin [codegen id : 2]
+Left keys [1]: [sale_date#4]
+Right keys [1]: [day#10]
+Join type: Inner
+Join condition: None
+
+(10) Project [codegen id : 2]
+Output [1]: [amount#2]
+Input [3]: [amount#2, sale_date#4, day#10]
+
+(11) HashAggregate [codegen id : 2]
+Input [1]: [amount#2]
+Keys: []
+Functions [2]: [partial_count(1), partial_sum(amount#2)]
+Aggregate Attributes [2]: [count#163L, sum#164]
+Results [2]: [count#165L, sum#166]
+
+(12) Exchange
+Input [2]: [count#165L, sum#166]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=783]
+
+(13) ShuffleQueryStage
+Output [2]: [count#165L, sum#166]
+Arguments: 1
+
+(14) HashAggregate [codegen id : 3]
+Input [2]: [count#165L, sum#166]
+Keys: []
+Functions [2]: [count(1), sum(amount#2)]
+Aggregate Attributes [2]: [count(1)#161L, sum(amount#2)#162]
+Results [2]: [count(1)#161L AS n#159L, round(sum(amount#2)#162, 1) AS s#160]
+
+(15) ResultQueryStage
+Output [2]: [n#159L, s#160]
+Arguments: 2
+
+(16) Filter
+Input [2]: [day#10, promo#11]
+Condition : ((isnotnull(promo#11) AND promo#11) AND isnotnull(day#10))
+
+(17) Project
+Output [1]: [day#10]
+Input [2]: [day#10, promo#11]
+
+(18) BroadcastExchange
+Input [1]: [day#10]
+Arguments: HashedRelationBroadcastMode(List(input[0, date, true]),false), [plan_id=702]
+
+(19) BroadcastHashJoin
+Left keys [1]: [sale_date#4]
+Right keys [1]: [day#10]
+Join type: Inner
+Join condition: None
+
+(20) Project
+Output [1]: [amount#2]
+Input [3]: [amount#2, sale_date#4, day#10]
+
+(21) HashAggregate
+Input [1]: [amount#2]
+Keys: []
+Functions [2]: [partial_count(1), partial_sum(amount#2)]
+Aggregate Attributes [2]: [count#163L, sum#164]
+Results [2]: [count#165L, sum#166]
+
+(22) Exchange
+Input [2]: [count#165L, sum#166]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=707]
+
+(23) HashAggregate
+Input [2]: [count#165L, sum#166]
+Keys: []
+Functions [2]: [count(1), sum(amount#2)]
+Aggregate Attributes [2]: [count(1)#161L, sum(amount#2)#162]
+Results [2]: [count(1)#161L AS n#159L, round(sum(amount#2)#162, 1) AS s#160]
+
+(24) AdaptiveSparkPlan
+Output [2]: [n#159L, s#160]
+Arguments: isFinalPlan=true
+

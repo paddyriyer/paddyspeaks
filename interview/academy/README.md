@@ -8,10 +8,13 @@ How it works, the rules and the honest curriculum status: `docs/ACADEMY.md`.
 | `modules/` | One Markdown file per module: question, explanation, trap, solution, follow-ups, cards, references | `python3 interview/academy/build.py` |
 | `cases/` | One file per integrated case, eight phases | same |
 | `mocks/` | Mock interviews, plus `challenges.json` (what the interviewer pushes back on) | same |
-| `python/` | Ingestion, validation, CDC, checkpoint and reconciliation labs; `python/cases/` holds the case pipelines, `python/topics/` the topic labs | `python3 -m pytest interview/academy/python/tests` |
+| `python/` | Ingestion, validation, CDC, checkpoint and reconciliation labs; `python/cases/` holds the case pipelines, `python/topics/` the topic labs, `bench_parquet.py` DE-10 | `python3 -m pytest interview/academy/python/tests` |
 | `sql/` | Runnable SQL with expected results | `python3 interview/academy/sql/lab_sql.py` (`--write` records results for the pages); `bench_layouts.py` for DM-16, about 30 s |
-| `spark/` | Spark investigations; each writes `evidence/<case>/` | `python3 interview/academy/spark/sp01_skew.py`, `case_plans.py CASE-05`, `topics.py DE-05`, `lakehouse.py delta conflicts` (Delta and Iceberg; versions in the file) |
+| `spark/` | Spark investigations; each writes `evidence/<case>/` | `python3 interview/academy/spark/sp01_skew.py`, `case_plans.py CASE-05`, `topics.py DE-05`, `engine.py DE-01`, `lakehouse.py delta conflicts` (Delta and Iceberg; versions in the file) |
 | `kafka/` | One real broker, crashes and transactions | `KAFKA_HOME=… python3 interview/academy/kafka/lab.py` |
+| `postgres/` | CDC: polling against the log. Starts and removes its own server | `PG_BIN=… python3 interview/academy/postgres/lab.py` (PostgreSQL 14+) |
+| `airflow/` | Reruns, retries and dates in real DAG runs | `<airflow venv>/bin/python interview/academy/airflow/lab.py` (Airflow 3, in its own environment) |
+| `vectors/` | Recall, filters and a changed model with FAISS | `python3 interview/academy/vectors/lab.py` |
 | `evidence/` | Generated: metrics, plans, EVIDENCE.md. Never edit | |
 | `visuals.py`, `decks.py` | One diagram source for SVG and PowerPoint; the deck generator | `python3 interview/academy/build.py --decks` |
 

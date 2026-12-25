@@ -1,0 +1,126 @@
+== Physical Plan ==
+AdaptiveSparkPlan (19)
++- == Final Plan ==
+   ResultQueryStage (12)
+   +- * HashAggregate (11)
+      +- ShuffleQueryStage (10), Statistics(sizeInBytes=120.0 B, rowCount=5)
+         +- Exchange (9)
+            +- * HashAggregate (8)
+               +- ObjectHashAggregate (7)
+                  +- AQEShuffleRead (6), coalesced
+                     +- ShuffleQueryStage (5), Statistics(sizeInBytes=117.2 MiB, rowCount=4.80E+5)
+                        +- Exchange (4)
+                           +- ObjectHashAggregate (3)
+                              +- * ColumnarToRow (2)
+                                 +- Scan parquet  (1)
++- == Initial Plan ==
+   HashAggregate (18)
+   +- Exchange (17)
+      +- HashAggregate (16)
+         +- ObjectHashAggregate (15)
+            +- Exchange (14)
+               +- ObjectHashAggregate (13)
+                  +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [2]: [page#4L, ms#5L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../engine_click]
+ReadSchema: struct<page:bigint,ms:bigint>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [2]: [page#4L, ms#5L]
+
+(3) ObjectHashAggregate
+Input [2]: [page#4L, ms#5L]
+Keys [1]: [page#4L]
+Functions [1]: [partial_collect_list(ms#5L, 0, 0, true)]
+Aggregate Attributes [1]: [buf#179]
+Results [2]: [page#4L, buf#180]
+
+(4) Exchange
+Input [2]: [page#4L, buf#180]
+Arguments: hashpartitioning(page#4L, 16), ENSURE_REQUIREMENTS, [plan_id=351]
+
+(5) ShuffleQueryStage
+Output [2]: [page#4L, buf#180]
+Arguments: 0
+
+(6) AQEShuffleRead
+Input [2]: [page#4L, buf#180]
+Arguments: coalesced
+
+(7) ObjectHashAggregate
+Input [2]: [page#4L, buf#180]
+Keys [1]: [page#4L]
+Functions [1]: [collect_list(ms#5L, 0, 0, true)]
+Aggregate Attributes [1]: [collect_list(ms#5L)#169]
+Results [1]: [aggregate(collect_list(ms#5L)#169, 0, lambdafunction((lambda a#171L + lambda x#172L), lambda a#171L, lambda x#172L, false), lambdafunction(lambda id#173L, lambda id#173L, false)) AS s#166L]
+
+(8) HashAggregate [codegen id : 2]
+Input [1]: [s#166L]
+Keys: []
+Functions [2]: [partial_count(1), partial_sum(s#166L)]
+Aggregate Attributes [2]: [count#175L, sum#176L]
+Results [2]: [count#177L, sum#178L]
+
+(9) Exchange
+Input [2]: [count#177L, sum#178L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=385]
+
+(10) ShuffleQueryStage
+Output [2]: [count#177L, sum#178L]
+Arguments: 1
+
+(11) HashAggregate [codegen id : 3]
+Input [2]: [count#177L, sum#178L]
+Keys: []
+Functions [2]: [count(1), sum(s#166L)]
+Aggregate Attributes [2]: [count(1)#170L, sum(s#166L)#174L]
+Results [2]: [count(1)#170L AS n#167L, sum(s#166L)#174L AS s#168L]
+
+(12) ResultQueryStage
+Output [2]: [n#167L, s#168L]
+Arguments: 2
+
+(13) ObjectHashAggregate
+Input [2]: [page#4L, ms#5L]
+Keys [1]: [page#4L]
+Functions [1]: [partial_collect_list(ms#5L, 0, 0, true)]
+Aggregate Attributes [1]: [buf#179]
+Results [2]: [page#4L, buf#180]
+
+(14) Exchange
+Input [2]: [page#4L, buf#180]
+Arguments: hashpartitioning(page#4L, 16), ENSURE_REQUIREMENTS, [plan_id=326]
+
+(15) ObjectHashAggregate
+Input [2]: [page#4L, buf#180]
+Keys [1]: [page#4L]
+Functions [1]: [collect_list(ms#5L, 0, 0, true)]
+Aggregate Attributes [1]: [collect_list(ms#5L)#169]
+Results [1]: [aggregate(collect_list(ms#5L)#169, 0, lambdafunction((lambda a#171L + lambda x#172L), lambda a#171L, lambda x#172L, false), lambdafunction(lambda id#173L, lambda id#173L, false)) AS s#166L]
+
+(16) HashAggregate
+Input [1]: [s#166L]
+Keys: []
+Functions [2]: [partial_count(1), partial_sum(s#166L)]
+Aggregate Attributes [2]: [count#175L, sum#176L]
+Results [2]: [count#177L, sum#178L]
+
+(17) Exchange
+Input [2]: [count#177L, sum#178L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=330]
+
+(18) HashAggregate
+Input [2]: [count#177L, sum#178L]
+Keys: []
+Functions [2]: [count(1), sum(s#166L)]
+Aggregate Attributes [2]: [count(1)#170L, sum(s#166L)#174L]
+Results [2]: [count(1)#170L AS n#167L, sum(s#166L)#174L AS s#168L]
+
+(19) AdaptiveSparkPlan
+Output [2]: [n#167L, s#168L]
+Arguments: isFinalPlan=true
+

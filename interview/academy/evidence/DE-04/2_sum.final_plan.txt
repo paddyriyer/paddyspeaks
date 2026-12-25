@@ -1,0 +1,126 @@
+== Physical Plan ==
+AdaptiveSparkPlan (19)
++- == Final Plan ==
+   ResultQueryStage (12)
+   +- * HashAggregate (11)
+      +- ShuffleQueryStage (10), Statistics(sizeInBytes=96.0 B, rowCount=4)
+         +- Exchange (9)
+            +- * HashAggregate (8)
+               +- * HashAggregate (7)
+                  +- AQEShuffleRead (6), coalesced
+                     +- ShuffleQueryStage (5), Statistics(sizeInBytes=11.0 MiB, rowCount=4.80E+5)
+                        +- Exchange (4)
+                           +- * HashAggregate (3)
+                              +- * ColumnarToRow (2)
+                                 +- Scan parquet  (1)
++- == Initial Plan ==
+   HashAggregate (18)
+   +- Exchange (17)
+      +- HashAggregate (16)
+         +- HashAggregate (15)
+            +- Exchange (14)
+               +- HashAggregate (13)
+                  +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [2]: [page#4L, ms#5L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../engine_click]
+ReadSchema: struct<page:bigint,ms:bigint>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [2]: [page#4L, ms#5L]
+
+(3) HashAggregate [codegen id : 1]
+Input [2]: [page#4L, ms#5L]
+Keys [1]: [page#4L]
+Functions [1]: [partial_sum(ms#5L)]
+Aggregate Attributes [1]: [sum#333L]
+Results [2]: [page#4L, sum#334L]
+
+(4) Exchange
+Input [2]: [page#4L, sum#334L]
+Arguments: hashpartitioning(page#4L, 16), ENSURE_REQUIREMENTS, [plan_id=710]
+
+(5) ShuffleQueryStage
+Output [2]: [page#4L, sum#334L]
+Arguments: 0
+
+(6) AQEShuffleRead
+Input [2]: [page#4L, sum#334L]
+Arguments: coalesced
+
+(7) HashAggregate [codegen id : 2]
+Input [2]: [page#4L, sum#334L]
+Keys [1]: [page#4L]
+Functions [1]: [sum(ms#5L)]
+Aggregate Attributes [1]: [sum(ms#5L)#326L]
+Results [1]: [sum(ms#5L)#326L AS s#323L]
+
+(8) HashAggregate [codegen id : 2]
+Input [1]: [s#323L]
+Keys: []
+Functions [2]: [partial_count(1), partial_sum(s#323L)]
+Aggregate Attributes [2]: [count#329L, sum#330L]
+Results [2]: [count#331L, sum#332L]
+
+(9) Exchange
+Input [2]: [count#331L, sum#332L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=745]
+
+(10) ShuffleQueryStage
+Output [2]: [count#331L, sum#332L]
+Arguments: 1
+
+(11) HashAggregate [codegen id : 3]
+Input [2]: [count#331L, sum#332L]
+Keys: []
+Functions [2]: [count(1), sum(s#323L)]
+Aggregate Attributes [2]: [count(1)#327L, sum(s#323L)#328L]
+Results [2]: [count(1)#327L AS n#324L, sum(s#323L)#328L AS s#325L]
+
+(12) ResultQueryStage
+Output [2]: [n#324L, s#325L]
+Arguments: 2
+
+(13) HashAggregate
+Input [2]: [page#4L, ms#5L]
+Keys [1]: [page#4L]
+Functions [1]: [partial_sum(ms#5L)]
+Aggregate Attributes [1]: [sum#333L]
+Results [2]: [page#4L, sum#334L]
+
+(14) Exchange
+Input [2]: [page#4L, sum#334L]
+Arguments: hashpartitioning(page#4L, 16), ENSURE_REQUIREMENTS, [plan_id=685]
+
+(15) HashAggregate
+Input [2]: [page#4L, sum#334L]
+Keys [1]: [page#4L]
+Functions [1]: [sum(ms#5L)]
+Aggregate Attributes [1]: [sum(ms#5L)#326L]
+Results [1]: [sum(ms#5L)#326L AS s#323L]
+
+(16) HashAggregate
+Input [1]: [s#323L]
+Keys: []
+Functions [2]: [partial_count(1), partial_sum(s#323L)]
+Aggregate Attributes [2]: [count#329L, sum#330L]
+Results [2]: [count#331L, sum#332L]
+
+(17) Exchange
+Input [2]: [count#331L, sum#332L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=689]
+
+(18) HashAggregate
+Input [2]: [count#331L, sum#332L]
+Keys: []
+Functions [2]: [count(1), sum(s#323L)]
+Aggregate Attributes [2]: [count(1)#327L, sum(s#323L)#328L]
+Results [2]: [count(1)#327L AS n#324L, sum(s#323L)#328L AS s#325L]
+
+(19) AdaptiveSparkPlan
+Output [2]: [n#324L, s#325L]
+Arguments: isFinalPlan=true
+

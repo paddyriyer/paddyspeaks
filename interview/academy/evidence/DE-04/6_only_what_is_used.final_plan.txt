@@ -1,0 +1,99 @@
+== Physical Plan ==
+AdaptiveSparkPlan (16)
++- == Final Plan ==
+   ResultQueryStage (10)
+   +- * HashAggregate (9)
+      +- ShuffleQueryStage (8), Statistics(sizeInBytes=384.0 B, rowCount=16)
+         +- Exchange (7)
+            +- * HashAggregate (6)
+               +- * Project (5)
+                  +- ShuffleQueryStage (4), Statistics(sizeInBytes=274.7 MiB, rowCount=1.20E+7)
+                     +- Exchange (3)
+                        +- * ColumnarToRow (2)
+                           +- Scan parquet  (1)
++- == Initial Plan ==
+   HashAggregate (15)
+   +- Exchange (14)
+      +- HashAggregate (13)
+         +- Project (12)
+            +- Exchange (11)
+               +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [2]: [page#4L, ms#5L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../engine_click]
+ReadSchema: struct<page:bigint,ms:bigint>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [2]: [page#4L, ms#5L]
+
+(3) Exchange
+Input [2]: [page#4L, ms#5L]
+Arguments: hashpartitioning(page#4L, 16), REPARTITION_BY_NUM, [plan_id=3109]
+
+(4) ShuffleQueryStage
+Output [2]: [page#4L, ms#5L]
+Arguments: 0
+
+(5) Project [codegen id : 2]
+Output [1]: [ms#5L]
+Input [2]: [page#4L, ms#5L]
+
+(6) HashAggregate [codegen id : 2]
+Input [1]: [ms#5L]
+Keys: []
+Functions [2]: [partial_count(1), partial_sum(ms#5L)]
+Aggregate Attributes [2]: [count#602L, sum#603L]
+Results [2]: [count#604L, sum#605L]
+
+(7) Exchange
+Input [2]: [count#604L, sum#605L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=3140]
+
+(8) ShuffleQueryStage
+Output [2]: [count#604L, sum#605L]
+Arguments: 1
+
+(9) HashAggregate [codegen id : 3]
+Input [2]: [count#604L, sum#605L]
+Keys: []
+Functions [2]: [count(1), sum(ms#5L)]
+Aggregate Attributes [2]: [count(1)#599L, sum(ms#5L)#600L]
+Results [3]: [count(1)#599L AS n#596L, sum(ms#5L)#600L AS s#597L, (count(1)#599L * 64) AS l#598L]
+
+(10) ResultQueryStage
+Output [3]: [n#596L, s#597L, l#598L]
+Arguments: 2
+
+(11) Exchange
+Input [2]: [page#4L, ms#5L]
+Arguments: hashpartitioning(page#4L, 16), REPARTITION_BY_NUM, [plan_id=3090]
+
+(12) Project
+Output [1]: [ms#5L]
+Input [2]: [page#4L, ms#5L]
+
+(13) HashAggregate
+Input [1]: [ms#5L]
+Keys: []
+Functions [2]: [partial_count(1), partial_sum(ms#5L)]
+Aggregate Attributes [2]: [count#602L, sum#603L]
+Results [2]: [count#604L, sum#605L]
+
+(14) Exchange
+Input [2]: [count#604L, sum#605L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=3094]
+
+(15) HashAggregate
+Input [2]: [count#604L, sum#605L]
+Keys: []
+Functions [2]: [count(1), sum(ms#5L)]
+Aggregate Attributes [2]: [count(1)#599L, sum(ms#5L)#600L]
+Results [3]: [count(1)#599L AS n#596L, sum(ms#5L)#600L AS s#597L, (count(1)#599L * 64) AS l#598L]
+
+(16) AdaptiveSparkPlan
+Output [3]: [n#596L, s#597L, l#598L]
+Arguments: isFinalPlan=true
+

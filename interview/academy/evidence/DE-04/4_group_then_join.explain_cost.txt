@@ -1,0 +1,29 @@
+== Optimized Logical Plan ==
+Aggregate [section#11L], [section#11L, sum(s#472L) AS s#473L], Statistics(sizeInBytes=267.0 MiB)
++- Project [s#472L, section#11L], Statistics(sizeInBytes=267.0 MiB)
+   +- Join Inner, (page#4L = page#10L), Statistics(sizeInBytes=444.9 MiB)
+      :- Aggregate [page#4L], [page#4L, sum(ms#5L) AS s#472L], Statistics(sizeInBytes=444.7 MiB)
+      :  +- Project [page#4L, ms#5L], Statistics(sizeInBytes=444.7 MiB)
+      :     +- Filter isnotnull(page#4L), Statistics(sizeInBytes=815.2 MiB)
+      :        +- Relation [page#4L,ms#5L,session#6] parquet, Statistics(sizeInBytes=815.2 MiB)
+      +- Filter isnotnull(page#10L), Statistics(sizeInBytes=282.3 KiB)
+         +- Relation [page#10L,section#11L] parquet, Statistics(sizeInBytes=282.3 KiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[section#11L], functions=[sum(s#472L)], output=[section#11L, s#473L])
+   +- Exchange hashpartitioning(section#11L, 16), ENSURE_REQUIREMENTS, [plan_id=2588]
+      +- HashAggregate(keys=[section#11L], functions=[partial_sum(s#472L)], output=[section#11L, sum#477L])
+         +- Project [s#472L, section#11L]
+            +- SortMergeJoin [page#4L], [page#10L], Inner
+               :- Sort [page#4L ASC NULLS FIRST], false, 0
+               :  +- HashAggregate(keys=[page#4L], functions=[sum(ms#5L)], output=[page#4L, s#472L])
+               :     +- Exchange hashpartitioning(page#4L, 16), ENSURE_REQUIREMENTS, [plan_id=2577]
+               :        +- HashAggregate(keys=[page#4L], functions=[partial_sum(ms#5L)], output=[page#4L, sum#479L])
+               :           +- Filter isnotnull(page#4L)
+               :              +- FileScan parquet [page#4L,ms#5L] Batched: true, DataFilters: [isnotnull(page#4L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../engine_click], PartitionFilters: [], PushedFilters: [IsNotNull(page)], ReadSchema: struct<page:bigint,ms:bigint>
+               +- Sort [page#10L ASC NULLS FIRST], false, 0
+                  +- Exchange hashpartitioning(page#10L, 16), ENSURE_REQUIREMENTS, [plan_id=2581]
+                     +- Filter isnotnull(page#10L)
+                        +- FileScan parquet [page#10L,section#11L] Batched: true, DataFilters: [isnotnull(page#10L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../engine_page], PartitionFilters: [], PushedFilters: [IsNotNull(page)], ReadSchema: struct<page:bigint,section:bigint>
+

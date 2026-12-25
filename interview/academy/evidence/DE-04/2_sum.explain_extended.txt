@@ -1,0 +1,30 @@
+== Parsed Logical Plan ==
+'Project ['count(1) AS n#355, 'sum('s) AS s#356]
++- 'SubqueryAlias __auto_generated_subquery_name
+   +- 'Aggregate ['page], ['page, 'sum('ms) AS s#354]
+      +- 'UnresolvedRelation [click], [], false
+
+== Analyzed Logical Plan ==
+n: bigint, s: bigint
+Aggregate [count(1) AS n#355L, sum(s#354L) AS s#356L]
++- SubqueryAlias __auto_generated_subquery_name
+   +- Aggregate [page#4L], [page#4L, sum(ms#5L) AS s#354L]
+      +- SubqueryAlias click
+         +- View (`click`, [page#4L, ms#5L, session#6])
+            +- Relation [page#4L,ms#5L,session#6] parquet
+
+== Optimized Logical Plan ==
+Aggregate [count(1) AS n#355L, sum(s#354L) AS s#356L]
++- Aggregate [page#4L], [sum(ms#5L) AS s#354L]
+   +- Project [page#4L, ms#5L]
+      +- Relation [page#4L,ms#5L,session#6] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[count(1), sum(s#354L)], output=[n#355L, s#356L])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=809]
+      +- HashAggregate(keys=[], functions=[partial_count(1), partial_sum(s#354L)], output=[count#362L, sum#363L])
+         +- HashAggregate(keys=[page#4L], functions=[sum(ms#5L)], output=[s#354L])
+            +- Exchange hashpartitioning(page#4L, 16), ENSURE_REQUIREMENTS, [plan_id=805]
+               +- HashAggregate(keys=[page#4L], functions=[partial_sum(ms#5L)], output=[page#4L, sum#365L])
+                  +- FileScan parquet [page#4L,ms#5L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../engine_click], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<page:bigint,ms:bigint>

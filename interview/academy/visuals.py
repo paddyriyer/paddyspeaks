@@ -936,3 +936,197 @@ def de17(m):
         p.text(840, y + 32, str(r[2]), "green" if r[2] == 100 else "red", 22, "end", True)
     p.text(20, 322, "Two commits always leave a gap. The upsert makes the repeat harmless.", "green", 14, bold=True)
     return p
+
+
+def bars(p, x, y, data, scale, step=44, size=14, h=32):
+    """Horizontal bars: (value, text behind the bar, hue)."""
+    for i, (v, t, hue) in enumerate(data):
+        w = max(4, round(v * scale)); p.box(x, y + i * step, w, h, "", hue); p.text(x + w + 10, y + i * step + h / 2 + 5, t, hue, size, bold=True)
+    return p
+
+
+def de01(m):
+    r = recorded("DE-01", "scans"); p = Pic(860, 320, "The same three days: 90 files or 3")
+    for y, row, name, hue in ((44, r[2], "where promo", "red"), (150, r[3], "where season = 'spring'", "green")):
+        p.text(20, y - 12, name, hue, 15, bold=True)
+        for i in range(90):
+            hit = 60 <= i < 63; p.box(20 + i % 45 * 14, y + i // 45 * 30, 11, 24, "", "green" if hit else hue if hue == "red" else "grey", dashed=hue == "green" and not hit)
+        p.text(670, y + 24, f"{row[1]} files read", hue, 18, bold=True); p.text(670, y + 50, f"{row[4]} s", hue, 15)
+    p.text(20, 244, "Each square is one day. Only three days had the promotion.", "grey", 13)
+    p.text(20, 276, "Green squares: the days that the calendar table asks for.", "grey", 13)
+    p.text(20, 306, "Same result. Only the number of files read shows the difference.", "blue", 14, bold=True)
+    return p
+
+
+def de03(m):
+    r = {x[0]: x for x in recorded("DE-03", "steps")}["join, groupBy(g), write"]
+    p = Pic(860, 330, "A join and a group by: 1 job, 4 stages, 20 tasks")
+    def stage(x, y, n, t, hue):
+        w = 40 + min(n, 8) * 13; p.text(x, y - 8, t, hue, 13, bold=True)
+        for i in range(n): p.box(x + i * 15, y, 12, 44, "", hue)
+        p.text(x, y + 64, f"{n} task" + "s" * (n > 1), "grey", 12)
+    stage(20, 50, 3, "read events", "blue"); stage(20, 170, 1, "read small table", "blue"); stage(310, 108, 8, "join by k", "blue"); stage(610, 108, 8, "group by g", "green")
+    p.arrow(80, 76, 300, 118, "orange"); p.arrow(50, 192, 300, 144, "orange"); p.arrow(438, 130, 600, 130, "orange")
+    p.text(182, 72, "shuffle", "orange", 14, bold=True); p.text(495, 118, "shuffle", "orange", 14, bold=True)
+    p.line(20, 262, 840, 262)
+    p.text(20, 290, f"Reported by Spark: {r[1]} job, {r[2]} stages, {r[4]} tasks. Each shuffle starts a new stage.", "grey", 14, bold=True)
+    p.text(20, 316, "One task per partition. The slowest task decides when a stage ends.", "blue", 14, bold=True)
+    return p
+
+
+def de04(m):
+    r = recorded("DE-04", "shuffles"); p = Pic(860, 330, "Same result, a fraction of the data moved")
+    for i, (a, b, ta, tb) in enumerate(((0, 1, "collect_list, then sum", "sum"), (2, 3, "join, then group", "group, then join"), (4, 5, "carry all columns", "only the columns used"))):
+        y = 18 + i * 92; s = 400 / r[a][1]
+        for j, (k, t, hue) in enumerate(((a, ta, "red"), (b, tb, "green"))):
+            w = max(4, round(r[k][1] * s)); p.box(210, y + j * 38, w, 30, "", hue); p.text(200, y + j * 38 + 20, t, hue, 13, "end"); p.text(220 + w, y + j * 38 + 20, f"{r[k][1]} MB, {r[k][3]} s", hue, 14, bold=True)
+    p.text(20, 316, "MB shuffled. First ask why the data moves, then how.", "blue", 14, bold=True)
+    return p
+
+
+def de09(m):
+    r = recorded("DE-09", "heaps"); p = Pic(860, 330, "Six times the memory, the same speed")
+    p.text(20, 28, "One executor, 1 GB heap", "grey", 14, bold=True)
+    p.box(20, 40, 110, 60, "reserved\n300 MB", "grey"); p.box(134, 40, 190, 60, f"shared by all tasks\n{r[0][1]} MB", "green"); p.box(328, 40, 130, 60, "own objects\n290 MB", "blue"); p.box(490, 40, 200, 60, "outside: Python,\nnetwork buffers", "orange", dashed=True)
+    p.text(702, 64, "over the limit:", "red", 13); p.text(702, 84, "container is killed", "red", 13)
+    p.line(20, 122, 840, 122); p.text(20, 150, "The same sort with three heap sizes", "grey", 14, bold=True)
+    for i, x in enumerate(r):
+        y = 164 + i * 42; p.text(60, y + 21, x[0], "grey", 15, "end", True); p.box(72, y, round(x[4] * 20), 32, f"{x[4]} s", "blue"); p.text(84 + round(x[4] * 20), y + 21, f"{x[2]} MB spilled, garbage collection {x[3]}%", "orange" if x[2] else "green", 14)
+    p.text(20, 316, "Spill was a symptom here, not the bottleneck.", "blue", 14, bold=True)
+    return p
+
+
+def de10(m):
+    r = {x[0]: x for x in recorded("DE-10", "columns")}; p = Pic(860, 330, "Sorting by customer: one column shrinks, another grows")
+    s = 11
+    p.text(140, 26, "rows in time order", "blue", 14, bold=True); p.text(500, 26, "rows in customer order", "orange", 14, bold=True)
+    for i, c in enumerate(("customer_id", "event_time", "amount", "event_id")):
+        y = 40 + i * 46; p.text(128, y + 21, c, "grey", 13, "end")
+        for x, k, base in ((140, 1, "blue"), (500, 2, "orange")):
+            v = r[c][k]; hue = base if k == 1 else ("green" if v < r[c][1] else "red" if v > r[c][1] else "grey"); w = max(4, round(v * s * .75)); p.box(x, y, w, 32, "", hue); p.text(x + w + 8, y + 21, f"{v} MB", hue, 14, bold=True)
+    p.line(20, 232, 840, 232)
+    p.text(128, 260, "whole file", "grey", 14, "end", True); p.text(140, 260, f"{r['file'][1]} MB", "blue", 16, bold=True); p.text(500, 260, f"{r['file'][2]} MB", "red", 16, bold=True)
+    g = recorded("DE-10", "groups"); p.text(20, 292, f"Row groups that may hold one customer: {g[0][3]} of {g[0][2]} before, {g[1][3]} of {g[1][2]} after.", "green", 14, bold=True)
+    p.text(20, 318, "Sort for the queries, not for the size.", "blue", 14, bold=True)
+    return p
+
+
+def de13(m):
+    p = Pic(860, 330, "Fix the rule once, rebuild from raw")
+    for i, (t, d, h) in enumerate((("raw", "what was sent", "grey"), ("clean", "types, one version,\nshared rules", "blue"), ("star", "business questions", "green"))):
+        x = 20 + i * 210; p.box(x, 40, 160, 84, f"{t}\n{d}", h)
+        if i: p.arrow(x - 48, 82, x - 4, 82, h)
+    p.box(650, 40, 190, 36, "sales report", "green"); p.box(650, 88, 190, 36, "marketing", "green"); p.arrow(602, 82, 646, 60, "green"); p.arrow(602, 82, 646, 104, "green")
+    p.box(230, 158, 160, 40, "rejected: visible", "orange"); p.arrow(310, 126, 310, 154, "orange")
+    a = recorded_sql("50_de_layers:clean_v1")[0][1]; b = recorded_sql("50_de_layers:clean_v2")[0][1]
+    p.line(20, 216, 840, 216); p.text(20, 246, "Austria, refund counted as a sale:", "grey", 14); p.text(290, 246, str(a), "red", 18, bold=True); p.text(400, 246, "after the correction:", "grey", 14); p.text(560, 246, str(b), "green", 18, bold=True)
+    p.text(20, 280, "With raw data: change the rule, rebuild.", "green", 14, bold=True)
+    p.text(20, 308, "Without it: the type of each event is gone, and so is the repair.", "red", 14, bold=True)
+    return p
+
+
+def de14(m):
+    p = Pic(860, 340, "The bookmark passes an order that isn't visible yet")
+    p.text(20, 44, "order 1", "grey", 14, bold=True); p.box(110, 24, 400, 32, "open transaction", "orange", dashed=True); p.arrow(510, 40, 560, 40, "orange"); p.text(568, 45, "commit: visible", "orange", 14, bold=True)
+    p.text(20, 98, "order 2", "grey", 14, bold=True); p.box(230, 78, 110, 32, "commit", "blue"); p.text(568, 99, "deleted later", "grey", 14)
+    p.line(400, 14, 400, 150); p.text(408, 142, "poll: finds order 2, bookmark moves on", "red", 14, bold=True)
+    p.line(20, 166, 840, 166)
+    r = {x[0]: x[1] for x in recorded("DE-14", "result")}
+    for i, (k, h) in enumerate((("source", "grey"), ("copy made by polling", "red"), ("copy made from the log", "green"))):
+        p.text(20, 197 + i * 40, k, h, 14, bold=True); p.box(230, 176 + i * 40, 280, 32, r[k], h)
+    w = recorded("DE-14", "wal"); p.text(540, 197, "But if the reader stops:", "orange", 14, bold=True); p.text(540, 224, f"the source's log grows, {w[0][1]} to {w[1][1]} MB", "orange", 14); p.text(540, 251, "until its disk is full", "orange", 14)
+    p.text(20, 324, "The log knows deletes and the order of commits. A timestamp column doesn't.", "blue", 14, bold=True)
+    return p
+
+
+def de18(m):
+    r = recorded("DE-18", "styles"); p = Pic(860, 320, "Every run is green. One table is right.")
+    for i, t in enumerate(("1 March", "2 March", "3 March")): p.text(385 + i * 120, 28, t, "grey", 14, "middle", True)
+    for i, x in enumerate(r):
+        y = 40 + i * 54; p.text(20, y + 26, x[0], "grey", 14, bold=not i)
+        for j in range(3): ok = x[j + 1] == r[0][j + 1]; p.box(335 + j * 120, y, 100, 40, str(x[j + 1]), "blue" if not i else "green" if ok else "red", size=16)
+        if i: p.text(710, y + 26, "all runs green", "green", 14)
+    p.line(20, 262, 840, 262)
+    p.text(20, 288, "1 March: the worker was lost after writing, then retried. 2 March: run again by hand.", "grey", 14)
+    p.text(20, 312, "Take the day from the run, and replace that day.", "blue", 14, bold=True)
+    return p
+
+
+def de19(m):
+    p = Pic(860, 330, "Write, audit, publish: readers never see the bad batch")
+    p.box(20, 60, 130, 70, "new batch", "grey"); p.arrow(150, 95, 206, 95, "blue", "write"); p.box(210, 60, 160, 70, "new version\nnobody reads it", "orange", dashed=True); p.arrow(370, 95, 426, 95, "blue", "audit"); p.box(430, 60, 150, 70, "rows, set,\nagainst usual", "blue")
+    p.arrow(580, 80, 656, 60, "green"); p.box(660, 36, 180, 46, "publish: move pointer", "green"); p.arrow(580, 110, 656, 134, "red"); p.box(660, 112, 180, 46, "stop: old data stays", "red")
+    p.arrow(505, 130, 505, 168, "orange"); p.box(430, 172, 150, 40, "bad rows, reason", "orange")
+    p.line(20, 230, 840, 230)
+    r = recorded("DE-19", "batches"); caught = [x for x in r if x[2] != "published"]
+    p.text(20, 258, f"{len(caught)} bad batches of {len(r)}. A test for an empty key found none of them.", "red", 14, bold=True)
+    p.text(20, 286, "In three of them, no single value was wrong: half the files, sent twice, cents.", "grey", 14)
+    p.text(20, 314, "Rows, the whole set, and a comparison with the usual.", "blue", 14, bold=True)
+    return p
+
+
+def de20(m):
+    r = recorded("DE-20", "alarms"); inc = recorded("DE-20", "incidents"); p = Pic(860, 330, "Compare Tuesday with Tuesdays")
+    for j, t in enumerate(("fixed limit", "3 deviations", "same weekday")): p.text(460 + j * 140, 28, t, "grey", 14, "middle", True)
+    for i, x in enumerate(inc):
+        y = 40 + i * 40; p.text(20, y + 21, x[0], "grey", 14)
+        for j in range(3): ok = x[2 + j] == "found"; p.box(400 + j * 140, y, 120, 32, x[2 + j], "green" if ok else "red")
+    p.line(20, 246, 840, 246); p.text(20, 274, "false alarms in 12 weeks", "grey", 14)
+    for j in range(3): p.text(460 + j * 140, 274, str(r[j][3]), "red" if r[j][3] else "green", 18, "middle", True)
+    p.text(20, 312, "Weekdays and weekends don't belong in one average.", "blue", 14, bold=True)
+    return p
+
+
+def de21(m):
+    r = recorded("DE-21", "idle"); p = Pic(860, 320, "Billed hours and hours of work, one day"); s = 20
+    for i, (t, h) in enumerate((("stops after 10 minutes", "red"), ("stops after 1 minute", "orange"), ("and dashboard every 30 min", "blue"), ("and dashboard after the load", "green"))):
+        y = 24 + i * 54; p.text(230, y + 24, t, "grey", 14, "end"); w = round(r[i][1] * s); p.box(242, y, w, 38, "", h); p.box(242, y, round(r[i][3] * s), 38, "work", "grey", size=12); p.text(250 + w, y + 25, f"{r[i][1]} h", h, 17, bold=True)
+    p.line(20, 246, 840, 246)
+    p.text(20, 274, "The dashboard asks every 5 minutes, so with a limit of 10 the warehouse never stops.", "grey", 14)
+    p.text(20, 302, "Until it stops, faster queries save nothing.", "blue", 14, bold=True)
+    return p
+
+
+def de22(m):
+    c = recorded("DE-22", "crack"); g = recorded("DE-22", "groups"); p = Pic(860, 330, "A hash with few possible inputs can be reversed")
+    p.box(20, 30, 170, 50, "phone number", "blue"); p.arrow(190, 55, 256, 55, "blue", "SHA-256"); p.box(260, 30, 170, 50, "9f2c…", "grey"); p.arrow(430, 68, 500, 68, "red"); p.arrow(500, 42, 434, 42, "red"); p.box(504, 30, 190, 50, "try every number", "red"); p.text(708, 52, "recovered:", "red", 14); p.text(708, 74, c[0][1], "red", 16, bold=True)
+    p.box(20, 100, 170, 50, "person", "blue"); p.arrow(190, 125, 256, 125, "green"); p.box(260, 100, 170, 50, "random token", "green"); p.box(504, 100, 190, 50, "link table, protected", "green", dashed=True); p.arrow(500, 125, 434, 125, "green"); p.text(708, 122, "erase one row,", "green", 14); p.text(708, 142, "events stay", "green", 14)
+    p.line(20, 170, 840, 170); p.text(20, 198, "People who are alone in their group, without any name", "grey", 14, bold=True)
+    for i, x in enumerate(g): y = 210 + i * 32; p.text(330, y + 18, x[0], "grey", 13, "end"); w = max(4, round(x[1] * 3.6)); p.box(342, y, w, 25, "", "red" if x[1] else "green"); p.text(352 + w, y + 18, f"{x[1]:.0f}%", "red" if x[1] else "green", 15, bold=True)
+    p.text(20, 322, "Removing the name isn't enough.", "blue", 14, bold=True)
+    return p
+
+
+def de23(m):
+    p = Pic(860, 330, "The filter decides whether the right documents are found")
+    p.text(20, 28, "Right documents found, if a customer may see 1% of all", "grey", 14, bold=True)
+    for i, (x, h) in enumerate(zip(recorded("DE-23", "filter"), ("red", "red", "orange", "green"))):
+        y = 40 + i * 38; w = max(4, round(x[2] * 4)); p.text(228, y + 20, x[0], "grey", 13, "end"); p.box(240, y, w, 30, "", h); p.text(250 + w, y + 21, f"{x[2]}%", h, 15, bold=True)
+    p.line(20, 202, 840, 202); p.text(20, 230, "Documents moved to a new embedding model", "grey", 14, bold=True)
+    for i, x in enumerate(recorded("DE-23", "model")): p.box(20 + i * 276, 242, 262, 50, f"{x[0]} moved\nold model finds {x[1]}%, new {x[2]}%", "red" if i == 1 else "green")
+    p.text(20, 320, "The index reports no error in any of these cases. Only a test set shows it.", "blue", 14, bold=True)
+    return p
+
+
+def de24(m):
+    w = recorded("DE-24", "wait"); b = recorded("DE-24", "backlog"); p = Pic(860, 330, "The last few percent are the expensive ones")
+    p.text(110, 28, "99% wait less than", "blue", 14, bold=True); p.text(480, 28, "catching up after 2 hours down", "orange", 14, bold=True)
+    for i, (x, y0) in enumerate(zip(w, b)):
+        y = 42 + i * 52; h = ("green", "green", "orange", "red")[i]; p.text(20, y + 25, f"{x[0]} busy", "grey", 14, bold=True)
+        a = max(4, round(x[2] * 13)); p.box(110, y, a, 38, "", h); p.text(118 + a, y + 25, f"{x[2]} s", h, 15, bold=True)
+        c = max(4, round(y0[1] * 7)); p.box(480, y, c, 38, "", h); p.text(488 + c, y + 25, f"{y0[1]:.0f} h", h, 15, bold=True)
+    p.line(20, 260, 840, 260)
+    p.text(20, 288, "Four servers, one second of work per event on average, random arrivals.", "grey", 14)
+    p.text(20, 316, "Spare capacity isn't waste. It's what works off the queue.", "blue", 14, bold=True)
+    return p
+
+
+def de25(m):
+    s = {x[0]: x[1] for x in recorded("DE-25", "size")}; p = Pic(860, 340, "One stream of events, two promises: soon, and correct")
+    p.box(20, 110, 120, 56, "scanners,\nvans, depots", "grey"); p.arrow(140, 138, 186, 138); p.box(190, 110, 130, 56, "Kafka\nkey = parcel", "blue")
+    p.arrow(320, 126, 376, 70, "blue"); p.box(380, 40, 130, 56, "stream job", "blue"); p.arrow(510, 60, 556, 46, "blue"); p.arrow(510, 78, 556, 106, "blue"); p.box(560, 20, 280, 46, "latest state → customer page, 1 minute", "blue", size=12); p.box(560, 82, 280, 46, "delays per depot → operations, minutes", "blue", size=12)
+    p.arrow(320, 150, 376, 204, "green"); p.box(380, 178, 130, 56, "raw table\nunchanged", "green"); p.arrow(510, 206, 556, 206, "green"); p.box(560, 178, 280, 56, "clean → star → bill\nnext day, reconciled", "green")
+    p.line(20, 256, 840, 256)
+    p.text(20, 284, f"{s['events per second, average']:,} events per second, {s['events per second, peak']:,} at peak, {s['MB per second, peak']} MB per second: nothing exotic.", "grey", 14)
+    p.text(20, 314, "Finance needs it correct, customers need it soon. Don't force both into one path.", "blue", 14, bold=True)
+    return p

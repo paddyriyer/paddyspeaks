@@ -1,0 +1,57 @@
+== Physical Plan ==
+AdaptiveSparkPlan (8)
++- HashAggregate (7)
+   +- Exchange (6)
+      +- HashAggregate (5)
+         +- ObjectHashAggregate (4)
+            +- Exchange (3)
+               +- ObjectHashAggregate (2)
+                  +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [2]: [page#4L, ms#5L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../engine_click]
+ReadSchema: struct<page:bigint,ms:bigint>
+
+(2) ObjectHashAggregate
+Input [2]: [page#4L, ms#5L]
+Keys [1]: [page#4L]
+Functions [1]: [partial_collect_list(ms#5L, 0, 0, true)]
+Aggregate Attributes [1]: [buf#253]
+Results [2]: [page#4L, buf#254]
+
+(3) Exchange
+Input [2]: [page#4L, buf#254]
+Arguments: hashpartitioning(page#4L, 16), ENSURE_REQUIREMENTS, [plan_id=419]
+
+(4) ObjectHashAggregate
+Input [2]: [page#4L, buf#254]
+Keys [1]: [page#4L]
+Functions [1]: [collect_list(ms#5L, 0, 0, true)]
+Aggregate Attributes [1]: [collect_list(ms#5L)#243]
+Results [1]: [aggregate(collect_list(ms#5L)#243, 0, lambdafunction((lambda a#245L + lambda x#246L), lambda a#245L, lambda x#246L, false), lambdafunction(lambda id#247L, lambda id#247L, false)) AS s#240L]
+
+(5) HashAggregate
+Input [1]: [s#240L]
+Keys: []
+Functions [2]: [partial_count(1), partial_sum(s#240L)]
+Aggregate Attributes [2]: [count#249L, sum#250L]
+Results [2]: [count#251L, sum#252L]
+
+(6) Exchange
+Input [2]: [count#251L, sum#252L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=423]
+
+(7) HashAggregate
+Input [2]: [count#251L, sum#252L]
+Keys: []
+Functions [2]: [count(1), sum(s#240L)]
+Aggregate Attributes [2]: [count(1)#244L, sum(s#240L)#248L]
+Results [2]: [count(1)#244L AS n#241L, sum(s#240L)#248L AS s#242L]
+
+(8) AdaptiveSparkPlan
+Output [2]: [n#241L, s#242L]
+Arguments: isFinalPlan=false
+

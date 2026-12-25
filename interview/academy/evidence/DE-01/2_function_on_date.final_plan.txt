@@ -1,0 +1,85 @@
+== Physical Plan ==
+AdaptiveSparkPlan (13)
++- == Final Plan ==
+   ResultQueryStage (8)
+   +- * HashAggregate (7)
+      +- ShuffleQueryStage (6), Statistics(sizeInBytes=72.0 B, rowCount=3)
+         +- Exchange (5)
+            +- * HashAggregate (4)
+               +- * Project (3)
+                  +- * ColumnarToRow (2)
+                     +- Scan parquet  (1)
++- == Initial Plan ==
+   HashAggregate (12)
+   +- Exchange (11)
+      +- HashAggregate (10)
+         +- Project (9)
+            +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [2]: [amount#2, sale_date#4]
+Batched: true
+Location: InMemoryFileIndex [file:/.../engine_sale]
+PartitionFilters: [isnotnull(sale_date#4), (date_format(cast(sale_date#4 as timestamp), yyyyMMdd, Some(UTC)) >= 20260302), (date_format(cast(sale_date#4 as timestamp), yyyyMMdd, Some(UTC)) <= 20260304)]
+ReadSchema: struct<amount:double>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [2]: [amount#2, sale_date#4]
+
+(3) Project [codegen id : 1]
+Output [1]: [amount#2]
+Input [2]: [amount#2, sale_date#4]
+
+(4) HashAggregate [codegen id : 1]
+Input [1]: [amount#2]
+Keys: []
+Functions [2]: [partial_count(1), partial_sum(amount#2)]
+Aggregate Attributes [2]: [count#104L, sum#105]
+Results [2]: [count#106L, sum#107]
+
+(5) Exchange
+Input [2]: [count#106L, sum#107]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=360]
+
+(6) ShuffleQueryStage
+Output [2]: [count#106L, sum#107]
+Arguments: 0
+
+(7) HashAggregate [codegen id : 2]
+Input [2]: [count#106L, sum#107]
+Keys: []
+Functions [2]: [count(1), sum(amount#2)]
+Aggregate Attributes [2]: [count(1)#101L, sum(amount#2)#102]
+Results [2]: [count(1)#101L AS n#99L, round(sum(amount#2)#102, 1) AS s#100]
+
+(8) ResultQueryStage
+Output [2]: [n#99L, s#100]
+Arguments: 1
+
+(9) Project
+Output [1]: [amount#2]
+Input [2]: [amount#2, sale_date#4]
+
+(10) HashAggregate
+Input [1]: [amount#2]
+Keys: []
+Functions [2]: [partial_count(1), partial_sum(amount#2)]
+Aggregate Attributes [2]: [count#104L, sum#105]
+Results [2]: [count#106L, sum#107]
+
+(11) Exchange
+Input [2]: [count#106L, sum#107]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=343]
+
+(12) HashAggregate
+Input [2]: [count#106L, sum#107]
+Keys: []
+Functions [2]: [count(1), sum(amount#2)]
+Aggregate Attributes [2]: [count(1)#101L, sum(amount#2)#102]
+Results [2]: [count(1)#101L AS n#99L, round(sum(amount#2)#102, 1) AS s#100]
+
+(13) AdaptiveSparkPlan
+Output [2]: [n#99L, s#100]
+Arguments: isFinalPlan=true
+

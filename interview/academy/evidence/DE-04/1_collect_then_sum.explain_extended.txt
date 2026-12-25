@@ -1,0 +1,30 @@
+== Parsed Logical Plan ==
+'Project ['count(1) AS n#256, 'sum('s) AS s#257]
++- 'SubqueryAlias __auto_generated_subquery_name
+   +- 'Aggregate ['page], ['page, 'aggregate('collect_list('ms), 0, lambdafunction((lambda 'a + lambda 'x), lambda 'a, lambda 'x, false)) AS s#255]
+      +- 'UnresolvedRelation [click], [], false
+
+== Analyzed Logical Plan ==
+n: bigint, s: bigint
+Aggregate [count(1) AS n#256L, sum(s#255L) AS s#257L]
++- SubqueryAlias __auto_generated_subquery_name
+   +- Aggregate [page#4L], [page#4L, aggregate(collect_list(ms#5L, 0, 0, true), 0, lambdafunction((lambda a#260L + lambda x#261L), lambda a#260L, lambda x#261L, false), lambdafunction(lambda id#262L, lambda id#262L, false)) AS s#255L]
+      +- SubqueryAlias click
+         +- View (`click`, [page#4L, ms#5L, session#6])
+            +- Relation [page#4L,ms#5L,session#6] parquet
+
+== Optimized Logical Plan ==
+Aggregate [count(1) AS n#256L, sum(s#255L) AS s#257L]
++- Aggregate [page#4L], [aggregate(collect_list(ms#5L, 0, 0, true), 0, lambdafunction((lambda a#260L + lambda x#261L), lambda a#260L, lambda x#261L, false), lambdafunction(lambda id#262L, lambda id#262L, false)) AS s#255L]
+   +- Project [page#4L, ms#5L]
+      +- Relation [page#4L,ms#5L,session#6] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[count(1), sum(s#255L)], output=[n#256L, s#257L])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=449]
+      +- HashAggregate(keys=[], functions=[partial_count(1), partial_sum(s#255L)], output=[count#266L, sum#267L])
+         +- ObjectHashAggregate(keys=[page#4L], functions=[collect_list(ms#5L, 0, 0, true)], output=[s#255L])
+            +- Exchange hashpartitioning(page#4L, 16), ENSURE_REQUIREMENTS, [plan_id=445]
+               +- ObjectHashAggregate(keys=[page#4L], functions=[partial_collect_list(ms#5L, 0, 0, true)], output=[page#4L, buf#269])
+                  +- FileScan parquet [page#4L,ms#5L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../engine_click], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<page:bigint,ms:bigint>

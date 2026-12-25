@@ -650,6 +650,21 @@
   "deck": "decks/sp-05.pptx"
  },
  {
+  "id": "DE-01",
+  "title": "Reading less: the filter that Spark didn't use",
+  "area": "Distributed data engineering",
+  "minutes": 45,
+  "summary": "The same three days, selected in two ways. One reads 3 files, the other 90, and the difference is one column's type.",
+  "evidence": "EXECUTED on Spark 4.3.0, local[4]; other engines from documentation",
+  "labs": [
+   "spark/engine.py",
+   "spark/sp03_pruning.py"
+  ],
+  "candidate": "<p>A sales table has 12,000,000 rows, partitioned by <code>sale_date</code>: 90 days, one file each. A small <code>calendar</code> table says which days had a promotion. Two people write the same report:</p><pre><code class=\"lang-sql\">-- A\nselect count(*), sum(amount) from sale join calendar on sale_date = day where promo\n-- B\nselect count(*), sum(amount) from sale join calendar on sale_date = day where season = 'spring'</code></pre><p><code>promo</code> is true on exactly the days on which <code>season</code> is <code>'spring'</code>. The results are identical. B is much faster.</p><ol><li>What can an engine skip before it reads any data, and how?</li><li>How can B skip partitions, although the filter is on <em>another</em> table?</li><li>Why might A not do so? How would you check?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/de-01.pptx"
+ },
+ {
   "id": "DE-02",
   "title": "Reading a physical plan: find the operator that explains the bill",
   "area": "Distributed data engineering",
@@ -663,6 +678,35 @@
   "candidate": "<p>Sales wants to match 20,000 leads to 60,000 people, by e-mail <strong>or</strong> phone. Both tables are under 1 MB. The query takes many seconds with all cores busy:</p><pre><code class=\"lang-sql\">select lead_id, person_id\nfrom lead l join person p on l.email = p.email or l.phone = p.phone</code></pre><p>Part of the final plan:</p><pre><code class=\"lang-text\">+- * HashAggregate (9)\n   +- * Project (8)\n      +- * BroadcastNestedLoopJoin Inner BuildLeft (7)\n         :- BroadcastQueryStage (4), Statistics(sizeInBytes=937.5 KiB, rowCount=2.00E+4)\n         :  +- BroadcastExchange (3)\n         :     +- * ColumnarToRow (2)\n         :        +- Scan parquet  (1)\n         +- * ColumnarToRow (6)\n            +- Scan parquet  (5)</code></pre><ol><li>Read the plan aloud. Why is this slow with such small tables?</li><li>Rewrite the query. Prove that the result is the same.</li></ol>",
   "nfollow": 6,
   "deck": "decks/de-02.pptx"
+ },
+ {
+  "id": "DE-03",
+  "title": "Jobs, stages and tasks: predict them, then count them",
+  "area": "Distributed data engineering",
+  "minutes": 40,
+  "summary": "Eight lines of code. Say how many jobs, stages and tasks each starts before you look at what Spark reported.",
+  "evidence": "EXECUTED on Spark 4.3.0, local[4]",
+  "labs": [
+   "spark/engine.py"
+  ],
+  "candidate": "<p>A table with 6 files. <code>spark.sql.shuffle.partitions</code> is 8. Adaptive execution is off, and broadcast joins are off, so that the numbers are easy to predict. <code>small</code> has 1 file.</p><p>How many <strong>jobs</strong>, <strong>stages</strong> and <strong>tasks</strong> does each line start?</p><ol><li><code>e.where(\"v &gt; 50\").select(\"k\")</code></li><li><code>e.count()</code></li><li><code>e.where(…).select(\"k\").write</code></li><li><code>e.groupBy(\"k\").count().write</code></li><li><code>e.join(small, \"k\").groupBy(\"g\").count().write</code></li><li><code>e.orderBy(\"id\").write</code></li><li><code>e.take(5)</code></li></ol><p>Then: what changes in number 5 when adaptive execution is on?</p>",
+  "nfollow": 6,
+  "deck": "decks/de-03.pptx"
+ },
+ {
+  "id": "DE-04",
+  "title": "Shuffle: move less before you tune anything",
+  "area": "Distributed data engineering",
+  "minutes": 45,
+  "summary": "Three pairs of queries with the same result. The better one of each moves a small fraction of the data.",
+  "evidence": "EXECUTED on Spark 4.3.0, local[4] (local disk instead of a network)",
+  "labs": [
+   "spark/engine.py",
+   "spark/sp02_spill.py"
+  ],
+  "candidate": "<p>12,000,000 clicks on 60,000 pages. The columns are <code>page</code>, <code>ms</code> and <code>session</code>, a text of 64 characters. A colleague wants to raise <code>spark.sql.shuffle.partitions</code> and buy more memory, because three jobs are slow:</p><ol><li>Total time per page, with <code>collect_list(ms)</code> and then a sum over the list</li><li>Total time per section: join the clicks with the page table, then group by section</li><li>Repartition the clicks by page, all columns, and then use only <code>ms</code></li></ol><p>Broadcast joins are switched off here, as if the page table were too large.</p><p>What would you change, without touching a setting? Estimate how much less data moves.</p>",
+  "nfollow": 6,
+  "deck": "decks/de-04.pptx"
  },
  {
   "id": "DE-05",
@@ -708,6 +752,34 @@
   "candidate": "<p>A job calculates an expensive DataFrame and uses it four times: a count, two aggregates and a write. It takes four times as long as expected.</p><ol><li>Why? What do you change?</li><li>After that success, someone adds <code>.cache()</code> to every DataFrame in the code base. What do you say in the review?</li><li>The DataFrame has a random <code>key</code> for each row. Two outputs written from it have different keys for the same row. How can that be?</li></ol>",
   "nfollow": 6,
   "deck": "decks/de-08.pptx"
+ },
+ {
+  "id": "DE-09",
+  "title": "Executor memory: six times the heap, the same speed",
+  "area": "Distributed data engineering",
+  "minutes": 45,
+  "summary": "One sort with three heap sizes, and one query that no reasonable heap can save.",
+  "evidence": "EXECUTED on Spark 4.3.0, local[4]; container limits from documentation",
+  "labs": [
+   "spark/engine.py"
+  ],
+  "candidate": "<p>A nightly job \"has memory problems\". The logs show three different things:</p><ol><li>Spill to disk in the sort stage</li><li><code>java.lang.OutOfMemoryError: Java heap space</code></li><li><code>Container killed by YARN for exceeding memory limits</code> (or, on Kubernetes, <code>OOMKilled</code>)</li></ol><p>The team wants to double <code>spark.executor.memory</code>.</p><ul><li>Which of the three would that help?</li><li>An executor has 1 GB of heap. How much can Spark use for sorting and joining?</li><li>We ran the same sort of 9 million rows with 1, 2 and 6 GB. What do you expect?</li></ul>",
+  "nfollow": 6,
+  "deck": "decks/de-09.pptx"
+ },
+ {
+  "id": "DE-10",
+  "title": "Inside a Parquet file: sorting, types and row groups",
+  "area": "Distributed data engineering",
+  "minutes": 45,
+  "summary": "Sorting by customer made one column forty times smaller and the file bigger. What Parquet really stores, and what it's worth.",
+  "evidence": "EXECUTED with PyArrow on one core, synthetic data; Spark behaviour from documentation",
+  "labs": [
+   "python/bench_parquet.py"
+  ],
+  "candidate": "<p>A table of 4,000,000 events: <code>event_time</code>, <code>customer_id</code>, <code>country</code>, <code>amount</code>, and <code>event_id</code> (a random number). It's stored as Parquet with zstd, in the order of time.</p><p>Someone proposes four changes:</p><ol><li>Sort by <code>customer_id</code>, \"because sorted data compresses better\"</li><li>Store the timestamp as a real timestamp and not as text</li><li>Use very small row groups, \"so that we can skip more\"</li><li>Use Arrow files instead, \"because Arrow is faster\"</li></ol><p>What does each do to the size and to the reading? Which would you accept?</p>",
+  "nfollow": 6,
+  "deck": "decks/de-10.pptx"
  },
  {
   "id": "DE-16",
@@ -768,6 +840,34 @@
   "deck": "decks/de-12.pptx"
  },
  {
+  "id": "DE-13",
+  "title": "From raw data to the star: which layers earn their place?",
+  "area": "Distributed data engineering",
+  "minutes": 45,
+  "summary": "A refund was counted as a sale for months. Whether you can repair it depends on one table that nobody reads.",
+  "evidence": "EXECUTED on DuckDB (correctness only)",
+  "labs": [
+   "sql/50_de_layers.sql"
+  ],
+  "candidate": "<p>Events arrive as JSON. Finance and Marketing each read the raw events directly. They report 140 and 230 for the same day.</p><p>A new team wants to clean this up with \"bronze, silver, gold\". Their cleaned table has <code>id</code>, <code>country</code> and <code>amount</code>. After four months somebody notices that <strong>refunds were counted as sales</strong>. The raw files are deleted after 30 days.</p><ol><li>Why do the two teams differ?</li><li>Which layers do you want, and what's the job of each?</li><li>Can the four months be repaired?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/de-13.pptx"
+ },
+ {
+  "id": "DE-14",
+  "title": "Change data capture: the order that polling never saw",
+  "area": "Distributed data engineering",
+  "minutes": 50,
+  "summary": "Polling by updated_at loses an order for good and keeps a deleted one. The database's log gets both right, and can fill the disk.",
+  "evidence": "EXECUTED on PostgreSQL 16 with a logical replication slot",
+  "labs": [
+   "postgres/lab.py"
+  ],
+  "candidate": "<p>You copy <code>orders</code> from PostgreSQL to the lakehouse every minute:</p><pre><code class=\"lang-sql\">select * from orders where updated_at &gt; :highest_value_from_last_run</code></pre><p>After some weeks the copy has orders that no longer exist in the source, and lacks others that do. There were no errors.</p><ol><li>How can each happen?</li><li>Someone suggests \"read the last 5 minutes again each time\". Does that solve it?</li><li>Design the alternative. What new risk does it bring to the <em>source</em> database?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/de-14.pptx"
+ },
+ {
   "id": "DE-15",
   "title": "Kafka: partitions, groups and the order of two steps",
   "area": "Distributed data engineering",
@@ -795,6 +895,124 @@
   "candidate": "<p>Ten payments of 10 are in a Kafka topic. A job reads them and writes to a target. It crashes after it has written the fourth, and is restarted.</p><p>What's the total in each case?</p><ol><li>The target is another Kafka topic, and the job uses transactions</li><li>The target is a database: <code>insert</code>, then commit the offset</li><li>The same, with an upsert on an id</li><li>The same, with the offset stored in the database</li></ol><p>The vendor's page says \"exactly-once semantics\". For which of these is that true?</p>",
   "nfollow": 6,
   "deck": "decks/de-17.pptx"
+ },
+ {
+  "id": "DE-18",
+  "title": "Orchestration: every run green, the numbers wrong",
+  "area": "Distributed data engineering",
+  "minutes": 45,
+  "summary": "Three ways to write one daily task, each with a retry and a rerun. All twelve runs succeeded. One way gave the right numbers.",
+  "evidence": "EXECUTED on Apache Airflow 3.4.1 (DAG runs in one process); Dagster from documentation",
+  "labs": [
+   "airflow/lab.py"
+  ],
+  "candidate": "<p>A daily Airflow task copies one day of sales into a report table. The source has 100, 70 and 50 for 1, 2 and 3 March.</p><p>On 3 March you run all three days, because the scheduler had been down. During the first run, the worker is lost <strong>just after</strong> writing, and Airflow tries again. Later somebody clears 2 March and runs it again.</p><p>The report now shows 200, 140 and 50. All runs are green.</p><ol><li>What happened?</li><li>What if the task had used today's date?</li><li>How should the task be written? What does the orchestrator guarantee, and what doesn't it?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/de-18.pptx"
+ },
+ {
+  "id": "DE-19",
+  "title": "Data contracts and quality gates: test before publishing",
+  "area": "Distributed data engineering",
+  "minutes": 45,
+  "summary": "Seven batches, four of them bad. All pass the usual test. Write, audit, publish keeps the bad ones away from readers.",
+  "evidence": "EXECUTED on Python 3.13, tests run in CI on 3.12",
+  "labs": [
+   "python/topics/quality.py",
+   "python/tests/test_topics_3.py"
+  ],
+  "candidate": "<p><code>orders</code> is loaded every day, about 100 rows in this small example. There's one test: <code>order_id</code> must not be empty. It has never failed. In one week, these arrived:</p><ul><li>one row without a customer</li><li>30 rows without a customer</li><li>half of the files</li><li>the same file twice</li><li>all amounts in cents, not dollars</li></ul><p>Every time, a manager noticed it first.</p><ol><li>Which checks would have found each?</li><li>When should a check stop the load, and when not?</li><li>The checks run <em>after</em> the load. What's wrong with that?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/de-19.pptx"
+ },
+ {
+  "id": "DE-20",
+  "title": "Observability and incidents: alarms that find something",
+  "area": "Distributed data engineering",
+  "minutes": 50,
+  "summary": "Three alarms watch the same table for twelve weeks with five incidents. Then the CFO calls, and the first ten minutes count.",
+  "evidence": "EXECUTED on Python 3.13 with synthetic data, tests run in CI on 3.12",
+  "labs": [
+   "python/topics/observe.py",
+   "python/tests/test_topics_3.py"
+  ],
+  "candidate": "<p><strong>Part 1.</strong> A table gets about 100,000 rows on a weekday, half as many on Saturday, and even fewer on Sunday. The number grows slowly. The current alarm goes off below 50,000 rows. It rings on most Sundays, and nobody looks any more. Last month it missed a day on which half of the files were missing.</p><p>Design a better alarm.</p><p><strong>Part 2.</strong> Monday, 8:40. The CFO says: \"Yesterday's revenue on the dashboard is far too low, and I have a board meeting at 10.\" You're on call. What do you do in the first ten minutes?</p>",
+  "nfollow": 6,
+  "deck": "decks/de-20.pptx"
+ },
+ {
+  "id": "DE-21",
+  "title": "Cloud warehouse cost: 24 hours billed for 2 hours of work",
+  "area": "Distributed data engineering",
+  "minutes": 45,
+  "summary": "One dashboard that refreshes every five minutes keeps the warehouse awake all day. Find it before you make queries faster.",
+  "evidence": "EXECUTED simulation of a billing rule (per second, 60 seconds minimum per start); no real account was used",
+  "labs": [
+   "python/topics/warehouse.py",
+   "python/tests/test_topics_3.py"
+  ],
+  "candidate": "<p>The warehouse bill has doubled in a year. The CTO asks you to \"optimise the queries\". You look at one ordinary day of one warehouse:</p><ul><li>people run 180 short queries between 8 and 18 o'clock</li><li>a load runs every hour and takes 2.5 minutes</li><li>a dashboard refreshes every 5 minutes, day and night</li><li>the warehouse stops after 10 minutes without work</li></ul><p>You're billed for the time it runs, per second, with at least 60 seconds per start.</p><ol><li>How many hours are billed, and how many are work?</li><li>What do you change first?</li><li>Another team uses a warehouse that charges for bytes scanned. What's different there?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/de-21.pptx"
+ },
+ {
+  "id": "DE-22",
+  "title": "Privacy: a hashed phone number is still a phone number",
+  "area": "Distributed data engineering",
+  "minutes": 45,
+  "summary": "A thousand hashed phone numbers, recovered in about a second. What protects people, and how to erase someone from an append-only lake.",
+  "evidence": "EXECUTED on Python 3.13 with invented people; legal points are general, not legal advice",
+  "labs": [
+   "python/topics/privacy.py",
+   "python/tests/test_topics_3.py"
+  ],
+  "candidate": "<p>Analysts need customer behaviour. The security team says: \"No personal data in the lake.\" The proposal:</p><ul><li>the phone number is stored as SHA-256, \"so it's anonymous\"</li><li>names are removed; birth date, postcode and sex stay for analysis</li><li>raw events are kept for ever, append only</li></ul><p>Then a customer asks to be <strong>erased</strong>.</p><ol><li>Is the hash anonymous?</li><li>Is a table without names anonymous?</li><li>How do you erase one person from ten billion events?</li><li>Who may see what, and how do you know who did?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/de-22.pptx"
+ },
+ {
+  "id": "DE-23",
+  "title": "Vector search and RAG: the filter that lost the answer",
+  "area": "Distributed data engineering",
+  "minutes": 55,
+  "summary": "The index finds 100% until each customer may see only their own documents. Then it finds a fifth. What a data engineer owns in a RAG system.",
+  "evidence": "EXECUTED on FAISS with synthetic vectors (search quality only); no language model was used",
+  "labs": [
+   "vectors/lab.py"
+  ],
+  "candidate": "<p>A support assistant answers questions from 200,000 document pieces. For each question, the 10 most similar pieces are looked up and given to a language model. This is called <strong>RAG</strong>: retrieval-augmented generation.</p><p>It worked in the pilot. In production:</p><ol><li>Each customer may only see their own documents, about 1% of all. Since then, answers are often \"I don't know\".</li><li>Last week the team changed to a better embedding model. New documents use it, and old ones are \"converted over time\". Since then, search has been strange.</li><li>A document was corrected on Monday. On Friday the assistant still quotes the old text.</li></ol><p>What's the reason for each? How do you find such errors before users do?</p>",
+  "nfollow": 6,
+  "deck": "decks/de-23.pptx"
+ },
+ {
+  "id": "DE-24",
+  "title": "Capacity planning: why 95% busy means standing in line",
+  "area": "Distributed data engineering",
+  "minutes": 45,
+  "summary": "From 80% to 95% busy, the wait grows almost sixfold. And after two hours of downtime, a system at 95% needs a day and a half to catch up.",
+  "evidence": "EXECUTED simulation, checked against the textbook formula for this queue",
+  "labs": [
+   "python/topics/capacity.py",
+   "python/tests/test_topics_3.py"
+  ],
+  "candidate": "<p>A streaming job uses its machines to 95%. The manager is proud: \"No waste.\" Two complaints:</p><ol><li>Most of the time everything is fast, but some events need 20 seconds instead of one.</li><li>After an outage of two hours, the dashboard was late for more than a day.</li></ol><p>Finance asks why you want to pay for capacity that's \"not used\".</p><p>Explain both with numbers. How busy should the system be? How do you find the size you need?</p>",
+  "nfollow": 6,
+  "deck": "decks/de-24.pptx"
+ },
+ {
+  "id": "DE-25",
+  "title": "The system design interview: parcel tracking in 45 minutes",
+  "area": "Distributed data engineering",
+  "minutes": 60,
+  "summary": "One complete design round: questions, numbers, a simple design, where it breaks, and what you'd defend.",
+  "evidence": "Numbers EXECUTED from stated assumptions; the design is HYPOTHETICAL, with parts measured in other modules",
+  "labs": [
+   "python/topics/capacity.py",
+   "python/tests/test_topics_3.py"
+  ],
+  "candidate": "<p>\"Design the data platform for a parcel company. Scanners, vans and depots send events. Customers want to see where their parcel is. Operations wants a live view of delays. Finance wants a correct daily bill for each business customer.\"</p><p>You have 45 minutes and a whiteboard. The interviewer says nothing else.</p><p>Take 5 minutes and write down: your questions, your first five numbers, and the order in which you'd talk.</p>",
+  "nfollow": 6,
+  "deck": "decks/de-25.pptx"
  },
  {
   "id": "SQL-24",
