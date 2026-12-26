@@ -1,0 +1,139 @@
+== Physical Plan ==
+AdaptiveSparkPlan (24)
++- == Final Plan ==
+   ResultQueryStage (15)
+   +- * HashAggregate (14)
+      +- AQEShuffleRead (13), coalesced
+         +- ShuffleQueryStage (12), Statistics(sizeInBytes=3.1 KiB, rowCount=80)
+            +- Exchange (11)
+               +- * HashAggregate (10)
+                  +- * Project (9)
+                     +- * Filter (8)
+                        +- Window (7)
+                           +- * Sort (6)
+                              +- AQEShuffleRead (5), coalesced
+                                 +- ShuffleQueryStage (4), Statistics(sizeInBytes=15.3 MiB, rowCount=4.00E+5)
+                                    +- Exchange (3)
+                                       +- * ColumnarToRow (2)
+                                          +- Scan parquet  (1)
++- == Initial Plan ==
+   HashAggregate (23)
+   +- Exchange (22)
+      +- HashAggregate (21)
+         +- Project (20)
+            +- Filter (19)
+               +- Window (18)
+                  +- Sort (17)
+                     +- Exchange (16)
+                        +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [4]: [opp#5L, day#6L, stage#7L, amount#8L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_opp_change]
+ReadSchema: struct<opp:bigint,day:bigint,stage:bigint,amount:bigint>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [4]: [opp#5L, day#6L, stage#7L, amount#8L]
+
+(3) Exchange
+Input [4]: [opp#5L, day#6L, stage#7L, amount#8L]
+Arguments: hashpartitioning(opp#5L, 8), ENSURE_REQUIREMENTS, [plan_id=1272]
+
+(4) ShuffleQueryStage
+Output [4]: [opp#5L, day#6L, stage#7L, amount#8L]
+Arguments: 0
+
+(5) AQEShuffleRead
+Input [4]: [opp#5L, day#6L, stage#7L, amount#8L]
+Arguments: coalesced
+
+(6) Sort [codegen id : 2]
+Input [4]: [opp#5L, day#6L, stage#7L, amount#8L]
+Arguments: [opp#5L ASC NULLS FIRST, day#6L ASC NULLS FIRST], false, 0
+
+(7) Window
+Input [4]: [opp#5L, day#6L, stage#7L, amount#8L]
+Arguments: [lag(stage#7L, -1, null) windowspecdefinition(opp#5L, day#6L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS prev#123L], [opp#5L], [day#6L ASC NULLS FIRST]
+
+(8) Filter [codegen id : 3]
+Input [5]: [opp#5L, day#6L, stage#7L, amount#8L, prev#123L]
+Condition : ((isnotnull(prev#123L) AND isnotnull(stage#7L)) AND NOT (prev#123L = stage#7L))
+
+(9) Project [codegen id : 3]
+Output [3]: [stage#7L, amount#8L, prev#123L]
+Input [5]: [opp#5L, day#6L, stage#7L, amount#8L, prev#123L]
+
+(10) HashAggregate [codegen id : 3]
+Input [3]: [stage#7L, amount#8L, prev#123L]
+Keys [2]: [prev#123L, stage#7L]
+Functions [2]: [partial_count(1), partial_sum(amount#8L)]
+Aggregate Attributes [2]: [count#128L, sum#129L]
+Results [4]: [prev#123L, stage#7L, count#130L, sum#131L]
+
+(11) Exchange
+Input [4]: [prev#123L, stage#7L, count#130L, sum#131L]
+Arguments: hashpartitioning(prev#123L, stage#7L, 8), ENSURE_REQUIREMENTS, [plan_id=1339]
+
+(12) ShuffleQueryStage
+Output [4]: [prev#123L, stage#7L, count#130L, sum#131L]
+Arguments: 1
+
+(13) AQEShuffleRead
+Input [4]: [prev#123L, stage#7L, count#130L, sum#131L]
+Arguments: coalesced
+
+(14) HashAggregate [codegen id : 4]
+Input [4]: [prev#123L, stage#7L, count#130L, sum#131L]
+Keys [2]: [prev#123L, stage#7L]
+Functions [2]: [count(1), sum(amount#8L)]
+Aggregate Attributes [2]: [count(1)#126L, sum(amount#8L)#127L]
+Results [4]: [prev#123L, stage#7L, count(1)#126L AS n#124L, sum(amount#8L)#127L AS amount#125L]
+
+(15) ResultQueryStage
+Output [4]: [prev#123L, stage#7L, n#124L, amount#125L]
+Arguments: 2
+
+(16) Exchange
+Input [4]: [opp#5L, day#6L, stage#7L, amount#8L]
+Arguments: hashpartitioning(opp#5L, 8), ENSURE_REQUIREMENTS, [plan_id=1241]
+
+(17) Sort
+Input [4]: [opp#5L, day#6L, stage#7L, amount#8L]
+Arguments: [opp#5L ASC NULLS FIRST, day#6L ASC NULLS FIRST], false, 0
+
+(18) Window
+Input [4]: [opp#5L, day#6L, stage#7L, amount#8L]
+Arguments: [lag(stage#7L, -1, null) windowspecdefinition(opp#5L, day#6L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS prev#123L], [opp#5L], [day#6L ASC NULLS FIRST]
+
+(19) Filter
+Input [5]: [opp#5L, day#6L, stage#7L, amount#8L, prev#123L]
+Condition : ((isnotnull(prev#123L) AND isnotnull(stage#7L)) AND NOT (prev#123L = stage#7L))
+
+(20) Project
+Output [3]: [stage#7L, amount#8L, prev#123L]
+Input [5]: [opp#5L, day#6L, stage#7L, amount#8L, prev#123L]
+
+(21) HashAggregate
+Input [3]: [stage#7L, amount#8L, prev#123L]
+Keys [2]: [prev#123L, stage#7L]
+Functions [2]: [partial_count(1), partial_sum(amount#8L)]
+Aggregate Attributes [2]: [count#128L, sum#129L]
+Results [4]: [prev#123L, stage#7L, count#130L, sum#131L]
+
+(22) Exchange
+Input [4]: [prev#123L, stage#7L, count#130L, sum#131L]
+Arguments: hashpartitioning(prev#123L, stage#7L, 8), ENSURE_REQUIREMENTS, [plan_id=1248]
+
+(23) HashAggregate
+Input [4]: [prev#123L, stage#7L, count#130L, sum#131L]
+Keys [2]: [prev#123L, stage#7L]
+Functions [2]: [count(1), sum(amount#8L)]
+Aggregate Attributes [2]: [count(1)#126L, sum(amount#8L)#127L]
+Results [4]: [prev#123L, stage#7L, count(1)#126L AS n#124L, sum(amount#8L)#127L AS amount#125L]
+
+(24) AdaptiveSparkPlan
+Output [4]: [prev#123L, stage#7L, n#124L, amount#125L]
+Arguments: isFinalPlan=true
+

@@ -5,9 +5,11 @@ from pathlib import Path
 import pytest
 
 HERE = Path(__file__).resolve()
-sys.path.insert(0, str(HERE.parents[1]))
+sys.path[:0] = [str(HERE.parents[1]), str(HERE.parent)]
 from cases import rules as R
+from cases import rules_2 as R2
 from cases.runtime import Pipeline
+import case_data_2
 
 SQL = json.loads((HERE.parents[2] / "evidence" / "sql.json").read_text())
 sql = lambda name: SQL[name]["rows"]
@@ -37,6 +39,7 @@ CASES = {
     "bank": (BANK, "account_id", R.check_posting, R.balance_intervals, dict(amount=10.5)),
     "fraud": (FRAUD, "card_id", R.check_txn, R.features, dict(amount=None)),
     "play": (PLAY, "profile_id", R.check_play, R.viewing_intervals, dict(end="2026-03-01T00:00")),
+    **case_data_2.CASES,
 }
 
 
@@ -70,6 +73,69 @@ def test_fraud_matches_sql():
 def test_play_matches_sql():
     rows = clean("play")
     assert [[p, R.minutes([r for r in rows if r["profile"] == p])] for p in ("P1", "P2")] == sql("24_streaming_watch:viewing_minutes")
+
+
+def test_market_ledger_matches_sql():
+    due = {}
+    for r in clean("market"):
+        s = {"I1": "S1", "I2": "S1"}.get(r["item"], "S2"); due[s, r["posted"][:7]] = due.get((s, r["posted"][:7]), 0) + r["amount"]
+    assert [[s, m, x / 100] for (s, m), x in sorted(due.items())] == [[r[0], r[1], r[5]] for r in sql("70_case_marketplace:payouts")]
+
+def test_market_refund_before_sale_waits_and_too_much_is_flagged():
+    p = load("market"); p.run("a", case_data_2.MARKET[4:5]); assert [r["kind"] for r in p.output()] == ["waiting for the sale"]
+    p.run("b", case_data_2.MARKET[:1]); assert sum(r["amount"] for r in p.output()) == 6300
+    p.run("c", [{**case_data_2.MARKET[5], "amount": 7100}]); assert p.output()[-1]["kind"] == "refund too high, check"
+
+def test_claims_match_sql():
+    assert sorted([r["as_of"], r["claim"], r["paid"] / 100, r["reserve"] / 100, (r["paid"] + r["reserve"]) / 100] for r in clean("claims")) == sql("71_case_insurance:at_valuation")
+
+def test_parcels_match_sql():
+    day = lambda t: t and R.D(t[:10]).strftime("%a %d %b")
+    assert [[r["parcel"], *[day(r[k]) for k in ("picked", "due", "first_try", "delivered")]] for r in clean("scans")] == sql("72_case_logistics:milestones")
+
+def test_stock_matches_sql():
+    out = clean("stock")
+    assert [[r["product"], r["days_empty"], r["sold"]] for r in out] == [[r[0], r[2], r[3]] for r in sql("73_case_inventory:stockout_days")]
+    assert [r["reorder_point"] for r in out] == [r[4] for r in sql("73_case_inventory:demand")]
+
+def test_payments_match_sql():
+    c = lambda x: x if x is None else x / 100
+    assert [[r["payment"], c(r["ours"]), c(r["theirs"]), r["status"]] for r in clean("payments") if r["status"] not in ("equal", "not captured")] == sql("74_case_payments:reconcile")
+
+def test_payment_states_that_must_never_happen_are_named():
+    e = lambda k, a: dict(payment_id="X", kind=k, day="2026-03-01", amount=a)
+    assert R2.reconcile([e("authorised", 50), e("captured", 60)])[0]["status"] == "captured more than authorised"
+    assert R2.reconcile([e("authorised", 50), e("captured", 50), e("refunded", 60)])[0]["status"] == "refunded more than captured"
+
+def test_opportunities_match_sql():
+    got = {}
+    for r in clean("opps"):
+        if not r["movement"].startswith("created and"): n, a = got.get(r["movement"], (0, 0)); got[r["movement"]] = (n + 1, a + r["amount"])
+    assert [[k, n, a] for k, (n, a) in sorted(got.items())] == sql("75_case_b2b:movements")
+    assert [r["opp"] for r in clean("opps") if r["movement"].startswith("created and")] == ["O7"]
+
+def test_trips_match_sql():
+    assert [[r["booking"], r["leg"], r["flight"], r["amount"] / 100] for r in clean("trips") if r["booking"] in ("B1", "B3")] == sql("76_case_travel:allocate")
+
+def test_journal_entry_is_posted_as_a_whole_or_not_at_all():
+    out = clean("journal"); assert {(r["entry"], r["status"]) for r in out} == {("J1", "posted"), ("J2", "posted"), ("J3", "suspense")}
+    p = load("journal"); p.run("a", case_data_2.JOURNAL[:1]); assert p.output()[0]["status"] == "suspense"
+    p.run("b", case_data_2.JOURNAL[1:2]); assert {r["status"] for r in p.output()} == {"posted"}
+
+def test_cloud_cost_matches_sql_and_adds_up():
+    out = clean("cloud"); assert [[r["team"], r["amount"] / 100] for r in out if r["cluster"] == "K1"] == [["ads", 30.0], ["ml", 10.0], ["web", 30.0], ["idle", 30.0]]
+    assert {r[0]: r[2] for r in sql("78_case_finops:allocated")}["idle"] == 30.0 and sum(r["amount"] for r in out) == 15000
+
+def test_split_never_loses_a_cent():
+    rng = random.Random(1)
+    for _ in range(500):
+        w = [rng.randint(0, 9) for _ in range(rng.randint(1, 7))] + [1]; total = rng.randint(0, 9999); assert sum(R2.split(total, w)) == total
+
+def test_iot_matches_sql():
+    want = {r[0]: r[1:] for r in sql("79_case_iot:weighted")}
+    for s in ("T1", "T2"):
+        rows = [r for r in clean("iot") if r["sensor"] == s]; m = sum(r["minutes"] for r in rows)
+        assert [round(sum(r["minutes"] * r["temp"] for r in rows) / m, 1), m] == want[s][:2]
 
 
 @pytest.mark.parametrize("name", CASES)

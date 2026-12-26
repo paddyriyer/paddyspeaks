@@ -1,0 +1,22 @@
+== Optimized Logical Plan ==
+Aggregate [count(1) AS items#290L, sum(qty#289L) AS units#291L, count(if (NOT _common_expr_25#297) null else _common_expr_25#297) AS empty#292L], Statistics(sizeInBytes=32.0 B, rowCount=1)
++- Aggregate [item#13L], [sum(qty#14L) AS qty#289L, (sum(qty#14L) <= 0) AS _common_expr_25#297], Statistics(sizeInBytes=36.9 MiB)
+   +- Union false, false, Statistics(sizeInBytes=52.1 MiB)
+      :- Relation [item#13L,qty#14L] parquet, Statistics(sizeInBytes=569.2 KiB)
+      +- Project [item#4L, qty#5L], Statistics(sizeInBytes=51.5 MiB)
+         +- Filter (isnotnull(month#6) AND (month#6 = 35)), Statistics(sizeInBytes=60.1 MiB)
+            +- Relation [item#4L,qty#5L,month#6] parquet, Statistics(sizeInBytes=60.1 MiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[count(1), sum(qty#289L), count(if (NOT _common_expr_25#297) null else _common_expr_25#297)], output=[items#290L, units#291L, empty#292L])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1102]
+      +- HashAggregate(keys=[], functions=[partial_count(1), partial_sum(qty#289L), partial_count(if (NOT _common_expr_25#297) null else _common_expr_25#297)], output=[count#301L, sum#302L, count#303L])
+         +- HashAggregate(keys=[item#13L], functions=[sum(qty#14L)], output=[qty#289L, _common_expr_25#297])
+            +- Exchange hashpartitioning(item#13L, 8), ENSURE_REQUIREMENTS, [plan_id=1098]
+               +- HashAggregate(keys=[item#13L], functions=[partial_sum(qty#14L)], output=[item#13L, sum#305L])
+                  +- Union
+                     :- FileScan parquet [item#13L,qty#14L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_stock_open], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<item:bigint,qty:bigint>
+                     +- Project [item#4L, qty#5L]
+                        +- FileScan parquet [item#4L,qty#5L,month#6] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_stock_move], PartitionFilters: [isnotnull(month#6), (month#6 = 35)], PushedFilters: [], ReadSchema: struct<item:bigint,qty:bigint>
+

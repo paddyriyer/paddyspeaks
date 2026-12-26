@@ -1,0 +1,129 @@
+== Physical Plan ==
+AdaptiveSparkPlan (22)
++- == Final Plan ==
+   ResultQueryStage (14)
+   +- * HashAggregate (13)
+      +- AQEShuffleRead (12), coalesced
+         +- ShuffleQueryStage (11), Statistics(sizeInBytes=1280.0 B, rowCount=40)
+            +- Exchange (10)
+               +- * HashAggregate (9)
+                  +- * Project (8)
+                     +- Window (7)
+                        +- * Sort (6)
+                           +- AQEShuffleRead (5), coalesced
+                              +- ShuffleQueryStage (4), Statistics(sizeInBytes=15.3 MiB, rowCount=5.00E+5)
+                                 +- Exchange (3)
+                                    +- * ColumnarToRow (2)
+                                       +- Scan parquet  (1)
++- == Initial Plan ==
+   HashAggregate (21)
+   +- Exchange (20)
+      +- HashAggregate (19)
+         +- Project (18)
+            +- Window (17)
+               +- Sort (16)
+                  +- Exchange (15)
+                     +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [3]: [sensor#4L, m#5L, temp#6L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_sensor_read]
+ReadSchema: struct<sensor:bigint,m:bigint,temp:bigint>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [3]: [sensor#4L, m#5L, temp#6L]
+
+(3) Exchange
+Input [3]: [sensor#4L, m#5L, temp#6L]
+Arguments: hashpartitioning(sensor#4L, 8), ENSURE_REQUIREMENTS, [plan_id=1702]
+
+(4) ShuffleQueryStage
+Output [3]: [sensor#4L, m#5L, temp#6L]
+Arguments: 0
+
+(5) AQEShuffleRead
+Input [3]: [sensor#4L, m#5L, temp#6L]
+Arguments: coalesced
+
+(6) Sort [codegen id : 2]
+Input [3]: [sensor#4L, m#5L, temp#6L]
+Arguments: [sensor#4L ASC NULLS FIRST, m#5L ASC NULLS FIRST], false, 0
+
+(7) Window
+Input [3]: [sensor#4L, m#5L, temp#6L]
+Arguments: [lead(m#5L, 1, 10000) windowspecdefinition(sensor#4L, m#5L ASC NULLS FIRST, specifiedwindowframe(RowFrame, 1, 1)) AS n#221L], [sensor#4L], [m#5L ASC NULLS FIRST]
+
+(8) Project [codegen id : 3]
+Output [4]: [m#5L, temp#6L, n#221L, (sensor#4L % 10) AS _groupingexpression#227L]
+Input [4]: [sensor#4L, m#5L, temp#6L, n#221L]
+
+(9) HashAggregate [codegen id : 3]
+Input [4]: [m#5L, temp#6L, n#221L, _groupingexpression#227L]
+Keys [1]: [_groupingexpression#227L]
+Functions [2]: [partial_sum((temp#6L * least((n#221L - m#5L), 60))), partial_sum(least((n#221L - m#5L), 60))]
+Aggregate Attributes [2]: [sum#228L, sum#229L]
+Results [3]: [_groupingexpression#227L, sum#230L, sum#231L]
+
+(10) Exchange
+Input [3]: [_groupingexpression#227L, sum#230L, sum#231L]
+Arguments: hashpartitioning(_groupingexpression#227L, 8), ENSURE_REQUIREMENTS, [plan_id=1760]
+
+(11) ShuffleQueryStage
+Output [3]: [_groupingexpression#227L, sum#230L, sum#231L]
+Arguments: 1
+
+(12) AQEShuffleRead
+Input [3]: [_groupingexpression#227L, sum#230L, sum#231L]
+Arguments: coalesced
+
+(13) HashAggregate [codegen id : 4]
+Input [3]: [_groupingexpression#227L, sum#230L, sum#231L]
+Keys [1]: [_groupingexpression#227L]
+Functions [2]: [sum((temp#6L * least((n#221L - m#5L), 60))), sum(least((n#221L - m#5L), 60))]
+Aggregate Attributes [2]: [sum((temp#6L * least((n#221L - m#5L), 60)))#225L, sum(least((n#221L - m#5L), 60))#226L]
+Results [3]: [_groupingexpression#227L AS grp#222L, sum((temp#6L * least((n#221L - m#5L), 60)))#225L AS area#223L, sum(least((n#221L - m#5L), 60))#226L AS known#224L]
+
+(14) ResultQueryStage
+Output [3]: [grp#222L, area#223L, known#224L]
+Arguments: 2
+
+(15) Exchange
+Input [3]: [sensor#4L, m#5L, temp#6L]
+Arguments: hashpartitioning(sensor#4L, 8), ENSURE_REQUIREMENTS, [plan_id=1674]
+
+(16) Sort
+Input [3]: [sensor#4L, m#5L, temp#6L]
+Arguments: [sensor#4L ASC NULLS FIRST, m#5L ASC NULLS FIRST], false, 0
+
+(17) Window
+Input [3]: [sensor#4L, m#5L, temp#6L]
+Arguments: [lead(m#5L, 1, 10000) windowspecdefinition(sensor#4L, m#5L ASC NULLS FIRST, specifiedwindowframe(RowFrame, 1, 1)) AS n#221L], [sensor#4L], [m#5L ASC NULLS FIRST]
+
+(18) Project
+Output [4]: [m#5L, temp#6L, n#221L, (sensor#4L % 10) AS _groupingexpression#227L]
+Input [4]: [sensor#4L, m#5L, temp#6L, n#221L]
+
+(19) HashAggregate
+Input [4]: [m#5L, temp#6L, n#221L, _groupingexpression#227L]
+Keys [1]: [_groupingexpression#227L]
+Functions [2]: [partial_sum((temp#6L * least((n#221L - m#5L), 60))), partial_sum(least((n#221L - m#5L), 60))]
+Aggregate Attributes [2]: [sum#228L, sum#229L]
+Results [3]: [_groupingexpression#227L, sum#230L, sum#231L]
+
+(20) Exchange
+Input [3]: [_groupingexpression#227L, sum#230L, sum#231L]
+Arguments: hashpartitioning(_groupingexpression#227L, 8), ENSURE_REQUIREMENTS, [plan_id=1680]
+
+(21) HashAggregate
+Input [3]: [_groupingexpression#227L, sum#230L, sum#231L]
+Keys [1]: [_groupingexpression#227L]
+Functions [2]: [sum((temp#6L * least((n#221L - m#5L), 60))), sum(least((n#221L - m#5L), 60))]
+Aggregate Attributes [2]: [sum((temp#6L * least((n#221L - m#5L), 60)))#225L, sum(least((n#221L - m#5L), 60))#226L]
+Results [3]: [_groupingexpression#227L AS grp#222L, sum((temp#6L * least((n#221L - m#5L), 60)))#225L AS area#223L, sum(least((n#221L - m#5L), 60))#226L AS known#224L]
+
+(22) AdaptiveSparkPlan
+Output [3]: [grp#222L, area#223L, known#224L]
+Arguments: isFinalPlan=true
+

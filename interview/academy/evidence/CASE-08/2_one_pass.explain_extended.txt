@@ -1,0 +1,29 @@
+== Parsed Logical Plan ==
+'Project ['count(1) AS parcels#645, 'count('delivered) AS delivered#646, 'sum(('depot - 'pickup)) AS a#647, 'sum(('delivered - 'attempt)) AS b#648]
++- 'SubqueryAlias __auto_generated_subquery_name
+   +- 'Aggregate ['parcel_id], ['parcel_id, 'min('ts, ('kind = pickup)) AS pickup#640, 'min('ts, ('kind = hub)) AS hub#641, 'min('ts, ('kind = depot)) AS depot#642, 'min('ts, ('kind = attempt)) AS attempt#643, 'min('ts, ('kind = delivered)) AS delivered#644]
+      +- 'UnresolvedRelation [scan_ev], [], false
+
+== Analyzed Logical Plan ==
+parcels: bigint, delivered: bigint, a: bigint, b: bigint
+Aggregate [count(1) AS parcels#645L, count(delivered#644L) AS delivered#646L, sum((depot#642L - pickup#640L)) AS a#647L, sum((delivered#644L - attempt#643L)) AS b#648L]
++- SubqueryAlias __auto_generated_subquery_name
+   +- Aggregate [parcel_id#4L], [parcel_id#4L, min(ts#6L) FILTER (WHERE (kind#5 = pickup)) AS pickup#640L, min(ts#6L) FILTER (WHERE (kind#5 = hub)) AS hub#641L, min(ts#6L) FILTER (WHERE (kind#5 = depot)) AS depot#642L, min(ts#6L) FILTER (WHERE (kind#5 = attempt)) AS attempt#643L, min(ts#6L) FILTER (WHERE (kind#5 = delivered)) AS delivered#644L]
+      +- SubqueryAlias scan_ev
+         +- View (`scan_ev`, [parcel_id#4L, kind#5, ts#6L])
+            +- Relation [parcel_id#4L,kind#5,ts#6L] parquet
+
+== Optimized Logical Plan ==
+Aggregate [count(1) AS parcels#645L, count(delivered#644L) AS delivered#646L, sum((depot#642L - pickup#640L)) AS a#647L, sum((delivered#644L - attempt#643L)) AS b#648L]
++- Aggregate [parcel_id#4L], [min(ts#6L) FILTER (WHERE (kind#5 = pickup)) AS pickup#640L, min(ts#6L) FILTER (WHERE (kind#5 = depot)) AS depot#642L, min(ts#6L) FILTER (WHERE (kind#5 = attempt)) AS attempt#643L, min(ts#6L) FILTER (WHERE (kind#5 = delivered)) AS delivered#644L]
+   +- Relation [parcel_id#4L,kind#5,ts#6L] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[count(1), count(delivered#644L), sum((depot#642L - pickup#640L)), sum((delivered#644L - attempt#643L))], output=[parcels#645L, delivered#646L, a#647L, b#648L])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=3384]
+      +- HashAggregate(keys=[], functions=[partial_count(1), partial_count(delivered#644L), partial_sum((depot#642L - pickup#640L)), partial_sum((delivered#644L - attempt#643L))], output=[count#662L, count#663L, sum#664L, sum#665L])
+         +- HashAggregate(keys=[parcel_id#4L], functions=[min(ts#6L), min(ts#6L), min(ts#6L), min(ts#6L)], output=[pickup#640L, depot#642L, attempt#643L, delivered#644L])
+            +- Exchange hashpartitioning(parcel_id#4L, 8), ENSURE_REQUIREMENTS, [plan_id=3380]
+               +- HashAggregate(keys=[parcel_id#4L], functions=[partial_min(ts#6L) FILTER (WHERE (kind#5 = pickup)), partial_min(ts#6L) FILTER (WHERE (kind#5 = depot)), partial_min(ts#6L) FILTER (WHERE (kind#5 = attempt)), partial_min(ts#6L) FILTER (WHERE (kind#5 = delivered))], output=[parcel_id#4L, min#670L, min#671L, min#672L, min#673L])
+                  +- FileScan parquet [parcel_id#4L,kind#5,ts#6L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_scan_ev], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<parcel_id:bigint,kind:string,ts:bigint>

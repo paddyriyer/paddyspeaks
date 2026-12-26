@@ -1,0 +1,65 @@
+== Optimized Logical Plan ==
+Aggregate [count(1) AS parcels#388L, count(delivered#387L) AS delivered#389L, sum((depot#385L - pickup#383L)) AS a#390L, sum((delivered#387L - attempt#386L)) AS b#391L], Statistics(sizeInBytes=40.0 B, rowCount=1)
++- Project [pickup#383L, depot#385L, attempt#386L, delivered#387L], Statistics(sizeInBytes=36.4 MiB)
+   +- Join LeftOuter, (parcel_id#4L = parcel_id#401L), Statistics(sizeInBytes=50.9 MiB)
+      :- Project [parcel_id#4L, pickup#383L, depot#385L, attempt#386L], Statistics(sizeInBytes=34.8 MiB)
+      :  +- Join LeftOuter, (parcel_id#4L = parcel_id#398L), Statistics(sizeInBytes=41.8 MiB)
+      :     :- Project [parcel_id#4L, pickup#383L, depot#385L], Statistics(sizeInBytes=25.7 MiB)
+      :     :  +- Join LeftOuter, (parcel_id#4L = parcel_id#395L), Statistics(sizeInBytes=32.2 MiB)
+      :     :     :- Aggregate [parcel_id#4L], [parcel_id#4L, min(ts#6L) AS pickup#383L], Statistics(sizeInBytes=16.1 MiB)
+      :     :     :  +- Project [parcel_id#4L, ts#6L], Statistics(sizeInBytes=16.1 MiB)
+      :     :     :     +- Filter (isnotnull(kind#5) AND (kind#5 = pickup)), Statistics(sizeInBytes=29.5 MiB)
+      :     :     :        +- Relation [parcel_id#4L,kind#5,ts#6L] parquet, Statistics(sizeInBytes=29.5 MiB)
+      :     :     +- Aggregate [parcel_id#395L], [parcel_id#395L, min(ts#397L) AS depot#385L], Statistics(sizeInBytes=16.1 MiB)
+      :     :        +- Project [parcel_id#395L, ts#397L], Statistics(sizeInBytes=16.1 MiB)
+      :     :           +- Filter ((isnotnull(kind#396) AND (kind#396 = depot)) AND isnotnull(parcel_id#395L)), Statistics(sizeInBytes=29.5 MiB)
+      :     :              +- Relation [parcel_id#395L,kind#396,ts#397L] parquet, Statistics(sizeInBytes=29.5 MiB)
+      :     +- Aggregate [parcel_id#398L], [parcel_id#398L, min(ts#400L) AS attempt#386L], Statistics(sizeInBytes=16.1 MiB)
+      :        +- Project [parcel_id#398L, ts#400L], Statistics(sizeInBytes=16.1 MiB)
+      :           +- Filter ((isnotnull(kind#399) AND (kind#399 = attempt)) AND isnotnull(parcel_id#398L)), Statistics(sizeInBytes=29.5 MiB)
+      :              +- Relation [parcel_id#398L,kind#399,ts#400L] parquet, Statistics(sizeInBytes=29.5 MiB)
+      +- Aggregate [parcel_id#401L], [parcel_id#401L, min(ts#403L) AS delivered#387L], Statistics(sizeInBytes=16.1 MiB)
+         +- Project [parcel_id#401L, ts#403L], Statistics(sizeInBytes=16.1 MiB)
+            +- Filter ((isnotnull(kind#402) AND (kind#402 = delivered)) AND isnotnull(parcel_id#401L)), Statistics(sizeInBytes=29.5 MiB)
+               +- Relation [parcel_id#401L,kind#402,ts#403L] parquet, Statistics(sizeInBytes=29.5 MiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[count(1), count(delivered#387L), sum((depot#385L - pickup#383L)), sum((delivered#387L - attempt#386L))], output=[parcels#388L, delivered#389L, a#390L, b#391L])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=3044]
+      +- HashAggregate(keys=[], functions=[partial_count(1), partial_count(delivered#387L), partial_sum((depot#385L - pickup#383L)), partial_sum((delivered#387L - attempt#386L))], output=[count#417L, count#418L, sum#419L, sum#420L])
+         +- Project [pickup#383L, depot#385L, attempt#386L, delivered#387L]
+            +- SortMergeJoin [parcel_id#4L], [parcel_id#401L], LeftOuter
+               :- Project [parcel_id#4L, pickup#383L, depot#385L, attempt#386L]
+               :  +- SortMergeJoin [parcel_id#4L], [parcel_id#398L], LeftOuter
+               :     :- Project [parcel_id#4L, pickup#383L, depot#385L]
+               :     :  +- SortMergeJoin [parcel_id#4L], [parcel_id#395L], LeftOuter
+               :     :     :- Sort [parcel_id#4L ASC NULLS FIRST], false, 0
+               :     :     :  +- HashAggregate(keys=[parcel_id#4L], functions=[min(ts#6L)], output=[parcel_id#4L, pickup#383L])
+               :     :     :     +- Exchange hashpartitioning(parcel_id#4L, 8), ENSURE_REQUIREMENTS, [plan_id=3018]
+               :     :     :        +- HashAggregate(keys=[parcel_id#4L], functions=[partial_min(ts#6L)], output=[parcel_id#4L, min#422L])
+               :     :     :           +- Project [parcel_id#4L, ts#6L]
+               :     :     :              +- Filter (isnotnull(kind#5) AND (kind#5 = pickup))
+               :     :     :                 +- FileScan parquet [parcel_id#4L,kind#5,ts#6L] Batched: true, DataFilters: [isnotnull(kind#5), (kind#5 = pickup)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_scan_ev], PartitionFilters: [], PushedFilters: [IsNotNull(kind), EqualTo(kind,pickup)], ReadSchema: struct<parcel_id:bigint,kind:string,ts:bigint>
+               :     :     +- Sort [parcel_id#395L ASC NULLS FIRST], false, 0
+               :     :        +- HashAggregate(keys=[parcel_id#395L], functions=[min(ts#397L)], output=[parcel_id#395L, depot#385L])
+               :     :           +- Exchange hashpartitioning(parcel_id#395L, 8), ENSURE_REQUIREMENTS, [plan_id=3020]
+               :     :              +- HashAggregate(keys=[parcel_id#395L], functions=[partial_min(ts#397L)], output=[parcel_id#395L, min#424L])
+               :     :                 +- Project [parcel_id#395L, ts#397L]
+               :     :                    +- Filter ((isnotnull(kind#396) AND (kind#396 = depot)) AND isnotnull(parcel_id#395L))
+               :     :                       +- FileScan parquet [parcel_id#395L,kind#396,ts#397L] Batched: true, DataFilters: [isnotnull(kind#396), (kind#396 = depot), isnotnull(parcel_id#395L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_scan_ev], PartitionFilters: [], PushedFilters: [IsNotNull(kind), EqualTo(kind,depot), IsNotNull(parcel_id)], ReadSchema: struct<parcel_id:bigint,kind:string,ts:bigint>
+               :     +- Sort [parcel_id#398L ASC NULLS FIRST], false, 0
+               :        +- HashAggregate(keys=[parcel_id#398L], functions=[min(ts#400L)], output=[parcel_id#398L, attempt#386L])
+               :           +- Exchange hashpartitioning(parcel_id#398L, 8), ENSURE_REQUIREMENTS, [plan_id=3028]
+               :              +- HashAggregate(keys=[parcel_id#398L], functions=[partial_min(ts#400L)], output=[parcel_id#398L, min#426L])
+               :                 +- Project [parcel_id#398L, ts#400L]
+               :                    +- Filter ((isnotnull(kind#399) AND (kind#399 = attempt)) AND isnotnull(parcel_id#398L))
+               :                       +- FileScan parquet [parcel_id#398L,kind#399,ts#400L] Batched: true, DataFilters: [isnotnull(kind#399), (kind#399 = attempt), isnotnull(parcel_id#398L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_scan_ev], PartitionFilters: [], PushedFilters: [IsNotNull(kind), EqualTo(kind,attempt), IsNotNull(parcel_id)], ReadSchema: struct<parcel_id:bigint,kind:string,ts:bigint>
+               +- Sort [parcel_id#401L ASC NULLS FIRST], false, 0
+                  +- HashAggregate(keys=[parcel_id#401L], functions=[min(ts#403L)], output=[parcel_id#401L, delivered#387L])
+                     +- Exchange hashpartitioning(parcel_id#401L, 8), ENSURE_REQUIREMENTS, [plan_id=3035]
+                        +- HashAggregate(keys=[parcel_id#401L], functions=[partial_min(ts#403L)], output=[parcel_id#401L, min#428L])
+                           +- Project [parcel_id#401L, ts#403L]
+                              +- Filter ((isnotnull(kind#402) AND (kind#402 = delivered)) AND isnotnull(parcel_id#401L))
+                                 +- FileScan parquet [parcel_id#401L,kind#402,ts#403L] Batched: true, DataFilters: [isnotnull(kind#402), (kind#402 = delivered), isnotnull(parcel_id#401L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_scan_ev], PartitionFilters: [], PushedFilters: [IsNotNull(kind), EqualTo(kind,delivered), IsNotNull(parcel_id)], ReadSchema: struct<parcel_id:bigint,kind:string,ts:bigint>
+

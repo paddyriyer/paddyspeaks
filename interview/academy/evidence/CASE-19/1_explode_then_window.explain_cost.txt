@@ -1,0 +1,21 @@
+== Optimized Logical Plan ==
+Aggregate [flight#120], [flight#120, count(1) AS legs#117L, sum(((cents#6L * km#121L) div total#116L)) AS cents#118L], Statistics(sizeInBytes=11.2 MiB)
++- Project [cents#6L, flight#120, km#121L, total#116L], Statistics(sizeInBytes=14.4 MiB)
+   +- Window [sum(km#121L) windowspecdefinition(booking_id#5L, specifiedwindowframe(RowFrame, unboundedpreceding$(), unboundedfollowing$())) AS total#116L], [booking_id#5L], Statistics(sizeInBytes=17.7 MiB)
+      +- Generate inline(legs#7), [2], false, [flight#120, km#121L], Statistics(sizeInBytes=14.4 MiB)
+         +- Filter ((size(legs#7, false) > 0) AND isnotnull(legs#7)), Statistics(sizeInBytes=14.4 MiB)
+            +- Relation [booking_id#5L,cents#6L,legs#7] parquet, Statistics(sizeInBytes=14.4 MiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[flight#120], functions=[count(1), sum(((cents#6L * km#121L) div total#116L))], output=[flight#120, legs#117L, cents#118L])
+   +- Exchange hashpartitioning(flight#120, 8), ENSURE_REQUIREMENTS, [plan_id=767]
+      +- HashAggregate(keys=[flight#120], functions=[partial_count(1), partial_sum(((cents#6L * km#121L) div total#116L))], output=[flight#120, count#126L, sum#127L])
+         +- Project [cents#6L, flight#120, km#121L, total#116L]
+            +- Window [sum(km#121L) windowspecdefinition(booking_id#5L, specifiedwindowframe(RowFrame, unboundedpreceding$(), unboundedfollowing$())) AS total#116L], [booking_id#5L]
+               +- Sort [booking_id#5L ASC NULLS FIRST], false, 0
+                  +- Exchange hashpartitioning(booking_id#5L, 8), ENSURE_REQUIREMENTS, [plan_id=761]
+                     +- Generate inline(legs#7), [booking_id#5L, cents#6L], false, [flight#120, km#121L]
+                        +- Filter ((size(legs#7, false) > 0) AND isnotnull(legs#7))
+                           +- FileScan parquet [booking_id#5L,cents#6L,legs#7] Batched: true, DataFilters: [(size(legs#7, false) > 0), isnotnull(legs#7)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_trip], PartitionFilters: [], PushedFilters: [IsNotNull(legs)], ReadSchema: struct<booking_id:bigint,cents:bigint,legs:array<struct<flight:int,km:bigint>>>
+

@@ -1,0 +1,78 @@
+== Physical Plan ==
+AdaptiveSparkPlan (11)
++- HashAggregate (10)
+   +- Exchange (9)
+      +- HashAggregate (8)
+         +- HashAggregate (7)
+            +- Exchange (6)
+               +- HashAggregate (5)
+                  +- HashAggregate (4)
+                     +- Exchange (3)
+                        +- HashAggregate (2)
+                           +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [4]: [order_id#7L, buyer_id#8L, month#9L, cents#10L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_market_item]
+ReadSchema: struct<order_id:bigint,buyer_id:bigint,month:bigint,cents:bigint>
+
+(2) HashAggregate
+Input [4]: [order_id#7L, buyer_id#8L, month#9L, cents#10L]
+Keys [3]: [month#9L, order_id#7L, buyer_id#8L]
+Functions [2]: [partial_count(1), partial_sum(cents#10L)]
+Aggregate Attributes [2]: [count#472L, sum#473L]
+Results [5]: [month#9L, order_id#7L, buyer_id#8L, count#474L, sum#475L]
+
+(3) Exchange
+Input [5]: [month#9L, order_id#7L, buyer_id#8L, count#474L, sum#475L]
+Arguments: hashpartitioning(month#9L, order_id#7L, buyer_id#8L, 8), ENSURE_REQUIREMENTS, [plan_id=1119]
+
+(4) HashAggregate
+Input [5]: [month#9L, order_id#7L, buyer_id#8L, count#474L, sum#475L]
+Keys [3]: [month#9L, order_id#7L, buyer_id#8L]
+Functions [2]: [count(1), sum(cents#10L)]
+Aggregate Attributes [2]: [count(1)#456L, sum(cents#10L)#457L]
+Results [4]: [month#9L, buyer_id#8L, count(1)#456L AS items#450L, sum(cents#10L)#457L AS cents#451L]
+
+(5) HashAggregate
+Input [4]: [month#9L, buyer_id#8L, items#450L, cents#451L]
+Keys [2]: [month#9L, buyer_id#8L]
+Functions [3]: [partial_sum(items#450L), partial_count(1), partial_sum(cents#451L)]
+Aggregate Attributes [3]: [sum(items#450L)#459L, count(1)#458L, sum(cents#451L)#461L]
+Results [5]: [month#9L, buyer_id#8L, sum#463L, count#465L, sum#467L]
+
+(6) Exchange
+Input [5]: [month#9L, buyer_id#8L, sum#463L, count#465L, sum#467L]
+Arguments: hashpartitioning(month#9L, buyer_id#8L, 8), ENSURE_REQUIREMENTS, [plan_id=1123]
+
+(7) HashAggregate
+Input [5]: [month#9L, buyer_id#8L, sum#463L, count#465L, sum#467L]
+Keys [2]: [month#9L, buyer_id#8L]
+Functions [3]: [merge_sum(items#450L), merge_count(1), merge_sum(cents#451L)]
+Aggregate Attributes [3]: [sum(items#450L)#459L, count(1)#458L, sum(cents#451L)#461L]
+Results [5]: [month#9L, buyer_id#8L, sum#463L, count#465L, sum#467L]
+
+(8) HashAggregate
+Input [5]: [month#9L, buyer_id#8L, sum#463L, count#465L, sum#467L]
+Keys [1]: [month#9L]
+Functions [4]: [merge_sum(items#450L), merge_count(1), merge_sum(cents#451L), partial_count(distinct buyer_id#8L)]
+Aggregate Attributes [4]: [sum(items#450L)#459L, count(1)#458L, sum(cents#451L)#461L, count(buyer_id#8L)#460L]
+Results [5]: [month#9L, sum#463L, count#465L, sum#467L, count#470L]
+
+(9) Exchange
+Input [5]: [month#9L, sum#463L, count#465L, sum#467L, count#470L]
+Arguments: hashpartitioning(month#9L, 8), ENSURE_REQUIREMENTS, [plan_id=1127]
+
+(10) HashAggregate
+Input [5]: [month#9L, sum#463L, count#465L, sum#467L, count#470L]
+Keys [1]: [month#9L]
+Functions [4]: [sum(items#450L), count(1), sum(cents#451L), count(distinct buyer_id#8L)]
+Aggregate Attributes [4]: [sum(items#450L)#459L, count(1)#458L, sum(cents#451L)#461L, count(buyer_id#8L)#460L]
+Results [5]: [month#9L, sum(items#450L)#459L AS items#452L, count(1)#458L AS orders#453L, count(buyer_id#8L)#460L AS buyers#454L, sum(cents#451L)#461L AS gmv#455L]
+
+(11) AdaptiveSparkPlan
+Output [5]: [month#9L, items#452L, orders#453L, buyers#454L, gmv#455L]
+Arguments: isFinalPlan=false
+

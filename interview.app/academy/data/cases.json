@@ -132,6 +132,72 @@
   ]
  },
  {
+  "id": "CASE-04",
+  "title": "Marketplace: what do we owe each seller?",
+  "area": "Marketplace finance",
+  "minutes": 75,
+  "summary": "Refunds arrive after the payout, and the commission rate changed in the middle of the month. A ledger survives both.",
+  "labs": [
+   "sql/70_case_marketplace.sql",
+   "python/cases/rules_2.py",
+   "python/cases/runtime.py",
+   "python/tests/test_cases.py",
+   "spark/case_plans.py",
+   "evidence/CASE-04/EVIDENCE.md"
+  ],
+  "deck": "decks/case-04.pptx",
+  "phases": [
+   {
+    "title": "Business requirements",
+    "competency": "Business requirements and grain",
+    "points": 15,
+    "ask": "<p>A marketplace pays its 60,000 sellers once a month: sales minus refunds minus commission. Sellers complain about wrong payouts, and finance says \"GMV\", \"revenue\" and \"payout\" never fit together. You're asked for a settlement table that finance, support and sellers all trust.</p><p>Sources: orders (2 million items a day), refunds up to 60 days later, and a commission rate per seller that sales can change at any time. What do you ask first, and which definitions do you write down?</p>"
+   },
+   {
+    "title": "Data modeling",
+    "competency": "Dimensional modeling and architecture",
+    "points": 12,
+    "ask": "<p>Design the model. Then handle this: <strong>a customer returns an item in April that was sold, and already paid out to the seller, in March.</strong> March is closed.</p>"
+   },
+   {
+    "title": "SQL",
+    "competency": "Advanced SQL correctness",
+    "points": 20,
+    "ask": "<p>Write the payout per seller and month. The rate of seller S1 changed from 10% to 15% on 15 March, item I1 has two partial refunds, and item I4 was refunded in April. First show a query that looks right and isn't.</p>"
+   },
+   {
+    "title": "Python pipeline",
+    "competency": "Python and pipeline engineering",
+    "points": 15,
+    "ask": "<p>Events arrive late, twice and out of order. A refund can come <em>before</em> its sale. Write the step that turns the events of an item into ledger lines.</p>"
+   },
+   {
+    "title": "Distributed performance",
+    "competency": "Execution-plan interpretation and performance",
+    "points": 15,
+    "ask": "<p>The dashboard shows items, orders, buyers and GMV per month. The query has three <code>count(distinct …)</code>, and the shuffle is larger than the input. Why? How do you make it cheaper without changing a number?</p>"
+   },
+   {
+    "title": "Dashboard and semantic layer",
+    "competency": "Dashboard and communication",
+    "points": 5,
+    "ask": "<p>Design the page that a seller sees, and the one for finance. A seller's first question is always: \"Why did I get less than I sold?\"</p>"
+   },
+   {
+    "title": "Production incident",
+    "competency": "Data quality and recovery",
+    "points": 10,
+    "ask": "<p>On 2 April, the payout job stopped halfway and was started again. 412 sellers were paid twice. (An invented number.) The ledger is correct. What do you do today, and what do you change?</p>"
+   },
+   {
+    "title": "Architectural defense",
+    "competency": "Dimensional modeling and architecture",
+    "points": 8,
+    "ask": "<p>Defend it. \"A ledger with four lines per item is four times the data. Why not simply store the payout per item and correct it? And why not leave this to the payment provider?\"</p>"
+   }
+  ]
+ },
+ {
   "id": "CASE-05",
   "title": "Banking: the balance that depends on when you ask",
   "area": "Finance and history",
@@ -194,6 +260,204 @@
     "competency": "Dimensional modeling and architecture",
     "points": 8,
     "ask": "<p>Defend it. \"Why not just store the balance per day? It's simple.\" \"Isn't bitemporal overkill?\" \"Why not read the core banking system directly?\"</p>"
+   }
+  ]
+ },
+ {
+  "id": "CASE-06",
+  "title": "Insurance: the reserve isn't a payment",
+  "area": "Insurance",
+  "minutes": 75,
+  "summary": "A reserve says what a claim may still cost. Added up over its changes, it becomes fiction. Build a claims triangle that doesn't lie.",
+  "labs": [
+   "sql/71_case_insurance.sql",
+   "python/cases/rules_2.py",
+   "python/cases/runtime.py",
+   "python/tests/test_cases.py",
+   "spark/case_plans.py",
+   "evidence/CASE-06/EVIDENCE.md"
+  ],
+  "deck": "decks/case-06.pptx",
+  "phases": [
+   {
+    "title": "Business requirements",
+    "competency": "Business requirements and grain",
+    "points": 15,
+    "ask": "<p>An insurer wants to know what its accidents of 2024 and 2025 will cost in the end. The claims department says 1.5 million, finance says 4 million. Both use the same system. (Invented numbers.)</p><p>A claim is reported, gets a <em>reserve</em> (the expected remaining cost), and payments follow, sometimes over ten years. It can be closed and opened again. What do you ask, and which dates do you need?</p>"
+   },
+   {
+    "title": "Data modeling",
+    "competency": "Dimensional modeling and architecture",
+    "points": 12,
+    "ask": "<p>Design the model. Then handle this: <strong>a claim from 2024 is closed with 0 reserve, and opened again in 2026 with a new reserve of 9,000.</strong></p>"
+   },
+   {
+    "title": "SQL",
+    "competency": "Advanced SQL correctness",
+    "points": 20,
+    "ask": "<p>Write paid and reserve per accident year, as of three dates. Then the triangle: cost of each accident year after one year and after two. First show how the wrong number of finance comes about.</p>"
+   },
+   {
+    "title": "Python pipeline",
+    "competency": "Python and pipeline engineering",
+    "points": 15,
+    "ask": "<p>Postings arrive from three systems, some late, some corrected afterwards. Write the step that gives a claim's position at each valuation date, and say how a late posting is handled for a year end that was already reported.</p>"
+   },
+   {
+    "title": "Distributed performance",
+    "competency": "Execution-plan interpretation and performance",
+    "points": 15,
+    "ask": "<p>200,000 claims, 1 million postings, 84 month ends. The query for reserve per accident year at each month end takes far too long. Read the plan: a join on <code>month &lt;= as_of</code> produces tens of millions of rows. Find a better way.</p>"
+   },
+   {
+    "title": "Dashboard and semantic layer",
+    "competency": "Dashboard and communication",
+    "points": 5,
+    "ask": "<p>Design the page for the board. They want to see if 2025 is getting better or worse than 2024. The danger is a comparison between years of a different age.</p>"
+   },
+   {
+    "title": "Production incident",
+    "competency": "Data quality and recovery",
+    "points": 10,
+    "ask": "<p>On the first working day of January, the total reserve falls by 30% overnight. Payments are normal. The pipeline is green, and the year-end report is due in two days. How do you proceed?</p>"
+   },
+   {
+    "title": "Architectural defense",
+    "competency": "Dimensional modeling and architecture",
+    "points": 8,
+    "ask": "<p>Defend it. \"Why keep every posting for ten years? A monthly snapshot is enough. And why don't you calculate the final cost yourself?\"</p>"
+   }
+  ]
+ },
+ {
+  "id": "CASE-08",
+  "title": "Logistics: 95% on time, and the lost parcels aren't counted",
+  "area": "Logistics",
+  "minutes": 75,
+  "summary": "The on-time rate looks better the more parcels disappear. Milestones, working days and a denominator that nobody can hide in.",
+  "labs": [
+   "sql/72_case_logistics.sql",
+   "python/cases/rules_2.py",
+   "python/cases/runtime.py",
+   "python/tests/test_cases.py",
+   "spark/case_plans.py",
+   "evidence/CASE-08/EVIDENCE.md"
+  ],
+  "deck": "decks/case-08.pptx",
+  "phases": [
+   {
+    "title": "Business requirements",
+    "competency": "Business requirements and grain",
+    "points": 15,
+    "ask": "<p>A parcel service promises delivery within two working days. Its own report says 95% on time. The largest customer measures 81% and threatens to leave. (Invented numbers.) The head of operations asks you to \"find the mistake in the customer's data\".</p><p>Every parcel is scanned at pickup, in hubs, at the attempt and at delivery: 5 million scans a day. Some are missing, some come twice. What do you clarify?</p>"
+   },
+   {
+    "title": "Data modeling",
+    "competency": "Dimensional modeling and architecture",
+    "points": 12,
+    "ask": "<p>Design the model. Then handle this: <strong>a parcel is delivered to the wrong address, collected, and delivered again two days later.</strong></p>"
+   },
+   {
+    "title": "SQL",
+    "competency": "Advanced SQL correctness",
+    "points": 20,
+    "ask": "<p>Write the on-time rate as of 11 March. The data has a parcel from a Friday, one that was never delivered, one with a double scan, one without a pickup scan, and one that isn't due yet. Show two wrong versions on the way.</p>"
+   },
+   {
+    "title": "Python pipeline",
+    "competency": "Python and pipeline engineering",
+    "points": 15,
+    "ask": "<p>Scans come from handheld devices that are sometimes offline for hours. So they arrive late, in bundles and twice. Write the step from scans to one row per parcel.</p>"
+   },
+   {
+    "title": "Distributed performance",
+    "competency": "Execution-plan interpretation and performance",
+    "points": 15,
+    "ask": "<p>The snapshot of a million parcels is built with one subquery per milestone and four joins. It works, but the job reads the scan table five times. Restructure it, and say what you'd look for in the plan.</p>"
+   },
+   {
+    "title": "Dashboard and semantic layer",
+    "competency": "Dashboard and communication",
+    "points": 5,
+    "ask": "<p>Design two pages: one for the head of operations, every morning, and one for the large customer. They must not contradict each other.</p>"
+   },
+   {
+    "title": "Production incident",
+    "competency": "Data quality and recovery",
+    "points": 10,
+    "ask": "<p>On Monday morning, the rate in one region falls from 96% to 61%. The depot manager swears that everything went out on Saturday. The pipeline is green. What do you do?</p>"
+   },
+   {
+    "title": "Architectural defense",
+    "competency": "Dimensional modeling and architecture",
+    "points": 8,
+    "ask": "<p>Defend it. \"The customer's definition starts at the order. Ours starts at pickup. Why shouldn't we just show our better number? And why not everything in real time?\"</p>"
+   }
+  ]
+ },
+ {
+  "id": "CASE-10",
+  "title": "Inventory: the best seller that nobody reorders",
+  "area": "Retail supply chain",
+  "minutes": 75,
+  "summary": "An empty shelf sells nothing, so the forecast says \"no demand\" and orders less. Break the circle.",
+  "labs": [
+   "sql/73_case_inventory.sql",
+   "python/cases/rules_2.py",
+   "python/cases/runtime.py",
+   "python/tests/test_cases.py",
+   "spark/case_plans.py",
+   "evidence/CASE-10/EVIDENCE.md"
+  ],
+  "deck": "decks/case-10.pptx",
+  "phases": [
+   {
+    "title": "Business requirements",
+    "competency": "Business requirements and grain",
+    "points": 15,
+    "ask": "<p>A chain with 400 stores and 30,000 products orders goods automatically. The purchasing manager says: \"Our best products are always sold out, and the system suggests ordering <em>less</em> of them.\" The supplier of the software says that the algorithm is correct.</p><p>You have stock movements (sales, deliveries, counts) and want to explain it. What do you ask, and what's your suspicion?</p>"
+   },
+   {
+    "title": "Data modeling",
+    "competency": "Dimensional modeling and architecture",
+    "points": 12,
+    "ask": "<p>Design the model. Then handle this: <strong>the system says 5 pieces in stock, but the store finds none.</strong> This has been so for weeks.</p>"
+   },
+   {
+    "title": "SQL",
+    "competency": "Advanced SQL correctness",
+    "points": 20,
+    "ask": "<p>Write the demand per day and a reorder point (demand over 5 days of delivery time). Product A sells 10 a day and was sold out from the 4th to the 7th. Product B sells slowly, on few days. Start with the version that has the mistake.</p>"
+   },
+   {
+    "title": "Python pipeline",
+    "competency": "Python and pipeline engineering",
+    "points": 15,
+    "ask": "<p>Movements arrive late: a store without network sends its sales the next day. Write the step that calculates demand per product again, and say what protects the order at 04:00.</p>"
+   },
+   {
+    "title": "Distributed performance",
+    "competency": "Execution-plan interpretation and performance",
+    "points": 15,
+    "ask": "<p>Current stock is the sum of all movements of three years. Each night the job reads 36 months to calculate today's stock, though only yesterday was added. Change it. What do you have to watch out for?</p>"
+   },
+   {
+    "title": "Dashboard and semantic layer",
+    "competency": "Dashboard and communication",
+    "points": 5,
+    "ask": "<p>Design the page for the purchasing manager. The table has 12 million combinations, and they have twenty minutes each morning.</p>"
+   },
+   {
+    "title": "Production incident",
+    "competency": "Data quality and recovery",
+    "points": 10,
+    "ask": "<p>Monday, 05:00. The automatic order was ten times as large as usual for 2,000 products. The lorries are being loaded. The pipeline is green. What do you do?</p>"
+   },
+   {
+    "title": "Architectural defense",
+    "competency": "Dimensional modeling and architecture",
+    "points": 8,
+    "ask": "<p>Defend it. \"Why don't you use machine learning for the forecast? Why not simply keep more stock everywhere? And why calculate it only once a day?\"</p>"
    }
   ]
  },
@@ -264,6 +528,138 @@
   ]
  },
  {
+  "id": "CASE-14",
+  "title": "Payments: both totals say 255, and three payments are wrong",
+  "area": "Payments",
+  "minutes": 75,
+  "summary": "Authorise, capture, refund, settle. Totals can agree by chance, and a smart comparison can be slower than the simple one.",
+  "labs": [
+   "sql/74_case_payments.sql",
+   "python/cases/rules_2.py",
+   "python/cases/runtime.py",
+   "python/tests/test_cases.py",
+   "spark/case_plans.py",
+   "evidence/CASE-14/EVIDENCE.md"
+  ],
+  "deck": "decks/case-14.pptx",
+  "phases": [
+   {
+    "title": "Business requirements",
+    "competency": "Business requirements and grain",
+    "points": 15,
+    "ask": "<p>An online shop processes 6 million card payments a month through a payment processor. Each day the processor sends a file with what it settled. Finance compares only the monthly total. It has always been right, until a customer complained about being charged for an order that doesn't exist.</p><p>You're asked to build a daily reconciliation. What do you need to know about the life of a payment, and what do you ask?</p>"
+   },
+   {
+    "title": "Data modeling",
+    "competency": "Dimensional modeling and architecture",
+    "points": 12,
+    "ask": "<p>Design the model. Then handle this: <strong>the customer calls their bank and gets the money back (chargeback), 70 days after the purchase. We dispute it and win.</strong></p>"
+   },
+   {
+    "title": "SQL",
+    "competency": "Advanced SQL correctness",
+    "points": 20,
+    "ask": "<p>Write the reconciliation. P1 was captured in two parts and refunded in two. P5 was only captured yesterday. There's a payment that only we know, one that only the processor knows, and one with a different amount. Show first why the totals prove nothing.</p>"
+   },
+   {
+    "title": "Python pipeline",
+    "competency": "Python and pipeline engineering",
+    "points": 15,
+    "ask": "<p>Events and file lines arrive late, twice and in any order. The processor sometimes sends a corrected file. Write the step that sets the status, and handle payments whose events contradict each other.</p>"
+   },
+   {
+    "title": "Distributed performance",
+    "competency": "Execution-plan interpretation and performance",
+    "points": 15,
+    "ask": "<p>6 million payments on each side, 3 differences. A colleague proposes: \"Don't join everything. Compare sums for 20,000 buckets first, and then look only into those that differ.\" It turns out <em>slower</em>. Read the numbers and explain.</p>"
+   },
+   {
+    "title": "Dashboard and semantic layer",
+    "competency": "Dashboard and communication",
+    "points": 5,
+    "ask": "<p>Design the page for the finance team. They want to know each morning: is everything fine, and if not, what do we do?</p>"
+   },
+   {
+    "title": "Production incident",
+    "competency": "Data quality and recovery",
+    "points": 10,
+    "ask": "<p>This morning 41,000 payments are \"missing at the processor\", instead of about 10. (Invented numbers.) Finance is nervous, as the quarter closes today. What do you check, in which order?</p>"
+   },
+   {
+    "title": "Architectural defense",
+    "competency": "Dimensional modeling and architecture",
+    "points": 8,
+    "ask": "<p>Defend it. \"Why not trust the processor? They're the bank. Why daily and not in real time? And why build this if software for it exists?\"</p>"
+   }
+  ]
+ },
+ {
+  "id": "CASE-16",
+  "title": "B2B sales: the forecast that changes the past",
+  "area": "Sales analytics",
+  "minutes": 75,
+  "summary": "The pipeline of last quarter, calculated from today's data, is too small. Deals that were lost since then have vanished from it.",
+  "labs": [
+   "sql/75_case_b2b.sql",
+   "python/cases/rules_2.py",
+   "python/cases/runtime.py",
+   "python/tests/test_cases.py",
+   "spark/case_plans.py",
+   "evidence/CASE-16/EVIDENCE.md"
+  ],
+  "deck": "decks/case-16.pptx",
+  "phases": [
+   {
+    "title": "Business requirements",
+    "competency": "Business requirements and grain",
+    "points": 15,
+    "ask": "<p>The sales director asks: \"At the end of March we had a pipeline of 550,000. Why did so little of it become revenue?\" An analyst looks at the CRM and says that on 31 March there was only 390,000 of pipeline. Both are sure. (The amounts are from the lab, in thousands.)</p><p>The CRM shows each opportunity as it is <strong>today</strong>. What do you ask, and what do you suspect?</p>"
+   },
+   {
+    "title": "Data modeling",
+    "competency": "Dimensional modeling and architecture",
+    "points": 12,
+    "ask": "<p>Design the model. Then handle this: <strong>a deal is split in two in May: 100 for software, 50 for services, with different owners.</strong></p>"
+   },
+   {
+    "title": "SQL",
+    "competency": "Advanced SQL correctness",
+    "points": 20,
+    "ask": "<p>Show the pipeline on 31 March and 30 June, and a bridge that explains the difference to the last euro. O2 was won before the quarter, O3 was lost in it, O7 was created and lost within it. Start with the analyst's version.</p>"
+   },
+   {
+    "title": "Python pipeline",
+    "competency": "Python and pipeline engineering",
+    "points": 15,
+    "ask": "<p>The CRM delivers changes through an API, up to two days late and sometimes in the wrong order. Write the step that names the movement of an opportunity, and explain how you deal with a month that has already been reported.</p>"
+   },
+   {
+    "title": "Distributed performance",
+    "competency": "Execution-plan interpretation and performance",
+    "points": 15,
+    "ask": "<p>There's a table with a copy of all opportunities for each day: 100,000 deals × 100 days. The query for stage changes sorts all rows with <code>lag()</code>. What's the cheaper source, and when would you keep the daily table all the same?</p>"
+   },
+   {
+    "title": "Dashboard and semantic layer",
+    "competency": "Dashboard and communication",
+    "points": 5,
+    "ask": "<p>Design the page for the weekly forecast meeting. Up to now, everyone brings their own spreadsheet and the first half hour is spent on whose number is right.</p>"
+   },
+   {
+    "title": "Production incident",
+    "competency": "Data quality and recovery",
+    "points": 10,
+    "ask": "<p>On Tuesday the pipeline has doubled overnight. New deals and won deals are normal. The pipeline job is green, and the director wants to present the number to the board at 14:00. What do you do?</p>"
+   },
+   {
+    "title": "Architectural defense",
+    "competency": "Dimensional modeling and architecture",
+    "points": 8,
+    "ask": "<p>Defend it. \"The CRM has its own reports. Why a warehouse? Why not one snapshot a day and nothing else? And can't you simply tell us which deals we'll win?\"</p>"
+   }
+  ]
+ },
+ {
   "id": "CASE-18",
   "title": "Streaming media: a day with 27 hours of viewing",
   "area": "Events and intervals",
@@ -326,6 +722,270 @@
     "competency": "Dimensional modeling and architecture",
     "points": 8,
     "ask": "<p>Defend it. \"Why two metrics? Executives want one.\" \"Why not count in the player and send totals?\" \"Why not do all of this in the stream processor?\"</p>"
+   }
+  ]
+ },
+ {
+  "id": "CASE-19",
+  "title": "Travel: bookings that were cancelled after you counted them",
+  "area": "Travel",
+  "minutes": 75,
+  "summary": "One price for three flights, and a booking curve that forgets cancelled bookings. Compare this year with last year fairly.",
+  "labs": [
+   "sql/76_case_travel.sql",
+   "python/cases/rules_2.py",
+   "python/cases/runtime.py",
+   "python/tests/test_cases.py",
+   "spark/case_plans.py",
+   "evidence/CASE-19/EVIDENCE.md"
+  ],
+  "deck": "decks/case-19.pptx",
+  "phases": [
+   {
+    "title": "Business requirements",
+    "competency": "Business requirements and grain",
+    "points": 15,
+    "ask": "<p>An airline compares bookings with last year: \"30 days before departure, how full is the flight?\" On the basis of this, prices go up or down each night. The revenue manager says that this year always looks better than last year, on nearly every route. And then the planes aren't fuller.</p><p>You have bookings with one price, one to six flights each, and cancellations. What do you suspect, and what do you ask?</p>"
+   },
+   {
+    "title": "Data modeling",
+    "competency": "Dimensional modeling and architecture",
+    "points": 12,
+    "ask": "<p>Design the model. Then handle this: <strong>a passenger cancels only the return flight, and gets 40% back.</strong></p>"
+   },
+   {
+    "title": "SQL",
+    "competency": "Advanced SQL correctness",
+    "points": 20,
+    "ask": "<p>Write two things: revenue per flight, exact to the cent, and the booking curve of flight F1 at 60, 30, 10 and 0 days before departure. B2 was booked on 1 February and cancelled on 20 April. Show the wrong version of each first.</p>"
+   },
+   {
+    "title": "Python pipeline",
+    "competency": "Python and pipeline engineering",
+    "points": 15,
+    "ask": "<p>Bookings are changed often: new versions with other flights. Write the step that divides the price. It has to be exact, repeatable, and cope with a booking that's cancelled and later appears again in an old version.</p>"
+   },
+   {
+    "title": "Distributed performance",
+    "competency": "Execution-plan interpretation and performance",
+    "points": 15,
+    "ask": "<p>A million bookings, each with a list of flights inside the row. To divide the price, the job unfolds the list and then uses a window per booking for the total distance. That's a shuffle of all flights. Is it necessary?</p>"
+   },
+   {
+    "title": "Dashboard and semantic layer",
+    "competency": "Dashboard and communication",
+    "points": 5,
+    "ask": "<p>Design the page for the revenue manager. They have 900 departures to look after and time for perhaps thirty.</p>"
+   },
+   {
+    "title": "Production incident",
+    "competency": "Data quality and recovery",
+    "points": 10,
+    "ask": "<p>In the night, prices on 40 routes fell to the lowest class. 3,000 seats were sold too cheaply before somebody noticed at 07:30. (Invented numbers.) The jobs were green. Lead the first hours.</p>"
+   },
+   {
+    "title": "Architectural defense",
+    "competency": "Dimensional modeling and architecture",
+    "points": 8,
+    "ask": "<p>Defend it. \"Why divide by distance? Another airline divides by fare. Why store the whole curve instead of calculating it? And why should prices be set only once a night?\"</p>"
+   }
+  ]
+ },
+ {
+  "id": "CASE-20",
+  "title": "Finance: the budget that grew with every receipt",
+  "area": "Corporate finance",
+  "minutes": 75,
+  "summary": "Budget per month and department, costs per receipt. Join them directly and each receipt brings a new budget along.",
+  "labs": [
+   "sql/77_case_finance.sql",
+   "python/cases/rules_2.py",
+   "python/cases/runtime.py",
+   "python/tests/test_cases.py",
+   "spark/case_plans.py",
+   "evidence/CASE-20/EVIDENCE.md"
+  ],
+  "deck": "decks/case-20.pptx",
+  "phases": [
+   {
+    "title": "Business requirements",
+    "competency": "Business requirements and grain",
+    "points": 15,
+    "ask": "<p>The CFO wants one report: budget against actual costs, by department and month, open to 300 managers. Today it's a spreadsheet that takes eight days after the end of the month. In the last one, Sales had a budget of 3,600, although 1,200 was planned.</p><p>Sources: the general ledger (5 million lines a month), a budget from a planning tool, and an organisation chart that changes twice a year. What do you clarify?</p>"
+   },
+   {
+    "title": "Data modeling",
+    "competency": "Dimensional modeling and architecture",
+    "points": 12,
+    "ask": "<p>Design the model. Then handle this: <strong>in July, the team Lab moves from Research to Operations, along with its remaining budget.</strong></p>"
+   },
+   {
+    "title": "SQL",
+    "competency": "Advanced SQL correctness",
+    "points": 20,
+    "ask": "<p>Write budget against actual for March. Sales has three receipts. HR has a budget and spent nothing. Lab spent something and has no budget. First show how 1,200 became 3,600.</p>"
+   },
+   {
+    "title": "Python pipeline",
+    "competency": "Python and pipeline engineering",
+    "points": 15,
+    "ask": "<p>Ledger lines arrive in several deliveries. An entry has at least two lines, and debits and credits must add up to 0. Sometimes only half of an entry arrives. Write the step that posts it.</p>"
+   },
+   {
+    "title": "Distributed performance",
+    "competency": "Execution-plan interpretation and performance",
+    "points": 15,
+    "ask": "<p>5 million ledger lines, 4,800 budget rows. A developer solved the multiplied budget like this: join the lines, number them per department and month, and count the budget only on line 1. The result is right. Why is it still a bad idea?</p>"
+   },
+   {
+    "title": "Dashboard and semantic layer",
+    "competency": "Dashboard and communication",
+    "points": 5,
+    "ask": "<p>Design the page for 300 managers. Most of them open it once a month, and all of them ask the same thing: \"Is that my fault, and what do I have to do?\"</p>"
+   },
+   {
+    "title": "Production incident",
+    "competency": "Data quality and recovery",
+    "points": 10,
+    "ask": "<p>On the third working day, the total is 1.2 million lower than the general ledger. (An invented number.) The report should be published at noon. The job is green. How do you find the difference?</p>"
+   },
+   {
+    "title": "Architectural defense",
+    "competency": "Dimensional modeling and architecture",
+    "points": 8,
+    "ask": "<p>Defend it. \"The planning tool can compare budget and actual by itself. Why a warehouse? Why not one wide table for everything? And why can't managers simply download the data?\"</p>"
+   }
+  ]
+ },
+ {
+  "id": "CASE-21",
+  "title": "Cloud costs: who pays for the machines that nobody used?",
+  "area": "Cloud cost management",
+  "minutes": 75,
+  "summary": "Only half of the bill has an owner. Divide shared costs so that the sum is right, and the idle part stays visible.",
+  "labs": [
+   "sql/78_case_finops.sql",
+   "python/cases/rules_2.py",
+   "python/cases/runtime.py",
+   "python/tests/test_cases.py",
+   "spark/case_plans.py",
+   "evidence/CASE-21/EVIDENCE.md"
+  ],
+  "deck": "decks/case-21.pptx",
+  "phases": [
+   {
+    "title": "Business requirements",
+    "competency": "Business requirements and grain",
+    "points": 15,
+    "ask": "<p>A company's cloud bill rises by 8% every month. (An invented number.) The CTO wants each team to see its own costs. The first version shows tagged costs per team, and the teams are pleased: together, they only cost half of the bill.</p><p>You have the daily bill (6 million lines), usage of shared clusters, and tags that teams set themselves, or don't. What do you ask, and what's the first rule?</p>"
+   },
+   {
+    "title": "Data modeling",
+    "competency": "Dimensional modeling and architecture",
+    "points": 12,
+    "ask": "<p>Design the model. Then handle this: <strong>the platform team itself uses the shared cluster, and its costs are passed on to all teams, who in turn...</strong> Costs of costs.</p>"
+   },
+   {
+    "title": "SQL",
+    "competency": "Advanced SQL correctness",
+    "points": 20,
+    "ask": "<p>Write the allocation. Cluster K1 cost 100 and was used for 70 of 100 possible core hours. One line has no tag at all. Show two wrong versions first: only tagged costs, and a division by usage alone.</p>"
+   },
+   {
+    "title": "Python pipeline",
+    "competency": "Python and pipeline engineering",
+    "points": 15,
+    "ask": "<p>The provider delivers the bill several times: each day for the current month, with corrections up to ten days back. Usage data sometimes arrives a day later than costs. Write the allocation per cluster and day.</p>"
+   },
+   {
+    "title": "Distributed performance",
+    "competency": "Execution-plan interpretation and performance",
+    "points": 15,
+    "ask": "<p>The bill has 6 million lines, 60% of them without a resource id. The join to the table of owners has one task that takes much longer than the others. Which one, and why does it do any work at all?</p>"
+   },
+   {
+    "title": "Dashboard and semantic layer",
+    "competency": "Dashboard and communication",
+    "points": 5,
+    "ask": "<p>Design the page for team leads. They're engineers, not accountants, and they'll look at it if it helps them, and not because the CTO wants it.</p>"
+   },
+   {
+    "title": "Production incident",
+    "competency": "Data quality and recovery",
+    "points": 10,
+    "ask": "<p>On Friday at 17:00, the daily cost is four times as high as usual. The report shows it as \"not assigned\". Nobody has reported a problem. What do you do?</p>"
+   },
+   {
+    "title": "Architectural defense",
+    "competency": "Dimensional modeling and architecture",
+    "points": 8,
+    "ask": "<p>Defend it. \"Our provider has a cost tool. There are products for this. Why build it? Why not divide everything equally? And will it save anything?\"</p>"
+   }
+  ]
+ },
+ {
+  "id": "CASE-22",
+  "title": "IoT: the average of the readings isn't the average temperature",
+  "area": "Industrial telemetry",
+  "minutes": 75,
+  "summary": "Sensors send more often when something is wrong, and nothing when they're broken. Weight by time, and say what you don't know.",
+  "labs": [
+   "sql/79_case_iot.sql",
+   "python/cases/rules_2.py",
+   "python/cases/runtime.py",
+   "python/tests/test_cases.py",
+   "spark/case_plans.py",
+   "evidence/CASE-22/EVIDENCE.md"
+  ],
+  "deck": "decks/case-22.pptx",
+  "phases": [
+   {
+    "title": "Business requirements",
+    "competency": "Business requirements and grain",
+    "points": 15,
+    "ask": "<p>A company transports vaccines in 5,000 refrigerated containers. Each has a sensor: every 10 minutes normally, every minute when it's too warm. The law says: not above 8 °C for longer than 30 minutes in total. The quality manager sees an \"average temperature\" of 7.1 for a container that was fine nearly all the time.</p><p>Sensors lose their connection and send the missing readings later. What do you ask, and where's the mistake?</p>"
+   },
+   {
+    "title": "Data modeling",
+    "competency": "Dimensional modeling and architecture",
+    "points": 12,
+    "ask": "<p>Design the model. Then handle this: <strong>a sensor is replaced in the middle of a trip. For 20 minutes, both send, with different values.</strong></p>"
+   },
+   {
+    "title": "SQL",
+    "competency": "Advanced SQL correctness",
+    "points": 20,
+    "ask": "<p>Write average temperature, minutes above 8 degrees, and the share of the hour that's covered. T1 was warm for a short time and sent one reading twice. T2 was silent from 00:10 to 00:50. First show the average that alarmed the quality manager.</p>"
+   },
+   {
+    "title": "Python pipeline",
+    "competency": "Python and pipeline engineering",
+    "points": 15,
+    "ask": "<p>Readings arrive late, twice, in bundles, and some are nonsense, such as 999 degrees. Write the step from readings to spans. When may the trip's certificate be issued?</p>"
+   },
+   {
+    "title": "Distributed performance",
+    "competency": "Execution-plan interpretation and performance",
+    "points": 15,
+    "ask": "<p>For the monthly report, a job creates one row per sensor and minute, and fills gaps with the last value. 5,000 sensors × 10,000 minutes. It takes half a minute for only 500,000 readings. What's the alternative?</p>"
+   },
+   {
+    "title": "Dashboard and semantic layer",
+    "competency": "Dashboard and communication",
+    "points": 5,
+    "ask": "<p>Design two views: one for the dispatcher at night with 5,000 containers, and the certificate that goes to the authority.</p>"
+   },
+   {
+    "title": "Production incident",
+    "competency": "Data quality and recovery",
+    "points": 10,
+    "ask": "<p>At 03:00, 1,200 containers report at the same time that they're too warm, all with exactly 12.0 degrees. The dispatcher wants to turn the lorries around. What do you advise?</p>"
+   },
+   {
+    "title": "Architectural defense",
+    "competency": "Dimensional modeling and architecture",
+    "points": 8,
+    "ask": "<p>Defend it. \"Why not a time-series database? Why don't you fill gaps with the average? And why do you keep every reading for ten years?\"</p>"
    }
   ]
  }

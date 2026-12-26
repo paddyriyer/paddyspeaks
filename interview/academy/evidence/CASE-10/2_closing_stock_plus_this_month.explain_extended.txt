@@ -1,0 +1,50 @@
+== Parsed Logical Plan ==
+'Project ['count(1) AS items#273, 'sum('qty) AS units#274, 'count_if(('qty <= 0)) AS empty#275]
++- 'SubqueryAlias __auto_generated_subquery_name
+   +- 'Aggregate ['item], ['item, 'sum('qty) AS qty#272]
+      +- 'SubqueryAlias __auto_generated_subquery_name
+         +- 'Union false, false
+            :- 'Project ['item, 'qty]
+            :  +- 'UnresolvedRelation [stock_open], [], false
+            +- 'Project ['item, 'qty]
+               +- 'Filter ('month = 35)
+                  +- 'UnresolvedRelation [stock_move], [], false
+
+== Analyzed Logical Plan ==
+items: bigint, units: bigint, empty: bigint
+Aggregate [count(1) AS items#273L, sum(qty#272L) AS units#274L, count_if((qty#272L <= cast(0 as bigint))) AS empty#275L]
++- SubqueryAlias __auto_generated_subquery_name
+   +- Aggregate [item#13L], [item#13L, sum(qty#14L) AS qty#272L]
+      +- SubqueryAlias __auto_generated_subquery_name
+         +- Union false, false
+            :- Project [item#13L, qty#14L]
+            :  +- SubqueryAlias stock_open
+            :     +- View (`stock_open`, [item#13L, qty#14L])
+            :        +- Relation [item#13L,qty#14L] parquet
+            +- Project [item#4L, qty#5L]
+               +- Filter (month#6 = 35)
+                  +- SubqueryAlias stock_move
+                     +- View (`stock_move`, [item#4L, qty#5L, month#6])
+                        +- Relation [item#4L,qty#5L,month#6] parquet
+
+== Optimized Logical Plan ==
+Aggregate [count(1) AS items#273L, sum(qty#272L) AS units#274L, count(if (NOT _common_expr_23#280) null else _common_expr_23#280) AS empty#275L]
++- Aggregate [item#13L], [sum(qty#14L) AS qty#272L, (sum(qty#14L) <= 0) AS _common_expr_23#280]
+   +- Union false, false
+      :- Relation [item#13L,qty#14L] parquet
+      +- Project [item#4L, qty#5L]
+         +- Filter (isnotnull(month#6) AND (month#6 = 35))
+            +- Relation [item#4L,qty#5L,month#6] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[count(1), sum(qty#272L), count(if (NOT _common_expr_23#280) null else _common_expr_23#280)], output=[items#273L, units#274L, empty#275L])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1066]
+      +- HashAggregate(keys=[], functions=[partial_count(1), partial_sum(qty#272L), partial_count(if (NOT _common_expr_23#280) null else _common_expr_23#280)], output=[count#284L, sum#285L, count#286L])
+         +- HashAggregate(keys=[item#13L], functions=[sum(qty#14L)], output=[qty#272L, _common_expr_23#280])
+            +- Exchange hashpartitioning(item#13L, 8), ENSURE_REQUIREMENTS, [plan_id=1062]
+               +- HashAggregate(keys=[item#13L], functions=[partial_sum(qty#14L)], output=[item#13L, sum#288L])
+                  +- Union
+                     :- FileScan parquet [item#13L,qty#14L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_stock_open], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<item:bigint,qty:bigint>
+                     +- Project [item#4L, qty#5L]
+                        +- FileScan parquet [item#4L,qty#5L,month#6] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_stock_move], PartitionFilters: [isnotnull(month#6), (month#6 = 35)], PushedFilters: [], ReadSchema: struct<item:bigint,qty:bigint>

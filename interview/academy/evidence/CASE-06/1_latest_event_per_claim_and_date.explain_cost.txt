@@ -1,0 +1,26 @@
+== Optimized Logical Plan ==
+Aggregate [accident_year#7L, as_of#151], [accident_year#7L, as_of#151, sum(reserve#147L) AS reserve#148L], Statistics(sizeInBytes=3.4 MiB)
++- Aggregate [accident_year#7L, claim_id#6L, as_of#151], [accident_year#7L, as_of#151, max_by(reserve#10L, seq#8L) AS reserve#147L], Statistics(sizeInBytes=3.4 MiB)
+   +- Project [claim_id#6L, accident_year#7L, seq#8L, reserve#10L, as_of#151], Statistics(sizeInBytes=5.3 MiB)
+      +- Join Inner, (month#9L <= cast(as_of#151 as bigint)), Statistics(sizeInBytes=6.3 MiB)
+         :- Filter isnotnull(month#9L), Statistics(sizeInBytes=6.3 MiB)
+         :  +- Relation [claim_id#6L,accident_year#7L,seq#8L,month#9L,reserve#10L] parquet, Statistics(sizeInBytes=6.3 MiB)
+         +- Generate explode(org.apache.spark.sql.catalyst.expressions.UnsafeArrayData@15328849), false, [as_of#151], Statistics(sizeInBytes=1.0 B)
+            +- OneRowRelation, Statistics(sizeInBytes=1.0 B)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[accident_year#7L, as_of#151], functions=[sum(reserve#147L)], output=[accident_year#7L, as_of#151, reserve#148L])
+   +- Exchange hashpartitioning(accident_year#7L, as_of#151, 8), ENSURE_REQUIREMENTS, [plan_id=1067]
+      +- HashAggregate(keys=[accident_year#7L, as_of#151], functions=[partial_sum(reserve#147L)], output=[accident_year#7L, as_of#151, sum#155L])
+         +- HashAggregate(keys=[accident_year#7L, claim_id#6L, as_of#151], functions=[max_by(reserve#10L, seq#8L)], output=[accident_year#7L, as_of#151, reserve#147L])
+            +- Exchange hashpartitioning(accident_year#7L, claim_id#6L, as_of#151, 8), ENSURE_REQUIREMENTS, [plan_id=1063]
+               +- HashAggregate(keys=[accident_year#7L, claim_id#6L, as_of#151], functions=[partial_max_by(reserve#10L, seq#8L)], output=[accident_year#7L, claim_id#6L, as_of#151, valueWithExtremumOrdering#158L, extremumOrdering#159L])
+                  +- Project [claim_id#6L, accident_year#7L, seq#8L, reserve#10L, as_of#151]
+                     +- BroadcastNestedLoopJoin BuildRight, Inner, (month#9L <= cast(as_of#151 as bigint))
+                        :- Filter isnotnull(month#9L)
+                        :  +- FileScan parquet [claim_id#6L,accident_year#7L,seq#8L,month#9L,reserve#10L] Batched: true, DataFilters: [isnotnull(month#9L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_claim_ev], PartitionFilters: [], PushedFilters: [IsNotNull(month)], ReadSchema: struct<claim_id:bigint,accident_year:bigint,seq:bigint,month:bigint,reserve:bigint>
+                        +- BroadcastExchange IdentityBroadcastMode, [plan_id=1058]
+                           +- Generate explode(org.apache.spark.sql.catalyst.expressions.UnsafeArrayData@15328849), false, [as_of#151]
+                              +- Scan OneRowRelation[]
+

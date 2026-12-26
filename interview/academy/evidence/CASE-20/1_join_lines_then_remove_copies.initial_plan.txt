@@ -1,0 +1,92 @@
+== Physical Plan ==
+AdaptiveSparkPlan (15)
++- HashAggregate (14)
+   +- Exchange (13)
+      +- SortAggregate (12)
+         +- Project (11)
+            +- Window (10)
+               +- Sort (9)
+                  +- Exchange (8)
+                     +- Project (7)
+                        +- BroadcastHashJoin Inner BuildRight (6)
+                           :- Filter (2)
+                           :  +- Scan parquet  (1)
+                           +- BroadcastExchange (5)
+                              +- Filter (4)
+                                 +- Scan parquet  (3)
+
+
+(1) Scan parquet 
+Output [4]: [line_id#6L, dept#7L, month#8L, cents#9L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_gl_line]
+PushedFilters: [IsNotNull(dept), IsNotNull(month)]
+ReadSchema: struct<line_id:bigint,dept:bigint,month:bigint,cents:bigint>
+
+(2) Filter
+Input [4]: [line_id#6L, dept#7L, month#8L, cents#9L]
+Condition : (isnotnull(dept#7L) AND isnotnull(month#8L))
+
+(3) Scan parquet 
+Output [3]: [dept#15L, month#16L, budget#17L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_gl_budget]
+PushedFilters: [IsNotNull(dept), IsNotNull(month)]
+ReadSchema: struct<dept:bigint,month:bigint,budget:bigint>
+
+(4) Filter
+Input [3]: [dept#15L, month#16L, budget#17L]
+Condition : (isnotnull(dept#15L) AND isnotnull(month#16L))
+
+(5) BroadcastExchange
+Input [3]: [dept#15L, month#16L, budget#17L]
+Arguments: HashedRelationBroadcastMode(List(input[0, bigint, false], input[1, bigint, false]),false), [plan_id=1167]
+
+(6) BroadcastHashJoin
+Left keys [2]: [dept#7L, month#8L]
+Right keys [2]: [dept#15L, month#16L]
+Join type: Inner
+Join condition: None
+
+(7) Project
+Output [5]: [dept#7L, cents#9L, budget#17L, month#8L, line_id#6L]
+Input [7]: [line_id#6L, dept#7L, month#8L, cents#9L, dept#15L, month#16L, budget#17L]
+
+(8) Exchange
+Input [5]: [dept#7L, cents#9L, budget#17L, month#8L, line_id#6L]
+Arguments: hashpartitioning(dept#7L, month#8L, 8), ENSURE_REQUIREMENTS, [plan_id=1171]
+
+(9) Sort
+Input [5]: [dept#7L, cents#9L, budget#17L, month#8L, line_id#6L]
+Arguments: [dept#7L ASC NULLS FIRST, month#8L ASC NULLS FIRST, line_id#6L ASC NULLS FIRST], false, 0
+
+(10) Window
+Input [5]: [dept#7L, cents#9L, budget#17L, month#8L, line_id#6L]
+Arguments: [row_number() windowspecdefinition(dept#7L, month#8L, line_id#6L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#90], [dept#7L, month#8L], [line_id#6L ASC NULLS FIRST]
+
+(11) Project
+Output [4]: [dept#7L, cents#9L, budget#17L, rn#90]
+Input [6]: [dept#7L, cents#9L, budget#17L, month#8L, line_id#6L, rn#90]
+
+(12) SortAggregate
+Input [4]: [dept#7L, cents#9L, budget#17L, rn#90]
+Keys [1]: [dept#7L]
+Functions [2]: [partial_sum(cents#9L), partial_sum(CASE WHEN (rn#90 = 1) THEN budget#17L END)]
+Aggregate Attributes [2]: [sum#96L, sum#97L]
+Results [3]: [dept#7L, sum#98L, sum#99L]
+
+(13) Exchange
+Input [3]: [dept#7L, sum#98L, sum#99L]
+Arguments: hashpartitioning(dept#7L, 8), ENSURE_REQUIREMENTS, [plan_id=1180]
+
+(14) HashAggregate
+Input [3]: [dept#7L, sum#98L, sum#99L]
+Keys [1]: [dept#7L]
+Functions [2]: [sum(cents#9L), sum(CASE WHEN (rn#90 = 1) THEN budget#17L END)]
+Aggregate Attributes [2]: [sum(cents#9L)#94L, sum(CASE WHEN (rn#90 = 1) THEN budget#17L END)#95L]
+Results [3]: [dept#7L, sum(cents#9L)#94L AS actual#91L, sum(CASE WHEN (rn#90 = 1) THEN budget#17L END)#95L AS budget#92L]
+
+(15) AdaptiveSparkPlan
+Output [3]: [dept#7L, actual#91L, budget#92L]
+Arguments: isFinalPlan=false
+

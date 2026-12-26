@@ -1,0 +1,49 @@
+== Parsed Logical Plan ==
+'Aggregate ['accident_year, 'as_of], ['accident_year, 'as_of, 'sum('reserve) AS reserve#135]
++- 'SubqueryAlias __auto_generated_subquery_name
+   +- 'Aggregate ['accident_year, 'claim_id, 'as_of], ['accident_year, 'claim_id, 'as_of, 'max_by('reserve, 'seq) AS reserve#134]
+      +- 'Join Inner, ('month <= 'as_of)
+         :- 'UnresolvedRelation [claim_ev], [], false
+         +- 'UnresolvedRelation [val], [], false
+
+== Analyzed Logical Plan ==
+accident_year: bigint, as_of: int, reserve: bigint
+Aggregate [accident_year#7L, as_of#137], [accident_year#7L, as_of#137, sum(reserve#134L) AS reserve#135L]
++- SubqueryAlias __auto_generated_subquery_name
+   +- Aggregate [accident_year#7L, claim_id#6L, as_of#137], [accident_year#7L, claim_id#6L, as_of#137, max_by(reserve#10L, seq#8L) AS reserve#134L]
+      +- Join Inner, (month#9L <= cast(as_of#137 as bigint))
+         :- SubqueryAlias claim_ev
+         :  +- View (`claim_ev`, [claim_id#6L, accident_year#7L, seq#8L, month#9L, reserve#10L])
+         :     +- Relation [claim_id#6L,accident_year#7L,seq#8L,month#9L,reserve#10L] parquet
+         +- SubqueryAlias val
+            +- View (`val`, [as_of#137])
+               +- Project [cast(as_of#138 as int) AS as_of#137]
+                  +- Project [as_of#138]
+                     +- Generate explode(sequence(0, 83, None, Some(UTC))), false, [as_of#138]
+                        +- OneRowRelation
+
+== Optimized Logical Plan ==
+Aggregate [accident_year#7L, as_of#138], [accident_year#7L, as_of#138, sum(reserve#134L) AS reserve#135L]
++- Aggregate [accident_year#7L, claim_id#6L, as_of#138], [accident_year#7L, as_of#138, max_by(reserve#10L, seq#8L) AS reserve#134L]
+   +- Project [claim_id#6L, accident_year#7L, seq#8L, reserve#10L, as_of#138]
+      +- Join Inner, (month#9L <= cast(as_of#138 as bigint))
+         :- Filter isnotnull(month#9L)
+         :  +- Relation [claim_id#6L,accident_year#7L,seq#8L,month#9L,reserve#10L] parquet
+         +- Generate explode(org.apache.spark.sql.catalyst.expressions.UnsafeArrayData@15328849), false, [as_of#138]
+            +- OneRowRelation
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[accident_year#7L, as_of#138], functions=[sum(reserve#134L)], output=[accident_year#7L, as_of#138, reserve#135L])
+   +- Exchange hashpartitioning(accident_year#7L, as_of#138, 8), ENSURE_REQUIREMENTS, [plan_id=1008]
+      +- HashAggregate(keys=[accident_year#7L, as_of#138], functions=[partial_sum(reserve#134L)], output=[accident_year#7L, as_of#138, sum#142L])
+         +- HashAggregate(keys=[accident_year#7L, claim_id#6L, as_of#138], functions=[max_by(reserve#10L, seq#8L)], output=[accident_year#7L, as_of#138, reserve#134L])
+            +- Exchange hashpartitioning(accident_year#7L, claim_id#6L, as_of#138, 8), ENSURE_REQUIREMENTS, [plan_id=1004]
+               +- HashAggregate(keys=[accident_year#7L, claim_id#6L, as_of#138], functions=[partial_max_by(reserve#10L, seq#8L)], output=[accident_year#7L, claim_id#6L, as_of#138, valueWithExtremumOrdering#145L, extremumOrdering#146L])
+                  +- Project [claim_id#6L, accident_year#7L, seq#8L, reserve#10L, as_of#138]
+                     +- BroadcastNestedLoopJoin BuildRight, Inner, (month#9L <= cast(as_of#138 as bigint))
+                        :- Filter isnotnull(month#9L)
+                        :  +- FileScan parquet [claim_id#6L,accident_year#7L,seq#8L,month#9L,reserve#10L] Batched: true, DataFilters: [isnotnull(month#9L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_claim_ev], PartitionFilters: [], PushedFilters: [IsNotNull(month)], ReadSchema: struct<claim_id:bigint,accident_year:bigint,seq:bigint,month:bigint,reserve:bigint>
+                        +- BroadcastExchange IdentityBroadcastMode, [plan_id=999]
+                           +- Generate explode(org.apache.spark.sql.catalyst.expressions.UnsafeArrayData@15328849), false, [as_of#138]
+                              +- Scan OneRowRelation[]

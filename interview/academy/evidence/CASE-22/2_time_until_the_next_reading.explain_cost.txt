@@ -1,0 +1,17 @@
+== Optimized Logical Plan ==
+Aggregate [_groupingexpression#266L], [_groupingexpression#266L AS grp#261L, sum((temp#6L * least((n#260L - m#5L), 60))) AS area#262L, sum(least((n#260L - m#5L), 60)) AS known#263L], Statistics(sizeInBytes=1990.5 KiB)
++- Project [m#5L, temp#6L, n#260L, (sensor#4L % 10) AS _groupingexpression#266L], Statistics(sizeInBytes=2.4 MiB)
+   +- Window [lead(m#5L, 1, 10000) windowspecdefinition(sensor#4L, m#5L ASC NULLS FIRST, specifiedwindowframe(RowFrame, 1, 1)) AS n#260L], [sensor#4L], [m#5L ASC NULLS FIRST], Statistics(sizeInBytes=2.4 MiB)
+      +- Relation [sensor#4L,m#5L,temp#6L] parquet, Statistics(sizeInBytes=1990.5 KiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[_groupingexpression#266L], functions=[sum((temp#6L * least((n#260L - m#5L), 60))), sum(least((n#260L - m#5L), 60))], output=[grp#261L, area#262L, known#263L])
+   +- Exchange hashpartitioning(_groupingexpression#266L, 8), ENSURE_REQUIREMENTS, [plan_id=1869]
+      +- HashAggregate(keys=[_groupingexpression#266L], functions=[partial_sum((temp#6L * least((n#260L - m#5L), 60))), partial_sum(least((n#260L - m#5L), 60))], output=[_groupingexpression#266L, sum#269L, sum#270L])
+         +- Project [m#5L, temp#6L, n#260L, (sensor#4L % 10) AS _groupingexpression#266L]
+            +- Window [lead(m#5L, 1, 10000) windowspecdefinition(sensor#4L, m#5L ASC NULLS FIRST, specifiedwindowframe(RowFrame, 1, 1)) AS n#260L], [sensor#4L], [m#5L ASC NULLS FIRST]
+               +- Sort [sensor#4L ASC NULLS FIRST, m#5L ASC NULLS FIRST], false, 0
+                  +- Exchange hashpartitioning(sensor#4L, 8), ENSURE_REQUIREMENTS, [plan_id=1863]
+                     +- FileScan parquet [sensor#4L,m#5L,temp#6L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_sensor_read], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<sensor:bigint,m:bigint,temp:bigint>
+

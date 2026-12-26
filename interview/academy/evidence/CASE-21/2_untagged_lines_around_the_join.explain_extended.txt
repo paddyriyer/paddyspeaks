@@ -1,0 +1,73 @@
+== Parsed Logical Plan ==
+'Aggregate [unresolvedordinal(1)], ['coalesce('team, -1) AS team#189, 'sum('cents) AS cents#190, 'min('detail) AS d#191]
++- 'SubqueryAlias __auto_generated_subquery_name
+   +- 'Union false, false
+      :- 'Project ['team, 'cents, 'detail]
+      :  +- 'Join UsingJoin(LeftOuter, [resource])
+      :     :- 'SubqueryAlias __auto_generated_subquery_name
+      :     :  +- 'Project [*]
+      :     :     +- 'Filter isnotnull('resource)
+      :     :        +- 'UnresolvedRelation [bill_line], [], false
+      :     +- 'UnresolvedRelation [owner], [], false
+      +- 'Project [unresolvedalias(null), 'cents, 'detail]
+         +- 'Filter isnull('resource)
+            +- 'UnresolvedRelation [bill_line], [], false
+
+== Analyzed Logical Plan ==
+team: bigint, cents: bigint, d: string
+Aggregate [coalesce(team#4L, cast(-1 as bigint))], [coalesce(team#4L, cast(-1 as bigint)) AS team#189L, sum(cents#1L) AS cents#190L, min(detail#2) AS d#191]
++- SubqueryAlias __auto_generated_subquery_name
+   +- Union false, false
+      :- Project [team#4L, cents#1L, detail#2]
+      :  +- Project [resource#0L, cents#1L, detail#2, team#4L]
+      :     +- Join LeftOuter, (resource#0L = resource#3L)
+      :        :- SubqueryAlias __auto_generated_subquery_name
+      :        :  +- Project [resource#0L, cents#1L, detail#2]
+      :        :     +- Filter isnotnull(resource#0L)
+      :        :        +- SubqueryAlias bill_line
+      :        :           +- View (`bill_line`, [resource#0L, cents#1L, detail#2])
+      :        :              +- Relation [resource#0L,cents#1L,detail#2] parquet
+      :        +- SubqueryAlias owner
+      :           +- View (`owner`, [resource#3L, team#4L])
+      :              +- Relation [resource#3L,team#4L] parquet
+      +- Project [cast(NULL#195 as bigint) AS NULL#196L, cents#193L, detail#194]
+         +- Project [null AS NULL#195, cents#193L, detail#194]
+            +- Filter isnull(resource#192L)
+               +- SubqueryAlias bill_line
+                  +- View (`bill_line`, [resource#192L, cents#193L, detail#194])
+                     +- Relation [resource#192L,cents#193L,detail#194] parquet
+
+== Optimized Logical Plan ==
+Aggregate [_groupingexpression#199L], [_groupingexpression#199L AS team#189L, sum(cents#1L) AS cents#190L, min(detail#2) AS d#191]
++- Union false, false
+   :- Project [cents#1L, detail#2, coalesce(team#4L, -1) AS _groupingexpression#199L]
+   :  +- Join LeftOuter, (resource#0L = resource#3L)
+   :     :- Filter isnotnull(resource#0L)
+   :     :  +- Relation [resource#0L,cents#1L,detail#2] parquet
+   :     +- Filter isnotnull(resource#3L)
+   :        +- Relation [resource#3L,team#4L] parquet
+   +- Project [cents#193L, detail#194, -1 AS _groupingexpression#200L]
+      +- Filter isnull(resource#192L)
+         +- Relation [resource#192L,cents#193L,detail#194] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- SortAggregate(key=[_groupingexpression#199L], functions=[sum(cents#1L), min(detail#2)], output=[team#189L, cents#190L, d#191])
+   +- Sort [_groupingexpression#199L ASC NULLS FIRST], false, 0
+      +- Exchange hashpartitioning(_groupingexpression#199L, 8), ENSURE_REQUIREMENTS, [plan_id=2240]
+         +- SortAggregate(key=[_groupingexpression#199L], functions=[partial_sum(cents#1L), partial_min(detail#2)], output=[_groupingexpression#199L, sum#203L, min#204])
+            +- Sort [_groupingexpression#199L ASC NULLS FIRST], false, 0
+               +- Union
+                  :- Project [cents#1L, detail#2, coalesce(team#4L, -1) AS _groupingexpression#199L]
+                  :  +- SortMergeJoin [resource#0L], [resource#3L], LeftOuter
+                  :     :- Sort [resource#0L ASC NULLS FIRST], false, 0
+                  :     :  +- Exchange hashpartitioning(resource#0L, 8), ENSURE_REQUIREMENTS, [plan_id=2229]
+                  :     :     +- Filter isnotnull(resource#0L)
+                  :     :        +- FileScan parquet [resource#0L,cents#1L,detail#2] Batched: true, DataFilters: [isnotnull(resource#0L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_bill_line], PartitionFilters: [], PushedFilters: [IsNotNull(resource)], ReadSchema: struct<resource:bigint,cents:bigint,detail:string>
+                  :     +- Sort [resource#3L ASC NULLS FIRST], false, 0
+                  :        +- Exchange hashpartitioning(resource#3L, 8), ENSURE_REQUIREMENTS, [plan_id=2230]
+                  :           +- Filter isnotnull(resource#3L)
+                  :              +- FileScan parquet [resource#3L,team#4L] Batched: true, DataFilters: [isnotnull(resource#3L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_owner], PartitionFilters: [], PushedFilters: [IsNotNull(resource)], ReadSchema: struct<resource:bigint,team:bigint>
+                  +- Project [cents#193L, detail#194, -1 AS _groupingexpression#200L]
+                     +- Filter isnull(resource#192L)
+                        +- FileScan parquet [resource#192L,cents#193L,detail#194] Batched: true, DataFilters: [isnull(resource#192L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_bill_line], PartitionFilters: [], PushedFilters: [IsNull(resource)], ReadSchema: struct<resource:bigint,cents:bigint,detail:string>

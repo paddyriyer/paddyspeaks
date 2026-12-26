@@ -1,0 +1,118 @@
+== Physical Plan ==
+AdaptiveSparkPlan (22)
++- Project (21)
+   +- Filter (20)
+      +- Window (19)
+         +- Sort (18)
+            +- Exchange (17)
+               +- HashAggregate (16)
+                  +- Exchange (15)
+                     +- HashAggregate (14)
+                        +- Union (13)
+                           :- Project (6)
+                           :  +- Window (5)
+                           :     +- Sort (4)
+                           :        +- Exchange (3)
+                           :           +- Project (2)
+                           :              +- Scan parquet  (1)
+                           +- Project (12)
+                              +- BroadcastNestedLoopJoin Cross BuildRight (11)
+                                 :- Range (7)
+                                 +- BroadcastExchange (10)
+                                    +- Generate (9)
+                                       +- Scan OneRowRelation (8)
+
+
+(1) Scan parquet 
+Output [5]: [claim_id#6L, accident_year#7L, seq#8L, month#9L, reserve#10L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_claim_ev]
+ReadSchema: struct<claim_id:bigint,accident_year:bigint,seq:bigint,month:bigint,reserve:bigint>
+
+(2) Project
+Output [5]: [accident_year#7L, month#9L AS as_of#262L, reserve#10L, claim_id#6L, seq#8L]
+Input [5]: [claim_id#6L, accident_year#7L, seq#8L, month#9L, reserve#10L]
+
+(3) Exchange
+Input [5]: [accident_year#7L, as_of#262L, reserve#10L, claim_id#6L, seq#8L]
+Arguments: hashpartitioning(claim_id#6L, 8), ENSURE_REQUIREMENTS, [plan_id=2249]
+
+(4) Sort
+Input [5]: [accident_year#7L, as_of#262L, reserve#10L, claim_id#6L, seq#8L]
+Arguments: [claim_id#6L ASC NULLS FIRST, seq#8L ASC NULLS FIRST], false, 0
+
+(5) Window
+Input [5]: [accident_year#7L, as_of#262L, reserve#10L, claim_id#6L, seq#8L]
+Arguments: [lag(reserve#10L, -1, 0) windowspecdefinition(claim_id#6L, seq#8L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS _we0#271L], [claim_id#6L], [seq#8L ASC NULLS FIRST]
+
+(6) Project
+Output [3]: [accident_year#7L, as_of#262L, (reserve#10L - _we0#271L) AS change#263L]
+Input [6]: [accident_year#7L, as_of#262L, reserve#10L, claim_id#6L, seq#8L, _we0#271L]
+
+(7) Range
+Output [1]: [id#269L]
+Arguments: Range (0, 5, step=1)
+
+(8) Scan OneRowRelation
+Output: []
+
+(9) Generate
+Input: []
+Arguments: explode(org.apache.spark.sql.catalyst.expressions.UnsafeArrayData@15328849), false, [as_of#268]
+
+(10) BroadcastExchange
+Input [1]: [as_of#268]
+Arguments: IdentityBroadcastMode, [plan_id=2253]
+
+(11) BroadcastNestedLoopJoin
+Join type: Cross
+Join condition: None
+
+(12) Project
+Output [3]: [id#269L, cast(as_of#268 as bigint) AS as_of#272L, null AS NULL#273L]
+Input [2]: [id#269L, as_of#268]
+
+(13) Union
+
+(14) HashAggregate
+Input [3]: [accident_year#7L, as_of#262L, change#263L]
+Keys [2]: [accident_year#7L, as_of#262L]
+Functions [2]: [partial_sum(change#263L), partial_count(change#263L)]
+Aggregate Attributes [2]: [sum#280L, count#281L]
+Results [4]: [accident_year#7L, as_of#262L, sum#282L, count#283L]
+
+(15) Exchange
+Input [4]: [accident_year#7L, as_of#262L, sum#282L, count#283L]
+Arguments: hashpartitioning(accident_year#7L, as_of#262L, 8), ENSURE_REQUIREMENTS, [plan_id=2259]
+
+(16) HashAggregate
+Input [4]: [accident_year#7L, as_of#262L, sum#282L, count#283L]
+Keys [2]: [accident_year#7L, as_of#262L]
+Functions [2]: [sum(change#263L), count(change#263L)]
+Aggregate Attributes [2]: [sum(change#263L)#274L, count(change#263L)#275L]
+Results [4]: [accident_year#7L, as_of#262L, coalesce(sum(change#263L)#274L, 0) AS _w0#278L, count(change#263L)#275L AS _w1#279L]
+
+(17) Exchange
+Input [4]: [accident_year#7L, as_of#262L, _w0#278L, _w1#279L]
+Arguments: hashpartitioning(accident_year#7L, 8), ENSURE_REQUIREMENTS, [plan_id=2262]
+
+(18) Sort
+Input [4]: [accident_year#7L, as_of#262L, _w0#278L, _w1#279L]
+Arguments: [accident_year#7L ASC NULLS FIRST, as_of#262L ASC NULLS FIRST], false, 0
+
+(19) Window
+Input [4]: [accident_year#7L, as_of#262L, _w0#278L, _w1#279L]
+Arguments: [sum(_w0#278L) windowspecdefinition(accident_year#7L, as_of#262L ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS reserve#264L, sum(_w1#279L) windowspecdefinition(accident_year#7L, as_of#262L ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS n#265L], [accident_year#7L], [as_of#262L ASC NULLS FIRST]
+
+(20) Filter
+Input [6]: [accident_year#7L, as_of#262L, _w0#278L, _w1#279L, reserve#264L, n#265L]
+Condition : (isnotnull(n#265L) AND (n#265L > 0))
+
+(21) Project
+Output [3]: [accident_year#7L, as_of#262L, reserve#264L]
+Input [6]: [accident_year#7L, as_of#262L, _w0#278L, _w1#279L, reserve#264L, n#265L]
+
+(22) AdaptiveSparkPlan
+Output [3]: [accident_year#7L, as_of#262L, reserve#264L]
+Arguments: isFinalPlan=false
+

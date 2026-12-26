@@ -1,0 +1,93 @@
+== Physical Plan ==
+AdaptiveSparkPlan (14)
++- HashAggregate (13)
+   +- Exchange (12)
+      +- HashAggregate (11)
+         +- Project (10)
+            +- BroadcastHashJoin Inner BuildRight (9)
+               :- HashAggregate (5)
+               :  +- Exchange (4)
+               :     +- HashAggregate (3)
+               :        +- Filter (2)
+               :           +- Scan parquet  (1)
+               +- BroadcastExchange (8)
+                  +- Filter (7)
+                     +- Scan parquet  (6)
+
+
+(1) Scan parquet 
+Output [3]: [dept#7L, month#8L, cents#9L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_gl_line]
+PushedFilters: [IsNotNull(dept), IsNotNull(month)]
+ReadSchema: struct<dept:bigint,month:bigint,cents:bigint>
+
+(2) Filter
+Input [3]: [dept#7L, month#8L, cents#9L]
+Condition : (isnotnull(dept#7L) AND isnotnull(month#8L))
+
+(3) HashAggregate
+Input [3]: [dept#7L, month#8L, cents#9L]
+Keys [2]: [dept#7L, month#8L]
+Functions [1]: [partial_sum(cents#9L)]
+Aggregate Attributes [1]: [sum#196L]
+Results [3]: [dept#7L, month#8L, sum#197L]
+
+(4) Exchange
+Input [3]: [dept#7L, month#8L, sum#197L]
+Arguments: hashpartitioning(dept#7L, month#8L, 8), ENSURE_REQUIREMENTS, [plan_id=1967]
+
+(5) HashAggregate
+Input [3]: [dept#7L, month#8L, sum#197L]
+Keys [2]: [dept#7L, month#8L]
+Functions [1]: [sum(cents#9L)]
+Aggregate Attributes [1]: [sum(cents#9L)#189L]
+Results [3]: [dept#7L, month#8L, sum(cents#9L)#189L AS actual#186L]
+
+(6) Scan parquet 
+Output [3]: [dept#15L, month#16L, budget#17L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_gl_budget]
+PushedFilters: [IsNotNull(dept), IsNotNull(month)]
+ReadSchema: struct<dept:bigint,month:bigint,budget:bigint>
+
+(7) Filter
+Input [3]: [dept#15L, month#16L, budget#17L]
+Condition : (isnotnull(dept#15L) AND isnotnull(month#16L))
+
+(8) BroadcastExchange
+Input [3]: [dept#15L, month#16L, budget#17L]
+Arguments: HashedRelationBroadcastMode(List(input[0, bigint, false], input[1, bigint, false]),false), [plan_id=1970]
+
+(9) BroadcastHashJoin
+Left keys [2]: [dept#7L, month#8L]
+Right keys [2]: [dept#15L, month#16L]
+Join type: Inner
+Join condition: None
+
+(10) Project
+Output [3]: [dept#7L, actual#186L, budget#17L]
+Input [6]: [dept#7L, month#8L, actual#186L, dept#15L, month#16L, budget#17L]
+
+(11) HashAggregate
+Input [3]: [dept#7L, actual#186L, budget#17L]
+Keys [1]: [dept#7L]
+Functions [2]: [partial_sum(actual#186L), partial_sum(budget#17L)]
+Aggregate Attributes [2]: [sum#192L, sum#193L]
+Results [3]: [dept#7L, sum#194L, sum#195L]
+
+(12) Exchange
+Input [3]: [dept#7L, sum#194L, sum#195L]
+Arguments: hashpartitioning(dept#7L, 8), ENSURE_REQUIREMENTS, [plan_id=1975]
+
+(13) HashAggregate
+Input [3]: [dept#7L, sum#194L, sum#195L]
+Keys [1]: [dept#7L]
+Functions [2]: [sum(actual#186L), sum(budget#17L)]
+Aggregate Attributes [2]: [sum(actual#186L)#190L, sum(budget#17L)#191L]
+Results [3]: [dept#7L, sum(actual#186L)#190L AS actual#187L, sum(budget#17L)#191L AS budget#188L]
+
+(14) AdaptiveSparkPlan
+Output [3]: [dept#7L, actual#187L, budget#188L]
+Arguments: isFinalPlan=false
+

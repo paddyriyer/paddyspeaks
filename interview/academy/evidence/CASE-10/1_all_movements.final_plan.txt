@@ -1,0 +1,136 @@
+== Physical Plan ==
+AdaptiveSparkPlan (21)
++- == Final Plan ==
+   ResultQueryStage (13)
+   +- * HashAggregate (12)
+      +- ShuffleQueryStage (11), Statistics(sizeInBytes=128.0 B, rowCount=4)
+         +- Exchange (10)
+            +- * HashAggregate (9)
+               +- * HashAggregate (8)
+                  +- AQEShuffleRead (7), coalesced
+                     +- ShuffleQueryStage (6), Statistics(sizeInBytes=9.2 MiB, rowCount=4.00E+5)
+                        +- Exchange (5)
+                           +- * HashAggregate (4)
+                              +- * Project (3)
+                                 +- * ColumnarToRow (2)
+                                    +- Scan parquet  (1)
++- == Initial Plan ==
+   HashAggregate (20)
+   +- Exchange (19)
+      +- HashAggregate (18)
+         +- HashAggregate (17)
+            +- Exchange (16)
+               +- HashAggregate (15)
+                  +- Project (14)
+                     +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [3]: [item#4L, qty#5L, month#6]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_stock_move]
+ReadSchema: struct<item:bigint,qty:bigint>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [3]: [item#4L, qty#5L, month#6]
+
+(3) Project [codegen id : 1]
+Output [2]: [item#4L, qty#5L]
+Input [3]: [item#4L, qty#5L, month#6]
+
+(4) HashAggregate [codegen id : 1]
+Input [2]: [item#4L, qty#5L]
+Keys [1]: [item#4L]
+Functions [1]: [partial_sum(qty#5L)]
+Aggregate Attributes [1]: [sum#111L]
+Results [2]: [item#4L, sum#112L]
+
+(5) Exchange
+Input [2]: [item#4L, sum#112L]
+Arguments: hashpartitioning(item#4L, 8), ENSURE_REQUIREMENTS, [plan_id=501]
+
+(6) ShuffleQueryStage
+Output [2]: [item#4L, sum#112L]
+Arguments: 0
+
+(7) AQEShuffleRead
+Input [2]: [item#4L, sum#112L]
+Arguments: coalesced
+
+(8) HashAggregate [codegen id : 2]
+Input [2]: [item#4L, sum#112L]
+Keys [1]: [item#4L]
+Functions [1]: [sum(qty#5L)]
+Aggregate Attributes [1]: [sum(qty#5L)#100L]
+Results [2]: [sum(qty#5L)#100L AS qty#96L, (sum(qty#5L)#100L <= 0) AS _common_expr_7#104]
+
+(9) HashAggregate [codegen id : 2]
+Input [2]: [qty#96L, _common_expr_7#104]
+Keys: []
+Functions [3]: [partial_count(1), partial_sum(qty#96L), partial_count(if (NOT _common_expr_7#104) null else _common_expr_7#104)]
+Aggregate Attributes [3]: [count#105L, sum#106L, count#107L]
+Results [3]: [count#108L, sum#109L, count#110L]
+
+(10) Exchange
+Input [3]: [count#108L, sum#109L, count#110L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=538]
+
+(11) ShuffleQueryStage
+Output [3]: [count#108L, sum#109L, count#110L]
+Arguments: 1
+
+(12) HashAggregate [codegen id : 3]
+Input [3]: [count#108L, sum#109L, count#110L]
+Keys: []
+Functions [3]: [count(1), sum(qty#96L), count(if (NOT _common_expr_7#104) null else _common_expr_7#104)]
+Aggregate Attributes [3]: [count(1)#101L, sum(qty#96L)#102L, count(if (NOT _common_expr_7#104) null else _common_expr_7#104)#103L]
+Results [3]: [count(1)#101L AS items#97L, sum(qty#96L)#102L AS units#98L, count(if (NOT _common_expr_7#104) null else _common_expr_7#104)#103L AS empty#99L]
+
+(13) ResultQueryStage
+Output [3]: [items#97L, units#98L, empty#99L]
+Arguments: 2
+
+(14) Project
+Output [2]: [item#4L, qty#5L]
+Input [3]: [item#4L, qty#5L, month#6]
+
+(15) HashAggregate
+Input [2]: [item#4L, qty#5L]
+Keys [1]: [item#4L]
+Functions [1]: [partial_sum(qty#5L)]
+Aggregate Attributes [1]: [sum#111L]
+Results [2]: [item#4L, sum#112L]
+
+(16) Exchange
+Input [2]: [item#4L, sum#112L]
+Arguments: hashpartitioning(item#4L, 8), ENSURE_REQUIREMENTS, [plan_id=472]
+
+(17) HashAggregate
+Input [2]: [item#4L, sum#112L]
+Keys [1]: [item#4L]
+Functions [1]: [sum(qty#5L)]
+Aggregate Attributes [1]: [sum(qty#5L)#100L]
+Results [2]: [sum(qty#5L)#100L AS qty#96L, (sum(qty#5L)#100L <= 0) AS _common_expr_7#104]
+
+(18) HashAggregate
+Input [2]: [qty#96L, _common_expr_7#104]
+Keys: []
+Functions [3]: [partial_count(1), partial_sum(qty#96L), partial_count(if (NOT _common_expr_7#104) null else _common_expr_7#104)]
+Aggregate Attributes [3]: [count#105L, sum#106L, count#107L]
+Results [3]: [count#108L, sum#109L, count#110L]
+
+(19) Exchange
+Input [3]: [count#108L, sum#109L, count#110L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=476]
+
+(20) HashAggregate
+Input [3]: [count#108L, sum#109L, count#110L]
+Keys: []
+Functions [3]: [count(1), sum(qty#96L), count(if (NOT _common_expr_7#104) null else _common_expr_7#104)]
+Aggregate Attributes [3]: [count(1)#101L, sum(qty#96L)#102L, count(if (NOT _common_expr_7#104) null else _common_expr_7#104)#103L]
+Results [3]: [count(1)#101L AS items#97L, sum(qty#96L)#102L AS units#98L, count(if (NOT _common_expr_7#104) null else _common_expr_7#104)#103L AS empty#99L]
+
+(21) AdaptiveSparkPlan
+Output [3]: [items#97L, units#98L, empty#99L]
+Arguments: isFinalPlan=true
+

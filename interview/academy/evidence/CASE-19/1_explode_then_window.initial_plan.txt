@@ -1,0 +1,67 @@
+== Physical Plan ==
+AdaptiveSparkPlan (11)
++- HashAggregate (10)
+   +- Exchange (9)
+      +- HashAggregate (8)
+         +- Project (7)
+            +- Window (6)
+               +- Sort (5)
+                  +- Exchange (4)
+                     +- Generate (3)
+                        +- Filter (2)
+                           +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [3]: [booking_id#5L, cents#6L, legs#7]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_trip]
+PushedFilters: [IsNotNull(legs)]
+ReadSchema: struct<booking_id:bigint,cents:bigint,legs:array<struct<flight:int,km:bigint>>>
+
+(2) Filter
+Input [3]: [booking_id#5L, cents#6L, legs#7]
+Condition : ((size(legs#7, false) > 0) AND isnotnull(legs#7))
+
+(3) Generate
+Input [3]: [booking_id#5L, cents#6L, legs#7]
+Arguments: inline(legs#7), [booking_id#5L, cents#6L], false, [flight#96, km#97L]
+
+(4) Exchange
+Input [4]: [booking_id#5L, cents#6L, flight#96, km#97L]
+Arguments: hashpartitioning(booking_id#5L, 8), ENSURE_REQUIREMENTS, [plan_id=677]
+
+(5) Sort
+Input [4]: [booking_id#5L, cents#6L, flight#96, km#97L]
+Arguments: [booking_id#5L ASC NULLS FIRST], false, 0
+
+(6) Window
+Input [4]: [booking_id#5L, cents#6L, flight#96, km#97L]
+Arguments: [sum(km#97L) windowspecdefinition(booking_id#5L, specifiedwindowframe(RowFrame, unboundedpreceding$(), unboundedfollowing$())) AS total#92L], [booking_id#5L]
+
+(7) Project
+Output [4]: [cents#6L, flight#96, km#97L, total#92L]
+Input [5]: [booking_id#5L, cents#6L, flight#96, km#97L, total#92L]
+
+(8) HashAggregate
+Input [4]: [cents#6L, flight#96, km#97L, total#92L]
+Keys [1]: [flight#96]
+Functions [2]: [partial_count(1), partial_sum(((cents#6L * km#97L) div total#92L))]
+Aggregate Attributes [2]: [count#100L, sum#101L]
+Results [3]: [flight#96, count#102L, sum#103L]
+
+(9) Exchange
+Input [3]: [flight#96, count#102L, sum#103L]
+Arguments: hashpartitioning(flight#96, 8), ENSURE_REQUIREMENTS, [plan_id=683]
+
+(10) HashAggregate
+Input [3]: [flight#96, count#102L, sum#103L]
+Keys [1]: [flight#96]
+Functions [2]: [count(1), sum(((cents#6L * km#97L) div total#92L))]
+Aggregate Attributes [2]: [count(1)#95L, sum(((cents#6L * km#97L) div total#92L))#99L]
+Results [3]: [flight#96, count(1)#95L AS legs#93L, sum(((cents#6L * km#97L) div total#92L))#99L AS cents#94L]
+
+(11) AdaptiveSparkPlan
+Output [3]: [flight#96, legs#93L, cents#94L]
+Arguments: isFinalPlan=false
+

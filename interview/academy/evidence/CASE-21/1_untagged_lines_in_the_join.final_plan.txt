@@ -1,0 +1,206 @@
+== Physical Plan ==
+AdaptiveSparkPlan (36)
++- == Final Plan ==
+   ResultQueryStage (23)
+   +- SortAggregate (22)
+      +- * Sort (21)
+         +- AQEShuffleRead (20), coalesced
+            +- ShuffleQueryStage (19), Statistics(sizeInBytes=30.4 KiB, rowCount=324)
+               +- Exchange (18)
+                  +- SortAggregate (17)
+                     +- * Sort (16)
+                        +- * Project (15)
+                           +- * SortMergeJoin(skew=true) LeftOuter (14)
+                              :- * Sort (6)
+                              :  +- AQEShuffleRead (5), coalesced and skewed
+                              :     +- ShuffleQueryStage (4), Statistics(sizeInBytes=549.3 MiB, rowCount=6.00E+6)
+                              :        +- Exchange (3)
+                              :           +- * ColumnarToRow (2)
+                              :              +- Scan parquet  (1)
+                              +- * Sort (13)
+                                 +- AQEShuffleRead (12), coalesced
+                                    +- ShuffleQueryStage (11), Statistics(sizeInBytes=9.2 MiB, rowCount=4.00E+5)
+                                       +- Exchange (10)
+                                          +- * Filter (9)
+                                             +- * ColumnarToRow (8)
+                                                +- Scan parquet  (7)
++- == Initial Plan ==
+   SortAggregate (35)
+   +- Sort (34)
+      +- Exchange (33)
+         +- SortAggregate (32)
+            +- Sort (31)
+               +- Project (30)
+                  +- SortMergeJoin LeftOuter (29)
+                     :- Sort (25)
+                     :  +- Exchange (24)
+                     :     +- Scan parquet  (1)
+                     +- Sort (28)
+                        +- Exchange (27)
+                           +- Filter (26)
+                              +- Scan parquet  (7)
+
+
+(1) Scan parquet 
+Output [3]: [resource#0L, cents#1L, detail#2]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_bill_line]
+ReadSchema: struct<resource:bigint,cents:bigint,detail:string>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [3]: [resource#0L, cents#1L, detail#2]
+
+(3) Exchange
+Input [3]: [resource#0L, cents#1L, detail#2]
+Arguments: hashpartitioning(resource#0L, 8), ENSURE_REQUIREMENTS, [plan_id=876]
+
+(4) ShuffleQueryStage
+Output [3]: [resource#0L, cents#1L, detail#2]
+Arguments: 0
+
+(5) AQEShuffleRead
+Input [3]: [resource#0L, cents#1L, detail#2]
+Arguments: coalesced and skewed
+
+(6) Sort [codegen id : 3]
+Input [3]: [resource#0L, cents#1L, detail#2]
+Arguments: [resource#0L ASC NULLS FIRST], false, 0
+
+(7) Scan parquet 
+Output [2]: [resource#3L, team#4L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_owner]
+PushedFilters: [IsNotNull(resource)]
+ReadSchema: struct<resource:bigint,team:bigint>
+
+(8) ColumnarToRow [codegen id : 2]
+Input [2]: [resource#3L, team#4L]
+
+(9) Filter [codegen id : 2]
+Input [2]: [resource#3L, team#4L]
+Condition : isnotnull(resource#3L)
+
+(10) Exchange
+Input [2]: [resource#3L, team#4L]
+Arguments: hashpartitioning(resource#3L, 8), ENSURE_REQUIREMENTS, [plan_id=891]
+
+(11) ShuffleQueryStage
+Output [2]: [resource#3L, team#4L]
+Arguments: 1
+
+(12) AQEShuffleRead
+Input [2]: [resource#3L, team#4L]
+Arguments: coalesced
+
+(13) Sort [codegen id : 4]
+Input [2]: [resource#3L, team#4L]
+Arguments: [resource#3L ASC NULLS FIRST], false, 0
+
+(14) SortMergeJoin(skew=true) [codegen id : 5]
+Left keys [1]: [resource#0L]
+Right keys [1]: [resource#3L]
+Join type: LeftOuter
+Join condition: None
+
+(15) Project [codegen id : 5]
+Output [3]: [cents#1L, detail#2, coalesce(team#4L, -1) AS _groupingexpression#64L]
+Input [5]: [resource#0L, cents#1L, detail#2, resource#3L, team#4L]
+
+(16) Sort [codegen id : 5]
+Input [3]: [cents#1L, detail#2, _groupingexpression#64L]
+Arguments: [_groupingexpression#64L ASC NULLS FIRST], false, 0
+
+(17) SortAggregate
+Input [3]: [cents#1L, detail#2, _groupingexpression#64L]
+Keys [1]: [_groupingexpression#64L]
+Functions [2]: [partial_sum(cents#1L), partial_min(detail#2)]
+Aggregate Attributes [2]: [sum#65L, min#66]
+Results [3]: [_groupingexpression#64L, sum#67L, min#68]
+
+(18) Exchange
+Input [3]: [_groupingexpression#64L, sum#67L, min#68]
+Arguments: hashpartitioning(_groupingexpression#64L, 8), ENSURE_REQUIREMENTS, [plan_id=1034]
+
+(19) ShuffleQueryStage
+Output [3]: [_groupingexpression#64L, sum#67L, min#68]
+Arguments: 2
+
+(20) AQEShuffleRead
+Input [3]: [_groupingexpression#64L, sum#67L, min#68]
+Arguments: coalesced
+
+(21) Sort [codegen id : 6]
+Input [3]: [_groupingexpression#64L, sum#67L, min#68]
+Arguments: [_groupingexpression#64L ASC NULLS FIRST], false, 0
+
+(22) SortAggregate
+Input [3]: [_groupingexpression#64L, sum#67L, min#68]
+Keys [1]: [_groupingexpression#64L]
+Functions [2]: [sum(cents#1L), min(detail#2)]
+Aggregate Attributes [2]: [sum(cents#1L)#62L, min(detail#2)#63]
+Results [3]: [_groupingexpression#64L AS team#59L, sum(cents#1L)#62L AS cents#60L, min(detail#2)#63 AS d#61]
+
+(23) ResultQueryStage
+Output [3]: [team#59L, cents#60L, d#61]
+Arguments: 3
+
+(24) Exchange
+Input [3]: [resource#0L, cents#1L, detail#2]
+Arguments: hashpartitioning(resource#0L, 8), ENSURE_REQUIREMENTS, [plan_id=836]
+
+(25) Sort
+Input [3]: [resource#0L, cents#1L, detail#2]
+Arguments: [resource#0L ASC NULLS FIRST], false, 0
+
+(26) Filter
+Input [2]: [resource#3L, team#4L]
+Condition : isnotnull(resource#3L)
+
+(27) Exchange
+Input [2]: [resource#3L, team#4L]
+Arguments: hashpartitioning(resource#3L, 8), ENSURE_REQUIREMENTS, [plan_id=837]
+
+(28) Sort
+Input [2]: [resource#3L, team#4L]
+Arguments: [resource#3L ASC NULLS FIRST], false, 0
+
+(29) SortMergeJoin
+Left keys [1]: [resource#0L]
+Right keys [1]: [resource#3L]
+Join type: LeftOuter
+Join condition: None
+
+(30) Project
+Output [3]: [cents#1L, detail#2, coalesce(team#4L, -1) AS _groupingexpression#64L]
+Input [5]: [resource#0L, cents#1L, detail#2, resource#3L, team#4L]
+
+(31) Sort
+Input [3]: [cents#1L, detail#2, _groupingexpression#64L]
+Arguments: [_groupingexpression#64L ASC NULLS FIRST], false, 0
+
+(32) SortAggregate
+Input [3]: [cents#1L, detail#2, _groupingexpression#64L]
+Keys [1]: [_groupingexpression#64L]
+Functions [2]: [partial_sum(cents#1L), partial_min(detail#2)]
+Aggregate Attributes [2]: [sum#65L, min#66]
+Results [3]: [_groupingexpression#64L, sum#67L, min#68]
+
+(33) Exchange
+Input [3]: [_groupingexpression#64L, sum#67L, min#68]
+Arguments: hashpartitioning(_groupingexpression#64L, 8), ENSURE_REQUIREMENTS, [plan_id=846]
+
+(34) Sort
+Input [3]: [_groupingexpression#64L, sum#67L, min#68]
+Arguments: [_groupingexpression#64L ASC NULLS FIRST], false, 0
+
+(35) SortAggregate
+Input [3]: [_groupingexpression#64L, sum#67L, min#68]
+Keys [1]: [_groupingexpression#64L]
+Functions [2]: [sum(cents#1L), min(detail#2)]
+Aggregate Attributes [2]: [sum(cents#1L)#62L, min(detail#2)#63]
+Results [3]: [_groupingexpression#64L AS team#59L, sum(cents#1L)#62L AS cents#60L, min(detail#2)#63 AS d#61]
+
+(36) AdaptiveSparkPlan
+Output [3]: [team#59L, cents#60L, d#61]
+Arguments: isFinalPlan=true
+

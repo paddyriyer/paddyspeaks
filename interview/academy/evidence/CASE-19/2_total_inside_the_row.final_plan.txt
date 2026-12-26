@@ -1,0 +1,110 @@
+== Physical Plan ==
+AdaptiveSparkPlan (18)
++- == Final Plan ==
+   ResultQueryStage (11)
+   +- * HashAggregate (10)
+      +- AQEShuffleRead (9), coalesced
+         +- ShuffleQueryStage (8), Statistics(sizeInBytes=62.5 KiB, rowCount=2.00E+3)
+            +- Exchange (7)
+               +- * HashAggregate (6)
+                  +- * Project (5)
+                     +- * Generate (4)
+                        +- * Filter (3)
+                           +- * ColumnarToRow (2)
+                              +- Scan parquet  (1)
++- == Initial Plan ==
+   HashAggregate (17)
+   +- Exchange (16)
+      +- HashAggregate (15)
+         +- Project (14)
+            +- Generate (13)
+               +- Filter (12)
+                  +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [2]: [cents#6L, legs#7]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_trip]
+PushedFilters: [IsNotNull(legs)]
+ReadSchema: struct<cents:bigint,legs:array<struct<flight:int,km:bigint>>>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [2]: [cents#6L, legs#7]
+
+(3) Filter [codegen id : 1]
+Input [2]: [cents#6L, legs#7]
+Condition : ((size(legs#7, false) > 0) AND isnotnull(legs#7))
+
+(4) Generate [codegen id : 1]
+Input [2]: [cents#6L, legs#7]
+Arguments: inline(legs#7), [cents#6L, legs#7], false, [flight#167, km#168L]
+
+(5) Project [codegen id : 1]
+Output [4]: [cents#6L, aggregate(legs#7, 0, lambdafunction((lambda a#164L + lambda l#165.km), lambda a#164L, lambda l#165, false), lambdafunction(lambda id#166L, lambda id#166L, false)) AS total#160L, flight#167, km#168L]
+Input [4]: [cents#6L, legs#7, flight#167, km#168L]
+
+(6) HashAggregate [codegen id : 1]
+Input [4]: [cents#6L, total#160L, flight#167, km#168L]
+Keys [1]: [flight#167]
+Functions [2]: [partial_count(1), partial_sum(((cents#6L * km#168L) div total#160L))]
+Aggregate Attributes [2]: [count#170L, sum#171L]
+Results [3]: [flight#167, count#172L, sum#173L]
+
+(7) Exchange
+Input [3]: [flight#167, count#172L, sum#173L]
+Arguments: hashpartitioning(flight#167, 8), ENSURE_REQUIREMENTS, [plan_id=984]
+
+(8) ShuffleQueryStage
+Output [3]: [flight#167, count#172L, sum#173L]
+Arguments: 0
+
+(9) AQEShuffleRead
+Input [3]: [flight#167, count#172L, sum#173L]
+Arguments: coalesced
+
+(10) HashAggregate [codegen id : 2]
+Input [3]: [flight#167, count#172L, sum#173L]
+Keys [1]: [flight#167]
+Functions [2]: [count(1), sum(((cents#6L * km#168L) div total#160L))]
+Aggregate Attributes [2]: [count(1)#163L, sum(((cents#6L * km#168L) div total#160L))#169L]
+Results [3]: [flight#167, count(1)#163L AS legs#161L, sum(((cents#6L * km#168L) div total#160L))#169L AS cents#162L]
+
+(11) ResultQueryStage
+Output [3]: [flight#167, legs#161L, cents#162L]
+Arguments: 1
+
+(12) Filter
+Input [2]: [cents#6L, legs#7]
+Condition : ((size(legs#7, false) > 0) AND isnotnull(legs#7))
+
+(13) Generate
+Input [2]: [cents#6L, legs#7]
+Arguments: inline(legs#7), [cents#6L, legs#7], false, [flight#167, km#168L]
+
+(14) Project
+Output [4]: [cents#6L, aggregate(legs#7, 0, lambdafunction((lambda a#164L + lambda l#165.km), lambda a#164L, lambda l#165, false), lambdafunction(lambda id#166L, lambda id#166L, false)) AS total#160L, flight#167, km#168L]
+Input [4]: [cents#6L, legs#7, flight#167, km#168L]
+
+(15) HashAggregate
+Input [4]: [cents#6L, total#160L, flight#167, km#168L]
+Keys [1]: [flight#167]
+Functions [2]: [partial_count(1), partial_sum(((cents#6L * km#168L) div total#160L))]
+Aggregate Attributes [2]: [count#170L, sum#171L]
+Results [3]: [flight#167, count#172L, sum#173L]
+
+(16) Exchange
+Input [3]: [flight#167, count#172L, sum#173L]
+Arguments: hashpartitioning(flight#167, 8), ENSURE_REQUIREMENTS, [plan_id=956]
+
+(17) HashAggregate
+Input [3]: [flight#167, count#172L, sum#173L]
+Keys [1]: [flight#167]
+Functions [2]: [count(1), sum(((cents#6L * km#168L) div total#160L))]
+Aggregate Attributes [2]: [count(1)#163L, sum(((cents#6L * km#168L) div total#160L))#169L]
+Results [3]: [flight#167, count(1)#163L AS legs#161L, sum(((cents#6L * km#168L) div total#160L))#169L AS cents#162L]
+
+(18) AdaptiveSparkPlan
+Output [3]: [flight#167, legs#161L, cents#162L]
+Arguments: isFinalPlan=true
+

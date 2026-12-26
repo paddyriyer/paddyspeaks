@@ -1,0 +1,69 @@
+== Parsed Logical Plan ==
+'Aggregate [unresolvedordinal(1)], [('sensor % 10) AS grp#149, 'sum('v) AS area#150, 'count('v) AS known#151]
++- 'SubqueryAlias __auto_generated_subquery_name
+   +- 'WithWindowDefinition [w=windowspecdefinition('g.sensor, 'g.m ASC NULLS FIRST, unspecifiedframe$())], false
+      +- 'Project ['g.sensor, 'g.m, CASE WHEN (('g.m - unresolvedwindowexpression('last_value('r.m, true), WindowSpecReference(w))) < 60) THEN unresolvedwindowexpression('last_value('temp, true), WindowSpecReference(w)) END AS v#148]
+         +- 'Join LeftOuter, (('r.sensor = 'g.sensor) AND ('r.m = 'g.m))
+            :- 'SubqueryAlias g
+            :  +- 'Project ['sensor, 'explode('sequence(0, 9999)) AS m#147]
+            :     +- 'SubqueryAlias __auto_generated_subquery_name
+            :        +- 'Distinct
+            :           +- 'Project ['sensor]
+            :              +- 'UnresolvedRelation [sensor_read], [], false
+            +- 'SubqueryAlias r
+               +- 'UnresolvedRelation [sensor_read], [], false
+
+== Analyzed Logical Plan ==
+grp: bigint, area: bigint, known: bigint
+Aggregate [(sensor#4L % cast(10 as bigint))], [(sensor#4L % cast(10 as bigint)) AS grp#149L, sum(v#148L) AS area#150L, count(v#148L) AS known#151L]
++- SubqueryAlias __auto_generated_subquery_name
+   +- Project [sensor#4L, m#155, v#148L]
+      +- Project [sensor#4L, m#155, m#153L, temp#154L, _we0#158L, _we1#159L, CASE WHEN ((cast(m#155 as bigint) - _we0#158L) < cast(60 as bigint)) THEN _we1#159L END AS v#148L]
+         +- Window [last_value(m#153L, true) windowspecdefinition(sensor#4L, m#155 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS _we0#158L, last_value(temp#154L, true) windowspecdefinition(sensor#4L, m#155 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS _we1#159L], [sensor#4L], [m#155 ASC NULLS FIRST]
+            +- Project [sensor#4L, m#155, m#153L, temp#154L]
+               +- Join LeftOuter, ((sensor#152L = sensor#4L) AND (m#153L = cast(m#155 as bigint)))
+                  :- SubqueryAlias g
+                  :  +- Project [sensor#4L, m#155]
+                  :     +- Generate explode(sequence(0, 9999, None, Some(UTC))), false, [m#155]
+                  :        +- SubqueryAlias __auto_generated_subquery_name
+                  :           +- Distinct
+                  :              +- Project [sensor#4L]
+                  :                 +- SubqueryAlias sensor_read
+                  :                    +- View (`sensor_read`, [sensor#4L, m#5L, temp#6L])
+                  :                       +- Relation [sensor#4L,m#5L,temp#6L] parquet
+                  +- SubqueryAlias r
+                     +- SubqueryAlias sensor_read
+                        +- View (`sensor_read`, [sensor#152L, m#153L, temp#154L])
+                           +- Relation [sensor#152L,m#153L,temp#154L] parquet
+
+== Optimized Logical Plan ==
+Aggregate [_groupingexpression#162L], [_groupingexpression#162L AS grp#149L, sum(v#148L) AS area#150L, count(v#148L) AS known#151L]
++- Project [CASE WHEN ((cast(m#155 as bigint) - _we0#158L) < 60) THEN _we1#159L END AS v#148L, (sensor#4L % 10) AS _groupingexpression#162L]
+   +- Window [last_value(m#153L, true) windowspecdefinition(sensor#4L, m#155 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS _we0#158L, last_value(temp#154L, true) windowspecdefinition(sensor#4L, m#155 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS _we1#159L], [sensor#4L], [m#155 ASC NULLS FIRST]
+      +- Project [sensor#4L, m#155, m#153L, temp#154L]
+         +- Join LeftOuter, ((sensor#152L = sensor#4L) AND (m#153L = cast(m#155 as bigint)))
+            :- Generate explode(org.apache.spark.sql.catalyst.expressions.UnsafeArrayData@9eb37223), false, [m#155]
+            :  +- Aggregate [sensor#4L], [sensor#4L]
+            :     +- Project [sensor#4L]
+            :        +- Relation [sensor#4L,m#5L,temp#6L] parquet
+            +- Filter (isnotnull(sensor#152L) AND isnotnull(m#153L))
+               +- Relation [sensor#152L,m#153L,temp#154L] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[_groupingexpression#162L], functions=[sum(v#148L), count(v#148L)], output=[grp#149L, area#150L, known#151L])
+   +- Exchange hashpartitioning(_groupingexpression#162L, 8), ENSURE_REQUIREMENTS, [plan_id=1311]
+      +- HashAggregate(keys=[_groupingexpression#162L], functions=[partial_sum(v#148L), partial_count(v#148L)], output=[_groupingexpression#162L, sum#165L, count#166L])
+         +- Project [CASE WHEN ((cast(m#155 as bigint) - _we0#158L) < 60) THEN _we1#159L END AS v#148L, (sensor#4L % 10) AS _groupingexpression#162L]
+            +- Window [last_value(m#153L, true) windowspecdefinition(sensor#4L, m#155 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS _we0#158L, last_value(temp#154L, true) windowspecdefinition(sensor#4L, m#155 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS _we1#159L], [sensor#4L], [m#155 ASC NULLS FIRST]
+               +- Sort [sensor#4L ASC NULLS FIRST, m#155 ASC NULLS FIRST], false, 0
+                  +- Project [sensor#4L, m#155, m#153L, temp#154L]
+                     +- BroadcastHashJoin [sensor#4L, cast(m#155 as bigint)], [sensor#152L, m#153L], LeftOuter, BuildRight, false, false
+                        :- Generate explode(org.apache.spark.sql.catalyst.expressions.UnsafeArrayData@9eb37223), [sensor#4L], false, [m#155]
+                        :  +- HashAggregate(keys=[sensor#4L], functions=[], output=[sensor#4L])
+                        :     +- Exchange hashpartitioning(sensor#4L, 8), ENSURE_REQUIREMENTS, [plan_id=1298]
+                        :        +- HashAggregate(keys=[sensor#4L], functions=[], output=[sensor#4L])
+                        :           +- FileScan parquet [sensor#4L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_sensor_read], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<sensor:bigint>
+                        +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, bigint, false], input[1, bigint, false]),false), [plan_id=1302]
+                           +- Filter (isnotnull(sensor#152L) AND isnotnull(m#153L))
+                              +- FileScan parquet [sensor#152L,m#153L,temp#154L] Batched: true, DataFilters: [isnotnull(sensor#152L), isnotnull(m#153L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_sensor_read], PartitionFilters: [], PushedFilters: [IsNotNull(sensor), IsNotNull(m)], ReadSchema: struct<sensor:bigint,m:bigint,temp:bigint>
