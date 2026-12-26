@@ -194,6 +194,86 @@ def iot():
         {"Readings": 500_000, "Sensors": 5_000, "Minutes": 10_000})
 
 
+def retail():
+    for ch, n in (("web", 2_000_000), ("store", 1_500_000), ("app", 500_000)):
+        table(f"sale_{ch}", lambda: spark.range(n).select(F.lit(ch).alias("channel"), F.col("id").alias("sale_id"), (h("id", 1) % 365).alias("day"), (h("id", 2) % 9_000).cast("bigint").alias("cents"), F.sha2(F.col("id").cast("string"), 256).alias("receipt")))
+    out = lambda u: "select channel, day, count(*) n, sum(cents) cents from (" + f" {u} ".join(f"select * from sale_{c}" for c in ("web", "store", "app")) + ") group by channel, day"
+    compare("CASE-01", {"1_union": out("union"), "2_union_all": out("union all")}, {"Sales": 4_000_000})
+
+
+def patients():
+    table("patient", lambda: spark.range(3_000_000).select(F.col("id").alias("patient_id"), (h("id", 1) % 3_000).alias("zip"), (h("id", 2) % 90).alias("age"), (h("id", 3) % 2).alias("sex"), F.sha2(F.col("id").cast("string"), 256).alias("detail")))
+    out = "select count(*) patients, count(distinct zip) zips, max(detail) last from {} where n < 5"
+    compare("CASE-07", {"1_window_over_all_rows": out.format("(select *, count(*) over (partition by zip, age, sex) n from patient)"),
+        "2_count_groups_then_join": "with g as (select zip, age, sex, count(*) n from patient group by zip, age, sex having count(*) < 5) select count(*) patients, count(distinct zip) zips, max(detail) last from (select /*+ broadcast(g) */ patient.* from patient join g using (zip, age, sex))"}, {"Patients": 3_000_000})
+
+
+def units():
+    table("unit_test", lambda: spark.range(5_000_000).select(F.floor(F.col("id") / 5).alias("unit"), (F.floor(F.col("id") / 5) % 40).alias("station"), (F.col("id") % 5).alias("attempt"), (h("id", 1) % 3 > 0).alias("passed")))
+    out = "select station, count(*) units, count_if(first_ok) first_ok, count_if(final_ok) final_ok from {} group by station"
+    compare("CASE-09", {
+        "1_two_row_numbers": out.format("(select f.unit, f.station, f.passed first_ok, l.passed final_ok from (select *, row_number() over (partition by unit, station order by attempt) rn from unit_test) f join (select *, row_number() over (partition by unit, station order by attempt desc) rn from unit_test) l on f.unit = l.unit and f.station = l.station where f.rn = 1 and l.rn = 1)"),
+        "2_min_by_and_max_by": out.format("(select unit, station, min_by(passed, attempt) first_ok, max_by(passed, attempt) final_ok from unit_test group by unit, station)")}, {"Tests": 5_000_000, "Units": 1_000_000})
+
+
+def players():
+    table("game_event", lambda: spark.range(5_000_000).select((h("id", 1) * 7 % 200_000).alias("player"), (F.pow(h("id", 2) / 1_000_000, 2) * 60).cast("int").alias("day"), h("id", 3).alias("payload")))
+    table("game_install", lambda: spark.range(200_000).select(F.col("id").alias("player"), (h("id", 4) % 30).alias("installed")))
+    n = "(1), (2), (3), (4), (5), (6), (7), (14), (28)"
+    compare("CASE-11", {
+        "1_join_all_events_per_day_n": f"select n, count(distinct i.player) back from game_install i join (values {n}) d(n) join game_event e on e.player = i.player and e.day = i.installed + n group by n",
+        "2_one_bitmap_per_player": f"select n, count_if(getbit(days, installed + n) = 1) back from (select player, bit_or(shiftleft(1L, day)) days from game_event group by player) join game_install using (player) join (values {n}) d(n) group by n"}, {"Events": 5_000_000, "Players": 200_000})
+
+
+def devices():
+    table("app_event", lambda: spark.range(3_000_000).select(F.col("id"), F.when(F.col("id") % 100 == 0, h("id", 1) % 5).otherwise(h("id", 1) % 60_000 + 10).alias("device"), F.col("id").alias("ts"), F.when(h("id", 2) % 10 == 0, h("id", 3) % 500_000).alias("member")))
+    out = "select count(*) events, count(person) assigned, count(distinct person) people from "
+    compare("CASE-12", {
+        "1_join_all_earlier_logins": out + "(select e.id, max_by(l.member, l.ts) person from app_event e left join (select device, ts, member from app_event where member is not null) l on l.device = e.device and l.ts <= e.ts group by e.id)",
+        "2_last_value_in_order": out + "(select last_value(member, true) over (partition by device order by ts) person from app_event)"}, {"Events": 3_000_000, "Devices": 60_005})
+
+
+def identities():
+    table("identity", lambda: spark.range(1_000_000).select(F.col("id").alias("rec"), F.when(F.col("id") % 250 == 0, F.lit("shared@x.org")).otherwise(F.concat((h("id", 1) % 400_000).cast("string"), F.lit("@x.org"))).alias("email")))
+    out = "select count(*) records, count(distinct root) people, sum(root) check_sum from "
+    compare("CASE-15", {"1_all_pairs": out + "(select a.rec, min(b.rec) root from identity a join identity b using (email) group by a.rec)",
+        "2_everyone_to_the_first": out + "(select rec, root from identity join (select email, min(rec) root from identity group by email) using (email))"}, {"Records": 1_000_000, "Records with the shared address": 4_000})
+
+
+def invoices():
+    table("bill", lambda: spark.range(400_000).select(F.col("id").alias("bill_id"), (h("id", 1) % 400).alias("supplier"), (h("id", 2) * 3 % 2_000_000).cast("bigint").alias("cents"), (h("id", 3) % 365).alias("day")))
+    out = "select count(*) pairs, sum(a.cents) cents from bill a join {} on a.supplier = b.supplier and {} a.bill_id < b.bill_id and abs(a.day - b.day) <= 30 {}"
+    compare("CASE-17", {"1_same_supplier_then_compare": out.format("bill b", "", "and abs(a.cents - b.cents) <= 1"),
+        "2_possible_amounts_as_a_key": out.format("(select bill_id, supplier, day, explode(array(cents - 1, cents, cents + 1)) key from bill) b", "a.cents = b.key and", "")}, {"Invoices": 400_000, "Suppliers": 400})
+
+
+def people():
+    table("hr_job", lambda: spark.range(3_000_000).select(F.col("id").alias("job"), (h("id", 1) % 200).alias("dept"), (h("id", 2) % 1_400).alias("a"), (h("id", 2) % 1_400 + 30 + h("id", 3) % 1_000).alias("b")))
+    ends = [1_000 + 30 * i for i in range(24)]
+    compare("CASE-23", {"1_one_query_per_month": " union all ".join(f"select {d} day, dept, count(*) n from hr_job where a <= {d} and b > {d} group by dept" for d in ends),
+        "2_one_query_with_all_months": "select day, dept, count(*) n from hr_job join (values " + ", ".join(f"({d})" for d in ends) + ") m(day) on a <= day and b > day group by day, dept"}, {"Jobs": 3_000_000, "Month ends": 24})
+
+
+def chunks():
+    table("chunk", lambda: spark.range(50_000).select(F.col("id").alias("chunk_id"), F.expr("concat_ws(' ', transform(sequence(1, 30), i -> sha2(concat(id, '-', i), 256)))").alias("body")))
+    table("search_hit", lambda: spark.range(1_000_000).select(F.floor(F.col("id") / 50).alias("q"), (h("id", 1) % 50_000).alias("chunk_id"), (h("id", 2) * 1_000 + F.col("id") % 50).alias("score")))
+    out = "select count(*) n, sum(length(body)) chars, sum(crc32(body)) crc from "
+    compare("CASE-24", {"1_text_joined_first": out + "(select body, row_number() over (partition by q order by score desc) rn from search_hit join chunk using (chunk_id)) where rn <= 3",
+        "2_text_joined_last": out + "(select chunk_id from (select chunk_id, row_number() over (partition by q order by score desc) rn from search_hit) where rn <= 3) join chunk using (chunk_id)"}, {"Hits": 1_000_000, "Questions": 20_000, "Text of one chunk, characters": 1_949})
+
+
+def rewrite():
+    table("legacy", lambda: spark.range(3_000_000).select(F.col("id"), (h("id", 1) % 90_000).cast("bigint").alias("cents"), F.expr("elt(cast(pmod(xxhash64(id, 9), 4) as int) + 1, ' de', 'FR ', 'us', '')").alias("country")))
+    def fee(cents, country):
+        c = (country or "").strip().upper()
+        if c == "": return 0
+        return cents * 19 // 100 if c == "DE" else cents * 20 // 100 if c == "FR" else 0
+    spark.udf.register("legacy_fee", fee, "bigint")
+    compare("CASE-25", {"1_function_copied_as_python": "select upper(trim(country)) c, count(*) n, sum(legacy_fee(cents, country)) fee from legacy group by 1",
+        "2_written_as_sql": "select upper(trim(country)) c, count(*) n, sum(case upper(trim(country)) when 'DE' then cents * 19 div 100 when 'FR' then cents * 20 div 100 else 0L end) fee from legacy group by 1"}, {"Rows": 3_000_000})
+
+
 ALL = {"CASE-02": saas, "CASE-03": ads, "CASE-05": bank, "CASE-13": fraud, "CASE-18": play,
-       "CASE-04": market, "CASE-06": claims, "CASE-08": parcels, "CASE-10": stock, "CASE-14": recon, "CASE-16": opps, "CASE-19": trips, "CASE-20": budget, "CASE-21": cloud, "CASE-22": iot}
+       "CASE-04": market, "CASE-06": claims, "CASE-08": parcels, "CASE-10": stock, "CASE-14": recon, "CASE-16": opps, "CASE-19": trips, "CASE-20": budget, "CASE-21": cloud, "CASE-22": iot,
+       "CASE-01": retail, "CASE-07": patients, "CASE-09": units, "CASE-11": players, "CASE-12": devices, "CASE-15": identities, "CASE-17": invoices, "CASE-23": people, "CASE-24": chunks, "CASE-25": rewrite}
 for c in sys.argv[1:] or ALL: ALL[c]()

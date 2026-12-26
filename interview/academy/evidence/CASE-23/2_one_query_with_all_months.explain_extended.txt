@@ -1,0 +1,39 @@
+== Parsed Logical Plan ==
+'Aggregate ['day, 'dept], ['day, 'dept, 'count(1) AS n#1518]
++- 'Join Inner, (('a <= 'day) AND ('b > 'day))
+   :- 'UnresolvedRelation [hr_job], [], false
+   +- 'SubqueryAlias m
+      +- 'UnresolvedSubqueryColumnAliases [day]
+         +- LocalRelation [col1#1517]
+
+== Analyzed Logical Plan ==
+day: int, dept: bigint, n: bigint
+Aggregate [day#1520, dept#6L], [day#1520, dept#6L, count(1) AS n#1518L]
++- Join Inner, ((a#7L <= cast(day#1520 as bigint)) AND (b#8L > cast(day#1520 as bigint)))
+   :- SubqueryAlias hr_job
+   :  +- View (`hr_job`, [job#5L, dept#6L, a#7L, b#8L])
+   :     +- Relation [job#5L,dept#6L,a#7L,b#8L] parquet
+   +- SubqueryAlias m
+      +- Project [col1#1517 AS day#1520]
+         +- LocalRelation [col1#1517]
+
+== Optimized Logical Plan ==
+Aggregate [day#1520, dept#6L], [day#1520, dept#6L, count(1) AS n#1518L]
++- Project [dept#6L, day#1520]
+   +- Join Inner, ((a#7L <= cast(day#1520 as bigint)) AND (b#8L > cast(day#1520 as bigint)))
+      :- Project [dept#6L, a#7L, b#8L]
+      :  +- Filter (isnotnull(a#7L) AND isnotnull(b#8L))
+      :     +- Relation [job#5L,dept#6L,a#7L,b#8L] parquet
+      +- LocalRelation [day#1520]
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[day#1520, dept#6L], functions=[count(1)], output=[day#1520, dept#6L, n#1518L])
+   +- Exchange hashpartitioning(day#1520, dept#6L, 8), ENSURE_REQUIREMENTS, [plan_id=14584]
+      +- HashAggregate(keys=[day#1520, dept#6L], functions=[partial_count(1)], output=[day#1520, dept#6L, count#1522L])
+         +- Project [dept#6L, day#1520]
+            +- BroadcastNestedLoopJoin BuildRight, Inner, ((a#7L <= cast(day#1520 as bigint)) AND (b#8L > cast(day#1520 as bigint)))
+               :- Filter (isnotnull(a#7L) AND isnotnull(b#8L))
+               :  +- FileScan parquet [dept#6L,a#7L,b#8L] Batched: true, DataFilters: [isnotnull(a#7L), isnotnull(b#8L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_hr_job], PartitionFilters: [], PushedFilters: [IsNotNull(a), IsNotNull(b)], ReadSchema: struct<dept:bigint,a:bigint,b:bigint>
+               +- BroadcastExchange IdentityBroadcastMode, [plan_id=14579]
+                  +- LocalTableScan [day#1520]

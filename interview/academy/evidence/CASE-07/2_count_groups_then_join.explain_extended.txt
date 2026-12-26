@@ -1,0 +1,72 @@
+== Parsed Logical Plan ==
+CTE [g]
+:  +- 'SubqueryAlias g
+:     +- 'UnresolvedHaving ('count(1) < 5)
+:        +- 'Aggregate ['zip, 'age, 'sex], ['zip, 'age, 'sex, 'count(1) AS n#381]
+:           +- 'UnresolvedRelation [patient], [], false
++- 'Project ['count(1) AS patients#378, 'count(distinct 'zip) AS zips#379, 'max('detail) AS last#380]
+   +- 'SubqueryAlias __auto_generated_subquery_name
+      +- 'UnresolvedHint broadcast, ['g]
+         +- 'Project [patient.*]
+            +- 'Join UsingJoin(Inner, [zip, age, sex])
+               :- 'UnresolvedRelation [patient], [], false
+               +- 'UnresolvedRelation [g], [], false
+
+== Analyzed Logical Plan ==
+patients: bigint, zips: bigint, last: string
+WithCTE
+:- CTERelationDef 4, false
+:  +- SubqueryAlias g
+:     +- Filter (n#381L < cast(5 as bigint))
+:        +- Aggregate [zip#7L, age#8L, sex#9L], [zip#7L, age#8L, sex#9L, count(1) AS n#381L]
+:           +- SubqueryAlias patient
+:              +- View (`patient`, [patient_id#6L, zip#7L, age#8L, sex#9L, detail#10])
+:                 +- Relation [patient_id#6L,zip#7L,age#8L,sex#9L,detail#10] parquet
++- Aggregate [count(1) AS patients#378L, count(distinct zip#383L) AS zips#379L, max(detail#386) AS last#380]
+   +- SubqueryAlias __auto_generated_subquery_name
+      +- Project [zip#383L, age#384L, sex#385L, patient_id#382L, detail#386]
+         +- Project [zip#383L, age#384L, sex#385L, patient_id#382L, detail#386, n#381L]
+            +- Join Inner, (((zip#383L = zip#7L) AND (age#384L = age#8L)) AND (sex#385L = sex#9L))
+               :- SubqueryAlias patient
+               :  +- View (`patient`, [patient_id#382L, zip#383L, age#384L, sex#385L, detail#386])
+               :     +- Relation [patient_id#382L,zip#383L,age#384L,sex#385L,detail#386] parquet
+               +- ResolvedHint (strategy=broadcast)
+                  +- SubqueryAlias g
+                     +- CTERelationRef 4, true, [zip#7L, age#8L, sex#9L, n#381L], false, false
+
+== Optimized Logical Plan ==
+Aggregate [count(1) AS patients#378L, count(distinct zip#383L) AS zips#379L, max(detail#386) AS last#380]
++- Project [zip#383L, detail#386]
+   +- Join Inner, (((zip#383L = zip#7L) AND (age#384L = age#8L)) AND (sex#385L = sex#9L)), rightHint=(strategy=broadcast)
+      :- Project [zip#383L, age#384L, sex#385L, detail#386]
+      :  +- Filter ((isnotnull(zip#383L) AND isnotnull(age#384L)) AND isnotnull(sex#385L))
+      :     +- Relation [patient_id#382L,zip#383L,age#384L,sex#385L,detail#386] parquet
+      +- Project [zip#7L, age#8L, sex#9L]
+         +- Filter (n#381L < 5)
+            +- Aggregate [zip#7L, age#8L, sex#9L], [zip#7L, age#8L, sex#9L, count(1) AS n#381L]
+               +- Project [zip#7L, age#8L, sex#9L]
+                  +- Filter ((isnotnull(zip#7L) AND isnotnull(age#8L)) AND isnotnull(sex#9L))
+                     +- Relation [patient_id#6L,zip#7L,age#8L,sex#9L,detail#10] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- SortAggregate(key=[], functions=[count(1), max(detail#386), count(distinct zip#383L)], output=[patients#378L, zips#379L, last#380])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=2321]
+      +- SortAggregate(key=[], functions=[merge_count(1), merge_max(detail#386), partial_count(distinct zip#383L)], output=[count#393L, max#395, count#398L])
+         +- SortAggregate(key=[zip#383L], functions=[merge_count(1), merge_max(detail#386)], output=[zip#383L, count#393L, max#395])
+            +- Sort [zip#383L ASC NULLS FIRST], false, 0
+               +- Exchange hashpartitioning(zip#383L, 8), ENSURE_REQUIREMENTS, [plan_id=2316]
+                  +- SortAggregate(key=[zip#383L], functions=[partial_count(1), partial_max(detail#386)], output=[zip#383L, count#393L, max#395])
+                     +- Sort [zip#383L ASC NULLS FIRST], false, 0
+                        +- Project [zip#383L, detail#386]
+                           +- BroadcastHashJoin [zip#383L, age#384L, sex#385L], [zip#7L, age#8L, sex#9L], Inner, BuildRight, false, false
+                              :- Filter ((isnotnull(zip#383L) AND isnotnull(age#384L)) AND isnotnull(sex#385L))
+                              :  +- FileScan parquet [zip#383L,age#384L,sex#385L,detail#386] Batched: true, DataFilters: [isnotnull(zip#383L), isnotnull(age#384L), isnotnull(sex#385L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_patient], PartitionFilters: [], PushedFilters: [IsNotNull(zip), IsNotNull(age), IsNotNull(sex)], ReadSchema: struct<zip:bigint,age:bigint,sex:bigint,detail:string>
+                              +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, bigint, true], input[1, bigint, true], input[2, bigint, true]),false), [plan_id=2309]
+                                 +- Project [zip#7L, age#8L, sex#9L]
+                                    +- Filter (n#381L < 5)
+                                       +- HashAggregate(keys=[zip#7L, age#8L, sex#9L], functions=[count(1)], output=[zip#7L, age#8L, sex#9L, n#381L])
+                                          +- Exchange hashpartitioning(zip#7L, age#8L, sex#9L, 8), ENSURE_REQUIREMENTS, [plan_id=2304]
+                                             +- HashAggregate(keys=[zip#7L, age#8L, sex#9L], functions=[partial_count(1)], output=[zip#7L, age#8L, sex#9L, count#401L])
+                                                +- Filter ((isnotnull(zip#7L) AND isnotnull(age#8L)) AND isnotnull(sex#9L))
+                                                   +- FileScan parquet [zip#7L,age#8L,sex#9L] Batched: true, DataFilters: [isnotnull(zip#7L), isnotnull(age#8L), isnotnull(sex#9L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_patient], PartitionFilters: [], PushedFilters: [IsNotNull(zip), IsNotNull(age), IsNotNull(sex)], ReadSchema: struct<zip:bigint,age:bigint,sex:bigint>

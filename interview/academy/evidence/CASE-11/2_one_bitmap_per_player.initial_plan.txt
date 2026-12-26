@@ -1,0 +1,113 @@
+== Physical Plan ==
+AdaptiveSparkPlan (18)
++- HashAggregate (17)
+   +- Exchange (16)
+      +- HashAggregate (15)
+         +- Project (14)
+            +- BroadcastNestedLoopJoin Inner BuildRight (13)
+               :- Project (10)
+               :  +- BroadcastHashJoin Inner BuildRight (9)
+               :     :- HashAggregate (5)
+               :     :  +- Exchange (4)
+               :     :     +- HashAggregate (3)
+               :     :        +- Filter (2)
+               :     :           +- Scan parquet  (1)
+               :     +- BroadcastExchange (8)
+               :        +- Filter (7)
+               :           +- Scan parquet  (6)
+               +- BroadcastExchange (12)
+                  +- LocalTableScan (11)
+
+
+(1) Scan parquet 
+Output [2]: [player#4L, day#5]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_game_event]
+PushedFilters: [IsNotNull(player)]
+ReadSchema: struct<player:bigint,day:int>
+
+(2) Filter
+Input [2]: [player#4L, day#5]
+Condition : isnotnull(player#4L)
+
+(3) HashAggregate
+Input [2]: [player#4L, day#5]
+Keys [1]: [player#4L]
+Functions [1]: [partial_bit_or(shiftleft(1, day#5))]
+Aggregate Attributes [1]: [bit_or#167L]
+Results [2]: [player#4L, bit_or#168L]
+
+(4) Exchange
+Input [2]: [player#4L, bit_or#168L]
+Arguments: hashpartitioning(player#4L, 8), ENSURE_REQUIREMENTS, [plan_id=2557]
+
+(5) HashAggregate
+Input [2]: [player#4L, bit_or#168L]
+Keys [1]: [player#4L]
+Functions [1]: [bit_or(shiftleft(1, day#5))]
+Aggregate Attributes [1]: [bit_or(shiftleft(1, day#5))#161L]
+Results [2]: [player#4L, bit_or(shiftleft(1, day#5))#161L AS days#158L]
+
+(6) Scan parquet 
+Output [2]: [player#10L, installed#11L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_game_install]
+PushedFilters: [IsNotNull(player)]
+ReadSchema: struct<player:bigint,installed:bigint>
+
+(7) Filter
+Input [2]: [player#10L, installed#11L]
+Condition : isnotnull(player#10L)
+
+(8) BroadcastExchange
+Input [2]: [player#10L, installed#11L]
+Arguments: HashedRelationBroadcastMode(List(input[0, bigint, false]),false), [plan_id=2560]
+
+(9) BroadcastHashJoin
+Left keys [1]: [player#4L]
+Right keys [1]: [player#10L]
+Join type: Inner
+Join condition: None
+
+(10) Project
+Output [2]: [days#158L, installed#11L]
+Input [4]: [player#4L, days#158L, player#10L, installed#11L]
+
+(11) LocalTableScan
+Output [1]: [n#162]
+Arguments: [n#162]
+
+(12) BroadcastExchange
+Input [1]: [n#162]
+Arguments: IdentityBroadcastMode, [plan_id=2564]
+
+(13) BroadcastNestedLoopJoin
+Join type: Inner
+Join condition: None
+
+(14) Project
+Output [2]: [n#162, (getbit(days#158L, cast((installed#11L + cast(n#162 as bigint)) as int)) = 1) AS _common_expr_7#164]
+Input [3]: [days#158L, installed#11L, n#162]
+
+(15) HashAggregate
+Input [2]: [n#162, _common_expr_7#164]
+Keys [1]: [n#162]
+Functions [1]: [partial_count(if (NOT _common_expr_7#164) null else _common_expr_7#164)]
+Aggregate Attributes [1]: [count#165L]
+Results [2]: [n#162, count#166L]
+
+(16) Exchange
+Input [2]: [n#162, count#166L]
+Arguments: hashpartitioning(n#162, 8), ENSURE_REQUIREMENTS, [plan_id=2569]
+
+(17) HashAggregate
+Input [2]: [n#162, count#166L]
+Keys [1]: [n#162]
+Functions [1]: [count(if (NOT _common_expr_7#164) null else _common_expr_7#164)]
+Aggregate Attributes [1]: [count(if (NOT _common_expr_7#164) null else _common_expr_7#164)#163L]
+Results [2]: [n#162, count(if (NOT _common_expr_7#164) null else _common_expr_7#164)#163L AS back#160L]
+
+(18) AdaptiveSparkPlan
+Output [2]: [n#162, back#160L]
+Arguments: isFinalPlan=false
+

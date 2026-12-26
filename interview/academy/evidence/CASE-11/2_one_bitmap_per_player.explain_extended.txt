@@ -1,0 +1,63 @@
+== Parsed Logical Plan ==
+'Aggregate ['n], ['n, 'count_if(('getbit('days, ('installed + 'n)) = 1)) AS back#171]
++- 'Join Inner
+   :- 'Join UsingJoin(Inner, [player])
+   :  :- 'SubqueryAlias __auto_generated_subquery_name
+   :  :  +- 'Aggregate ['player], ['player, 'bit_or('shiftleft(1, 'day)) AS days#169]
+   :  :     +- 'UnresolvedRelation [game_event], [], false
+   :  +- 'UnresolvedRelation [game_install], [], false
+   +- 'SubqueryAlias d
+      +- 'UnresolvedSubqueryColumnAliases [n]
+         +- LocalRelation [col1#170]
+
+== Analyzed Logical Plan ==
+n: int, back: bigint
+Aggregate [n#173], [n#173, count_if((cast(getbit(days#169L, cast((installed#11L + cast(n#173 as bigint)) as int)) as int) = 1)) AS back#171L]
++- Join Inner
+   :- Project [player#4L, days#169L, installed#11L]
+   :  +- Join Inner, (player#4L = player#10L)
+   :     :- SubqueryAlias __auto_generated_subquery_name
+   :     :  +- Aggregate [player#4L], [player#4L, bit_or(shiftleft(1, day#5)) AS days#169L]
+   :     :     +- SubqueryAlias game_event
+   :     :        +- View (`game_event`, [player#4L, day#5, payload#6L])
+   :     :           +- Relation [player#4L,day#5,payload#6L] parquet
+   :     +- SubqueryAlias game_install
+   :        +- View (`game_install`, [player#10L, installed#11L])
+   :           +- Relation [player#10L,installed#11L] parquet
+   +- SubqueryAlias d
+      +- Project [col1#170 AS n#173]
+         +- LocalRelation [col1#170]
+
+== Optimized Logical Plan ==
+Aggregate [n#173], [n#173, count(if (NOT _common_expr_9#175) null else _common_expr_9#175) AS back#171L]
++- Project [n#173, (getbit(days#169L, cast((installed#11L + cast(n#173 as bigint)) as int)) = 1) AS _common_expr_9#175]
+   +- Join Inner
+      :- Project [days#169L, installed#11L]
+      :  +- Join Inner, (player#4L = player#10L)
+      :     :- Aggregate [player#4L], [player#4L, bit_or(shiftleft(1, day#5)) AS days#169L]
+      :     :  +- Project [player#4L, day#5]
+      :     :     +- Filter isnotnull(player#4L)
+      :     :        +- Relation [player#4L,day#5,payload#6L] parquet
+      :     +- Filter isnotnull(player#10L)
+      :        +- Relation [player#10L,installed#11L] parquet
+      +- LocalRelation [n#173]
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[n#173], functions=[count(if (NOT _common_expr_9#175) null else _common_expr_9#175)], output=[n#173, back#171L])
+   +- Exchange hashpartitioning(n#173, 8), ENSURE_REQUIREMENTS, [plan_id=2645]
+      +- HashAggregate(keys=[n#173], functions=[partial_count(if (NOT _common_expr_9#175) null else _common_expr_9#175)], output=[n#173, count#177L])
+         +- Project [n#173, (getbit(days#169L, cast((installed#11L + cast(n#173 as bigint)) as int)) = 1) AS _common_expr_9#175]
+            +- BroadcastNestedLoopJoin BuildRight, Inner
+               :- Project [days#169L, installed#11L]
+               :  +- BroadcastHashJoin [player#4L], [player#10L], Inner, BuildRight, false, false
+               :     :- HashAggregate(keys=[player#4L], functions=[bit_or(shiftleft(1, day#5))], output=[player#4L, days#169L])
+               :     :  +- Exchange hashpartitioning(player#4L, 8), ENSURE_REQUIREMENTS, [plan_id=2633]
+               :     :     +- HashAggregate(keys=[player#4L], functions=[partial_bit_or(shiftleft(1, day#5))], output=[player#4L, bit_or#179L])
+               :     :        +- Filter isnotnull(player#4L)
+               :     :           +- FileScan parquet [player#4L,day#5] Batched: true, DataFilters: [isnotnull(player#4L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_game_event], PartitionFilters: [], PushedFilters: [IsNotNull(player)], ReadSchema: struct<player:bigint,day:int>
+               :     +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, bigint, false]),false), [plan_id=2636]
+               :        +- Filter isnotnull(player#10L)
+               :           +- FileScan parquet [player#10L,installed#11L] Batched: true, DataFilters: [isnotnull(player#10L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_game_install], PartitionFilters: [], PushedFilters: [IsNotNull(player)], ReadSchema: struct<player:bigint,installed:bigint>
+               +- BroadcastExchange IdentityBroadcastMode, [plan_id=2640]
+                  +- LocalTableScan [n#173]

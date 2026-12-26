@@ -1,0 +1,61 @@
+== Parsed Logical Plan ==
+'Aggregate ['n], ['n, 'count(distinct 'i.player) AS back#89]
++- 'Join Inner, (('e.player = 'i.player) AND ('e.day = ('i.installed + 'n)))
+   :- 'Join Inner
+   :  :- 'SubqueryAlias i
+   :  :  +- 'UnresolvedRelation [game_install], [], false
+   :  +- 'SubqueryAlias d
+   :     +- 'UnresolvedSubqueryColumnAliases [n]
+   :        +- LocalRelation [col1#88]
+   +- 'SubqueryAlias e
+      +- 'UnresolvedRelation [game_event], [], false
+
+== Analyzed Logical Plan ==
+n: int, back: bigint
+Aggregate [n#90], [n#90, count(distinct player#10L) AS back#89L]
++- Join Inner, ((player#4L = player#10L) AND (cast(day#5 as bigint) = (installed#11L + cast(n#90 as bigint))))
+   :- Join Inner
+   :  :- SubqueryAlias i
+   :  :  +- SubqueryAlias game_install
+   :  :     +- View (`game_install`, [player#10L, installed#11L])
+   :  :        +- Relation [player#10L,installed#11L] parquet
+   :  +- SubqueryAlias d
+   :     +- Project [col1#88 AS n#90]
+   :        +- LocalRelation [col1#88]
+   +- SubqueryAlias e
+      +- SubqueryAlias game_event
+         +- View (`game_event`, [player#4L, day#5, payload#6L])
+            +- Relation [player#4L,day#5,payload#6L] parquet
+
+== Optimized Logical Plan ==
+Aggregate [n#90], [n#90, count(distinct player#10L) AS back#89L]
++- Project [player#10L, n#90]
+   +- Join Inner, (cast(day#5 as bigint) = (installed#11L + cast(n#90 as bigint)))
+      :- Project [player#10L, installed#11L, day#5]
+      :  +- Join Inner, (player#4L = player#10L)
+      :     :- Filter (isnotnull(player#10L) AND isnotnull(installed#11L))
+      :     :  +- Relation [player#10L,installed#11L] parquet
+      :     +- Project [player#4L, day#5]
+      :        +- Filter (isnotnull(player#4L) AND isnotnull(day#5))
+      :           +- Relation [player#4L,day#5,payload#6L] parquet
+      +- LocalRelation [n#90]
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[n#90], functions=[count(distinct player#10L)], output=[n#90, back#89L])
+   +- Exchange hashpartitioning(n#90, 8), ENSURE_REQUIREMENTS, [plan_id=1580]
+      +- HashAggregate(keys=[n#90], functions=[partial_count(distinct player#10L)], output=[n#90, count#94L])
+         +- HashAggregate(keys=[n#90, player#10L], functions=[], output=[n#90, player#10L])
+            +- Exchange hashpartitioning(n#90, player#10L, 8), ENSURE_REQUIREMENTS, [plan_id=1576]
+               +- HashAggregate(keys=[n#90, player#10L], functions=[], output=[n#90, player#10L])
+                  +- Project [player#10L, n#90]
+                     +- BroadcastNestedLoopJoin BuildRight, Inner, (cast(day#5 as bigint) = (installed#11L + cast(n#90 as bigint)))
+                        :- Project [player#10L, installed#11L, day#5]
+                        :  +- BroadcastHashJoin [player#10L], [player#4L], Inner, BuildLeft, false, false
+                        :     :- BroadcastExchange HashedRelationBroadcastMode(List(input[0, bigint, false]),false), [plan_id=1567]
+                        :     :  +- Filter (isnotnull(player#10L) AND isnotnull(installed#11L))
+                        :     :     +- FileScan parquet [player#10L,installed#11L] Batched: true, DataFilters: [isnotnull(player#10L), isnotnull(installed#11L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_game_install], PartitionFilters: [], PushedFilters: [IsNotNull(player), IsNotNull(installed)], ReadSchema: struct<player:bigint,installed:bigint>
+                        :     +- Filter (isnotnull(player#4L) AND isnotnull(day#5))
+                        :        +- FileScan parquet [player#4L,day#5] Batched: true, DataFilters: [isnotnull(player#4L), isnotnull(day#5)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_game_event], PartitionFilters: [], PushedFilters: [IsNotNull(player), IsNotNull(day)], ReadSchema: struct<player:bigint,day:int>
+                        +- BroadcastExchange IdentityBroadcastMode, [plan_id=1571]
+                           +- LocalTableScan [n#90]

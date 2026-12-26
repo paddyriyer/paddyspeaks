@@ -1,0 +1,127 @@
+== Physical Plan ==
+AdaptiveSparkPlan (21)
++- == Final Plan ==
+   ResultQueryStage (14)
+   +- * HashAggregate (13)
+      +- AQEShuffleRead (12), coalesced
+         +- ShuffleQueryStage (11), Statistics(sizeInBytes=600.0 KiB, rowCount=1.92E+4)
+            +- Exchange (10)
+               +- * HashAggregate (9)
+                  +- * Project (8)
+                     +- * BroadcastNestedLoopJoin Inner BuildRight (7)
+                        :- * Filter (3)
+                        :  +- * ColumnarToRow (2)
+                        :     +- Scan parquet  (1)
+                        +- BroadcastQueryStage (6), Statistics(sizeInBytes=384.0 B, rowCount=24)
+                           +- BroadcastExchange (5)
+                              +- LocalTableScan (4)
++- == Initial Plan ==
+   HashAggregate (20)
+   +- Exchange (19)
+      +- HashAggregate (18)
+         +- Project (17)
+            +- BroadcastNestedLoopJoin Inner BuildRight (16)
+               :- Filter (15)
+               :  +- Scan parquet  (1)
+               +- BroadcastExchange (5)
+                  +- LocalTableScan (4)
+
+
+(1) Scan parquet 
+Output [3]: [dept#6L, a#7L, b#8L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_hr_job]
+PushedFilters: [IsNotNull(a), IsNotNull(b)]
+ReadSchema: struct<dept:bigint,a:bigint,b:bigint>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [3]: [dept#6L, a#7L, b#8L]
+
+(3) Filter [codegen id : 1]
+Input [3]: [dept#6L, a#7L, b#8L]
+Condition : (isnotnull(a#7L) AND isnotnull(b#8L))
+
+(4) LocalTableScan
+Output [1]: [day#1508]
+Arguments: [day#1508]
+
+(5) BroadcastExchange
+Input [1]: [day#1508]
+Arguments: IdentityBroadcastMode, [plan_id=14407]
+
+(6) BroadcastQueryStage
+Output [1]: [day#1508]
+Arguments: 0
+
+(7) BroadcastNestedLoopJoin [codegen id : 1]
+Join type: Inner
+Join condition: ((a#7L <= cast(day#1508 as bigint)) AND (b#8L > cast(day#1508 as bigint)))
+
+(8) Project [codegen id : 1]
+Output [2]: [dept#6L, day#1508]
+Input [4]: [dept#6L, a#7L, b#8L, day#1508]
+
+(9) HashAggregate [codegen id : 1]
+Input [2]: [dept#6L, day#1508]
+Keys [2]: [day#1508, dept#6L]
+Functions [1]: [partial_count(1)]
+Aggregate Attributes [1]: [count#1509L]
+Results [3]: [day#1508, dept#6L, count#1510L]
+
+(10) Exchange
+Input [3]: [day#1508, dept#6L, count#1510L]
+Arguments: hashpartitioning(day#1508, dept#6L, 8), ENSURE_REQUIREMENTS, [plan_id=14483]
+
+(11) ShuffleQueryStage
+Output [3]: [day#1508, dept#6L, count#1510L]
+Arguments: 1
+
+(12) AQEShuffleRead
+Input [3]: [day#1508, dept#6L, count#1510L]
+Arguments: coalesced
+
+(13) HashAggregate [codegen id : 2]
+Input [3]: [day#1508, dept#6L, count#1510L]
+Keys [2]: [day#1508, dept#6L]
+Functions [1]: [count(1)]
+Aggregate Attributes [1]: [count(1)#1507L]
+Results [3]: [day#1508, dept#6L, count(1)#1507L AS n#1506L]
+
+(14) ResultQueryStage
+Output [3]: [day#1508, dept#6L, n#1506L]
+Arguments: 2
+
+(15) Filter
+Input [3]: [dept#6L, a#7L, b#8L]
+Condition : (isnotnull(a#7L) AND isnotnull(b#8L))
+
+(16) BroadcastNestedLoopJoin
+Join type: Inner
+Join condition: ((a#7L <= cast(day#1508 as bigint)) AND (b#8L > cast(day#1508 as bigint)))
+
+(17) Project
+Output [2]: [dept#6L, day#1508]
+Input [4]: [dept#6L, a#7L, b#8L, day#1508]
+
+(18) HashAggregate
+Input [2]: [dept#6L, day#1508]
+Keys [2]: [day#1508, dept#6L]
+Functions [1]: [partial_count(1)]
+Aggregate Attributes [1]: [count#1509L]
+Results [3]: [day#1508, dept#6L, count#1510L]
+
+(19) Exchange
+Input [3]: [day#1508, dept#6L, count#1510L]
+Arguments: hashpartitioning(day#1508, dept#6L, 8), ENSURE_REQUIREMENTS, [plan_id=14412]
+
+(20) HashAggregate
+Input [3]: [day#1508, dept#6L, count#1510L]
+Keys [2]: [day#1508, dept#6L]
+Functions [1]: [count(1)]
+Aggregate Attributes [1]: [count(1)#1507L]
+Results [3]: [day#1508, dept#6L, count(1)#1507L AS n#1506L]
+
+(21) AdaptiveSparkPlan
+Output [3]: [day#1508, dept#6L, n#1506L]
+Arguments: isFinalPlan=true
+

@@ -1,0 +1,87 @@
+== Physical Plan ==
+AdaptiveSparkPlan (14)
++- SortAggregate (13)
+   +- Exchange (12)
+      +- SortAggregate (11)
+         +- SortAggregate (10)
+            +- Sort (9)
+               +- Exchange (8)
+                  +- SortAggregate (7)
+                     +- Project (6)
+                        +- Filter (5)
+                           +- Window (4)
+                              +- Sort (3)
+                                 +- Exchange (2)
+                                    +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [4]: [zip#7L, age#8L, sex#9L, detail#10]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_patient]
+ReadSchema: struct<zip:bigint,age:bigint,sex:bigint,detail:string>
+
+(2) Exchange
+Input [4]: [zip#7L, age#8L, sex#9L, detail#10]
+Arguments: hashpartitioning(zip#7L, age#8L, sex#9L, 8), ENSURE_REQUIREMENTS, [plan_id=898]
+
+(3) Sort
+Input [4]: [zip#7L, age#8L, sex#9L, detail#10]
+Arguments: [zip#7L ASC NULLS FIRST, age#8L ASC NULLS FIRST, sex#9L ASC NULLS FIRST], false, 0
+
+(4) Window
+Input [4]: [zip#7L, age#8L, sex#9L, detail#10]
+Arguments: [count(1) windowspecdefinition(zip#7L, age#8L, sex#9L, specifiedwindowframe(RowFrame, unboundedpreceding$(), unboundedfollowing$())) AS n#159L], [zip#7L, age#8L, sex#9L]
+
+(5) Filter
+Input [5]: [zip#7L, age#8L, sex#9L, detail#10, n#159L]
+Condition : (n#159L < 5)
+
+(6) Project
+Output [2]: [zip#7L, detail#10]
+Input [5]: [zip#7L, age#8L, sex#9L, detail#10, n#159L]
+
+(7) SortAggregate
+Input [2]: [zip#7L, detail#10]
+Keys [1]: [zip#7L]
+Functions [2]: [partial_count(1), partial_max(detail#10)]
+Aggregate Attributes [2]: [count(1)#164L, max(detail#10)#166]
+Results [3]: [zip#7L, count#168L, max#170]
+
+(8) Exchange
+Input [3]: [zip#7L, count#168L, max#170]
+Arguments: hashpartitioning(zip#7L, 8), ENSURE_REQUIREMENTS, [plan_id=905]
+
+(9) Sort
+Input [3]: [zip#7L, count#168L, max#170]
+Arguments: [zip#7L ASC NULLS FIRST], false, 0
+
+(10) SortAggregate
+Input [3]: [zip#7L, count#168L, max#170]
+Keys [1]: [zip#7L]
+Functions [2]: [merge_count(1), merge_max(detail#10)]
+Aggregate Attributes [2]: [count(1)#164L, max(detail#10)#166]
+Results [3]: [zip#7L, count#168L, max#170]
+
+(11) SortAggregate
+Input [3]: [zip#7L, count#168L, max#170]
+Keys: []
+Functions [3]: [merge_count(1), merge_max(detail#10), partial_count(distinct zip#7L)]
+Aggregate Attributes [3]: [count(1)#164L, max(detail#10)#166, count(zip#7L)#165L]
+Results [3]: [count#168L, max#170, count#173L]
+
+(12) Exchange
+Input [3]: [count#168L, max#170, count#173L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=910]
+
+(13) SortAggregate
+Input [3]: [count#168L, max#170, count#173L]
+Keys: []
+Functions [3]: [count(1), max(detail#10), count(distinct zip#7L)]
+Aggregate Attributes [3]: [count(1)#164L, max(detail#10)#166, count(zip#7L)#165L]
+Results [3]: [count(1)#164L AS patients#160L, count(zip#7L)#165L AS zips#161L, max(detail#10)#166 AS last#162]
+
+(14) AdaptiveSparkPlan
+Output [3]: [patients#160L, zips#161L, last#162]
+Arguments: isFinalPlan=false
+

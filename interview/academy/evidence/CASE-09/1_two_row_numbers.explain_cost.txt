@@ -1,0 +1,46 @@
+== Optimized Logical Plan ==
+Aggregate [station#6L], [station#6L, count(1) AS units#177L, count(if (NOT first_ok#175) null else first_ok#175) AS first_ok#178L, count(if (NOT final_ok#176) null else final_ok#176) AS final_ok#179L], Statistics(sizeInBytes=58.6 TiB)
++- Project [station#6L, passed#8 AS first_ok#175, passed#183 AS final_ok#176], Statistics(sizeInBytes=26.4 TiB)
+   +- Join Inner, ((unit#5L = unit#180L) AND (station#6L = station#181L)), Statistics(sizeInBytes=61.6 TiB)
+      :- Project [unit#5L, station#6L, passed#8], Statistics(sizeInBytes=7.8 MiB)
+      :  +- Filter (rn#173 = 1), Statistics(sizeInBytes=11.6 MiB)
+      :     +- Window [row_number() windowspecdefinition(unit#5L, station#6L, attempt#7L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#173], [unit#5L, station#6L], [attempt#7L ASC NULLS FIRST], Statistics(sizeInBytes=11.6 MiB)
+      :        +- WindowGroupLimit [unit#5L, station#6L], [attempt#7L ASC NULLS FIRST], row_number(), 1, Statistics(sizeInBytes=10.4 MiB)
+      :           +- Filter (isnotnull(unit#5L) AND isnotnull(station#6L)), Statistics(sizeInBytes=10.4 MiB)
+      :              +- Relation [unit#5L,station#6L,attempt#7L,passed#8] parquet, Statistics(sizeInBytes=10.4 MiB)
+      +- Project [unit#180L, station#181L, passed#183], Statistics(sizeInBytes=7.8 MiB)
+         +- Filter (rn#174 = 1), Statistics(sizeInBytes=11.6 MiB)
+            +- Window [row_number() windowspecdefinition(unit#180L, station#181L, attempt#182L DESC NULLS LAST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#174], [unit#180L, station#181L], [attempt#182L DESC NULLS LAST], Statistics(sizeInBytes=11.6 MiB)
+               +- WindowGroupLimit [unit#180L, station#181L], [attempt#182L DESC NULLS LAST], row_number(), 1, Statistics(sizeInBytes=10.4 MiB)
+                  +- Filter (isnotnull(unit#180L) AND isnotnull(station#181L)), Statistics(sizeInBytes=10.4 MiB)
+                     +- Relation [unit#180L,station#181L,attempt#182L,passed#183] parquet, Statistics(sizeInBytes=10.4 MiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[station#6L], functions=[count(1), count(if (NOT first_ok#175) null else first_ok#175), count(if (NOT final_ok#176) null else final_ok#176)], output=[station#6L, units#177L, first_ok#178L, final_ok#179L])
+   +- Exchange hashpartitioning(station#6L, 8), ENSURE_REQUIREMENTS, [plan_id=2114]
+      +- HashAggregate(keys=[station#6L], functions=[partial_count(1), partial_count(if (NOT first_ok#175) null else first_ok#175), partial_count(if (NOT final_ok#176) null else final_ok#176)], output=[station#6L, count#192L, count#193L, count#194L])
+         +- Project [station#6L, passed#8 AS first_ok#175, passed#183 AS final_ok#176]
+            +- BroadcastHashJoin [unit#5L, station#6L], [unit#180L, station#181L], Inner, BuildRight, false, false
+               :- Project [unit#5L, station#6L, passed#8]
+               :  +- Filter (rn#173 = 1)
+               :     +- Window [row_number() windowspecdefinition(unit#5L, station#6L, attempt#7L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#173], [unit#5L, station#6L], [attempt#7L ASC NULLS FIRST]
+               :        +- WindowGroupLimit [unit#5L, station#6L], [attempt#7L ASC NULLS FIRST], row_number(), 1, Final
+               :           +- Sort [unit#5L ASC NULLS FIRST, station#6L ASC NULLS FIRST, attempt#7L ASC NULLS FIRST], false, 0
+               :              +- Exchange hashpartitioning(unit#5L, station#6L, 8), ENSURE_REQUIREMENTS, [plan_id=2093]
+               :                 +- WindowGroupLimit [unit#5L, station#6L], [attempt#7L ASC NULLS FIRST], row_number(), 1, Partial
+               :                    +- Sort [unit#5L ASC NULLS FIRST, station#6L ASC NULLS FIRST, attempt#7L ASC NULLS FIRST], false, 0
+               :                       +- Filter (isnotnull(unit#5L) AND isnotnull(station#6L))
+               :                          +- FileScan parquet [unit#5L,station#6L,attempt#7L,passed#8] Batched: true, DataFilters: [isnotnull(unit#5L), isnotnull(station#6L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_unit_test], PartitionFilters: [], PushedFilters: [IsNotNull(unit), IsNotNull(station)], ReadSchema: struct<unit:bigint,station:bigint,attempt:bigint,passed:boolean>
+               +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, bigint, true], input[1, bigint, true]),false), [plan_id=2109]
+                  +- Project [unit#180L, station#181L, passed#183]
+                     +- Filter (rn#174 = 1)
+                        +- Window [row_number() windowspecdefinition(unit#180L, station#181L, attempt#182L DESC NULLS LAST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#174], [unit#180L, station#181L], [attempt#182L DESC NULLS LAST]
+                           +- WindowGroupLimit [unit#180L, station#181L], [attempt#182L DESC NULLS LAST], row_number(), 1, Final
+                              +- Sort [unit#180L ASC NULLS FIRST, station#181L ASC NULLS FIRST, attempt#182L DESC NULLS LAST], false, 0
+                                 +- Exchange hashpartitioning(unit#180L, station#181L, 8), ENSURE_REQUIREMENTS, [plan_id=2102]
+                                    +- WindowGroupLimit [unit#180L, station#181L], [attempt#182L DESC NULLS LAST], row_number(), 1, Partial
+                                       +- Sort [unit#180L ASC NULLS FIRST, station#181L ASC NULLS FIRST, attempt#182L DESC NULLS LAST], false, 0
+                                          +- Filter (isnotnull(unit#180L) AND isnotnull(station#181L))
+                                             +- FileScan parquet [unit#180L,station#181L,attempt#182L,passed#183] Batched: true, DataFilters: [isnotnull(unit#180L), isnotnull(station#181L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_unit_test], PartitionFilters: [], PushedFilters: [IsNotNull(unit), IsNotNull(station)], ReadSchema: struct<unit:bigint,station:bigint,attempt:bigint,passed:boolean>
+

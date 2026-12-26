@@ -7,9 +7,9 @@ import pytest
 HERE = Path(__file__).resolve()
 sys.path[:0] = [str(HERE.parents[1]), str(HERE.parent)]
 from cases import rules as R
-from cases import rules_2 as R2
+from cases import rules_2 as R2, rules_3 as R3
 from cases.runtime import Pipeline
-import case_data_2
+import case_data_2, case_data_3
 
 SQL = json.loads((HERE.parents[2] / "evidence" / "sql.json").read_text())
 sql = lambda name: SQL[name]["rows"]
@@ -40,6 +40,7 @@ CASES = {
     "fraud": (FRAUD, "card_id", R.check_txn, R.features, dict(amount=None)),
     "play": (PLAY, "profile_id", R.check_play, R.viewing_intervals, dict(end="2026-03-01T00:00")),
     **case_data_2.CASES,
+    **case_data_3.CASES,
 }
 
 
@@ -136,6 +137,63 @@ def test_iot_matches_sql():
     for s in ("T1", "T2"):
         rows = [r for r in clean("iot") if r["sensor"] == s]; m = sum(r["minutes"] for r in rows)
         assert [round(sum(r["minutes"] * r["temp"] for r in rows) / m, 1), m] == want[s][:2]
+
+
+def test_retail_matches_sql():
+    out = clean("retail"); assert sum(r["net_cents"] for r in out) / 100 == sum(r[4] for r in sql("80_case_retail:order_events"))
+    assert [[r["line"], r["ordered"], r["shipped"]] for r in out if r["status"] == "open"] == [["O4-1", 3, 0]] and [r[2:] for r in sql("80_case_retail:open_orders")] == [[3, 0]]
+    assert R3.order_line([dict(line_id="X", kind="refunded", qty=1, amount=5)])[0]["status"] == "no order yet"
+
+def test_rooms_match_sql():
+    assert [[r["room"], r["used"], r["percent"]] for r in clean("visits")] == sql("81_case_healthcare:busy_minutes")
+
+def test_small_groups_cannot_be_calculated_back():
+    counts = {}
+    for area, code, n, _ in sql("81_case_healthcare:wrong_small_groups"): counts.setdefault(area, {})[code] = n
+    counts["North"]["rare"] = 2; want = {(a, c): n for a, c, n, _ in sql("81_case_healthcare:protected")}
+    assert {(a, c): n for a in counts for c, n in R3.protect(counts[a]).items()} == want
+    rng = random.Random(2)
+    for _ in range(300):
+        c = {str(i): rng.randint(1, 12) for i in range(rng.randint(2, 6))}; hidden = [k for k, x in R3.protect(c).items() if x is None]
+        assert len(hidden) != 1 and all(c[k] >= 5 for k in c if k not in hidden)
+
+def test_units_match_sql():
+    out = clean("tests")
+    for st, units, first, _, final, _ in sql("82_case_manufacturing:station_yield"):
+        r = [x for x in out if x["station"] == st]; assert (len(r), sum(x["first_ok"] for x in r), sum(x["final_ok"] for x in r)) == (units, first, final)
+    assert R3.unit_result([dict(id="a", unit="U", station=1, attempt=2, passed=True)])[0] == {"unit": "U", "station": 1, "attempts": 2, "first_ok": None, "final_ok": True, "gap": True}
+
+def test_sessions_match_sql():
+    got = {}
+    for r in clean("plays"): got.setdefault(r["player"], []).append((R.T(r["ends"]) - R.T(r["starts"])).total_seconds() / 60)
+    assert [[p, len(m), round(sum(m) / len(m), 1)] for p, m in sorted(got.items())] == sql("83_case_gaming:sessions")
+
+def test_stitching_matches_sql():
+    out = clean("actions"); assert [[int(r["action"][1:]) + 1, r["person"]] for r in sorted(out, key=lambda r: r["action"]) if r["how"] != "signed in"] == [[r[0], r[4]] for r in sql("84_case_social:stitched")]
+
+def test_people_and_golden_records_match_sql():
+    groups = {}
+    for rec, p in case_data_3.PEOPLE.items(): groups.setdefault(p, []).append(rec)
+    assert [[p, len(r), " ".join(sorted(r))] for p, r in sorted(groups.items())] == sql("85_case_customer360:people")
+    assert [list(r.values()) for r in clean("records")] == sql("85_case_customer360:golden")
+    shuffled = case_data_3.RECORDS[:]; random.Random(3).shuffle(shuffled); assert R3.people(shuffled) == case_data_3.PEOPLE
+
+def test_three_way_match_matches_sql():
+    assert [list(r.values()) for r in clean("buy")] == sql("86_case_procurement:three_way")
+    assert R3.three_way([dict(po_line="X", type="invoice", qty=1, price=5)])[0]["decision"] == "no order"
+
+def test_exits_match_sql():
+    assert [list(r.values()) for r in clean("jobs")] == sql("87_case_hr:exits")
+
+def test_rag_outcomes_match_sql():
+    got = {}
+    for r in clean("trace"): got.setdefault(r["outcome"], []).append(r["q"])
+    assert [[k, len(q), " ".join(q)] for k, q in sorted(got.items())] == sql("88_case_rag:where_it_fails")
+
+def test_migration_findings_match_sql():
+    got = {}
+    for r in clean("move"): got.setdefault(r["finding"], []).append(r["id"])
+    assert [[k, len(i), " ".join(i)] for k, i in sorted(got.items())] == sql("89_case_migration:classified")
 
 
 @pytest.mark.parametrize("name", CASES)

@@ -1,0 +1,37 @@
+== Optimized Logical Plan ==
+Aggregate [count(1) AS patients#402L, count(distinct zip#407L) AS zips#403L, max(detail#410) AS last#404], Statistics(sizeInBytes=44.0 B, rowCount=1)
++- Project [zip#407L, detail#410], Statistics(sizeInBytes=137.9 MiB)
+   +- Join Inner, (((zip#407L = zip#7L) AND (age#408L = age#8L)) AND (sex#409L = sex#9L)), rightHint=(strategy=broadcast), Statistics(sizeInBytes=291.1 MiB)
+      :- Project [zip#407L, age#408L, sex#409L, detail#410], Statistics(sizeInBytes=180.2 MiB)
+      :  +- Filter ((isnotnull(zip#407L) AND isnotnull(age#408L)) AND isnotnull(sex#409L)), Statistics(sizeInBytes=207.9 MiB)
+      :     +- Relation [patient_id#406L,zip#407L,age#408L,sex#409L,detail#410] parquet, Statistics(sizeInBytes=207.9 MiB)
+      +- Project [zip#7L, age#8L, sex#9L], Statistics(sizeInBytes=110.9 MiB)
+         +- Filter (n#405L < 5), Statistics(sizeInBytes=138.6 MiB)
+            +- Aggregate [zip#7L, age#8L, sex#9L], [zip#7L, age#8L, sex#9L, count(1) AS n#405L], Statistics(sizeInBytes=138.6 MiB)
+               +- Project [zip#7L, age#8L, sex#9L], Statistics(sizeInBytes=110.9 MiB)
+                  +- Filter ((isnotnull(zip#7L) AND isnotnull(age#8L)) AND isnotnull(sex#9L)), Statistics(sizeInBytes=207.9 MiB)
+                     +- Relation [patient_id#6L,zip#7L,age#8L,sex#9L,detail#10] parquet, Statistics(sizeInBytes=207.9 MiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- SortAggregate(key=[], functions=[count(1), max(detail#410), count(distinct zip#407L)], output=[patients#402L, zips#403L, last#404])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=2404]
+      +- SortAggregate(key=[], functions=[merge_count(1), merge_max(detail#410), partial_count(distinct zip#407L)], output=[count#417L, max#419, count#422L])
+         +- SortAggregate(key=[zip#407L], functions=[merge_count(1), merge_max(detail#410)], output=[zip#407L, count#417L, max#419])
+            +- Sort [zip#407L ASC NULLS FIRST], false, 0
+               +- Exchange hashpartitioning(zip#407L, 8), ENSURE_REQUIREMENTS, [plan_id=2399]
+                  +- SortAggregate(key=[zip#407L], functions=[partial_count(1), partial_max(detail#410)], output=[zip#407L, count#417L, max#419])
+                     +- Sort [zip#407L ASC NULLS FIRST], false, 0
+                        +- Project [zip#407L, detail#410]
+                           +- BroadcastHashJoin [zip#407L, age#408L, sex#409L], [zip#7L, age#8L, sex#9L], Inner, BuildRight, false, false
+                              :- Filter ((isnotnull(zip#407L) AND isnotnull(age#408L)) AND isnotnull(sex#409L))
+                              :  +- FileScan parquet [zip#407L,age#408L,sex#409L,detail#410] Batched: true, DataFilters: [isnotnull(zip#407L), isnotnull(age#408L), isnotnull(sex#409L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_patient], PartitionFilters: [], PushedFilters: [IsNotNull(zip), IsNotNull(age), IsNotNull(sex)], ReadSchema: struct<zip:bigint,age:bigint,sex:bigint,detail:string>
+                              +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, bigint, true], input[1, bigint, true], input[2, bigint, true]),false), [plan_id=2392]
+                                 +- Project [zip#7L, age#8L, sex#9L]
+                                    +- Filter (n#405L < 5)
+                                       +- HashAggregate(keys=[zip#7L, age#8L, sex#9L], functions=[count(1)], output=[zip#7L, age#8L, sex#9L, n#405L])
+                                          +- Exchange hashpartitioning(zip#7L, age#8L, sex#9L, 8), ENSURE_REQUIREMENTS, [plan_id=2387]
+                                             +- HashAggregate(keys=[zip#7L, age#8L, sex#9L], functions=[partial_count(1)], output=[zip#7L, age#8L, sex#9L, count#425L])
+                                                +- Filter ((isnotnull(zip#7L) AND isnotnull(age#8L)) AND isnotnull(sex#9L))
+                                                   +- FileScan parquet [zip#7L,age#8L,sex#9L] Batched: true, DataFilters: [isnotnull(zip#7L), isnotnull(age#8L), isnotnull(sex#9L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_patient], PartitionFilters: [], PushedFilters: [IsNotNull(zip), IsNotNull(age), IsNotNull(sex)], ReadSchema: struct<zip:bigint,age:bigint,sex:bigint>
+

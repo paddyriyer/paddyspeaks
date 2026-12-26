@@ -1,0 +1,251 @@
+== Physical Plan ==
+AdaptiveSparkPlan (40)
++- == Final Plan ==
+   ResultQueryStage (25)
+   +- * HashAggregate (24)
+      +- ShuffleQueryStage (23), Statistics(sizeInBytes=128.0 B, rowCount=4)
+         +- Exchange (22)
+            +- * HashAggregate (21)
+               +- * HashAggregate (20)
+                  +- AQEShuffleRead (19), coalesced
+                     +- ShuffleQueryStage (18), Statistics(sizeInBytes=11.1 MiB, rowCount=3.63E+5)
+                        +- Exchange (17)
+                           +- * HashAggregate (16)
+                              +- * Project (15)
+                                 +- * BroadcastHashJoin Inner BuildLeft (14)
+                                    :- BroadcastQueryStage (5), Statistics(sizeInBytes=128.0 MiB, rowCount=1.00E+6)
+                                    :  +- BroadcastExchange (4)
+                                    :     +- * Filter (3)
+                                    :        +- * ColumnarToRow (2)
+                                    :           +- Scan parquet  (1)
+                                    +- * HashAggregate (13)
+                                       +- AQEShuffleRead (12), coalesced
+                                          +- ShuffleQueryStage (11), Statistics(sizeInBytes=28.0 MiB, rowCount=7.35E+5)
+                                             +- Exchange (10)
+                                                +- * HashAggregate (9)
+                                                   +- * Filter (8)
+                                                      +- * ColumnarToRow (7)
+                                                         +- Scan parquet  (6)
++- == Initial Plan ==
+   HashAggregate (39)
+   +- Exchange (38)
+      +- HashAggregate (37)
+         +- HashAggregate (36)
+            +- Exchange (35)
+               +- HashAggregate (34)
+                  +- Project (33)
+                     +- BroadcastHashJoin Inner BuildLeft (32)
+                        :- BroadcastExchange (27)
+                        :  +- Filter (26)
+                        :     +- Scan parquet  (1)
+                        +- HashAggregate (31)
+                           +- Exchange (30)
+                              +- HashAggregate (29)
+                                 +- Filter (28)
+                                    +- Scan parquet  (6)
+
+
+(1) Scan parquet 
+Output [1]: [email#4]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_identity]
+PushedFilters: [IsNotNull(email)]
+ReadSchema: struct<email:string>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [1]: [email#4]
+
+(3) Filter [codegen id : 1]
+Input [1]: [email#4]
+Condition : isnotnull(email#4)
+
+(4) BroadcastExchange
+Input [1]: [email#4]
+Arguments: HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=2401]
+
+(5) BroadcastQueryStage
+Output [1]: [email#4]
+Arguments: 0
+
+(6) Scan parquet 
+Output [2]: [rec#439L, email#440]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_identity]
+PushedFilters: [IsNotNull(email)]
+ReadSchema: struct<rec:bigint,email:string>
+
+(7) ColumnarToRow [codegen id : 2]
+Input [2]: [rec#439L, email#440]
+
+(8) Filter [codegen id : 2]
+Input [2]: [rec#439L, email#440]
+Condition : isnotnull(email#440)
+
+(9) HashAggregate [codegen id : 2]
+Input [2]: [rec#439L, email#440]
+Keys [1]: [email#440]
+Functions [1]: [partial_min(rec#439L)]
+Aggregate Attributes [1]: [min#453L]
+Results [2]: [email#440, min#454L]
+
+(10) Exchange
+Input [2]: [email#440, min#454L]
+Arguments: hashpartitioning(email#440, 8), ENSURE_REQUIREMENTS, [plan_id=2418]
+
+(11) ShuffleQueryStage
+Output [2]: [email#440, min#454L]
+Arguments: 1
+
+(12) AQEShuffleRead
+Input [2]: [email#440, min#454L]
+Arguments: coalesced
+
+(13) HashAggregate
+Input [2]: [email#440, min#454L]
+Keys [1]: [email#440]
+Functions [1]: [min(rec#439L)]
+Aggregate Attributes [1]: [min(rec#439L)#441L]
+Results [2]: [email#440, min(rec#439L)#441L AS root#435L]
+
+(14) BroadcastHashJoin [codegen id : 3]
+Left keys [1]: [email#4]
+Right keys [1]: [email#440]
+Join type: Inner
+Join condition: None
+
+(15) Project [codegen id : 3]
+Output [1]: [root#435L]
+Input [3]: [email#4, email#440, root#435L]
+
+(16) HashAggregate [codegen id : 3]
+Input [1]: [root#435L]
+Keys [1]: [root#435L]
+Functions [2]: [partial_count(1), partial_sum(root#435L)]
+Aggregate Attributes [2]: [count(1)#442L, sum(root#435L)#444L]
+Results [3]: [root#435L, count#446L, sum#448L]
+
+(17) Exchange
+Input [3]: [root#435L, count#446L, sum#448L]
+Arguments: hashpartitioning(root#435L, 8), ENSURE_REQUIREMENTS, [plan_id=2533]
+
+(18) ShuffleQueryStage
+Output [3]: [root#435L, count#446L, sum#448L]
+Arguments: 2
+
+(19) AQEShuffleRead
+Input [3]: [root#435L, count#446L, sum#448L]
+Arguments: coalesced
+
+(20) HashAggregate [codegen id : 4]
+Input [3]: [root#435L, count#446L, sum#448L]
+Keys [1]: [root#435L]
+Functions [2]: [merge_count(1), merge_sum(root#435L)]
+Aggregate Attributes [2]: [count(1)#442L, sum(root#435L)#444L]
+Results [3]: [root#435L, count#446L, sum#448L]
+
+(21) HashAggregate [codegen id : 4]
+Input [3]: [root#435L, count#446L, sum#448L]
+Keys: []
+Functions [3]: [merge_count(1), merge_sum(root#435L), partial_count(distinct root#435L)]
+Aggregate Attributes [3]: [count(1)#442L, sum(root#435L)#444L, count(root#435L)#443L]
+Results [3]: [count#446L, sum#448L, count#451L]
+
+(22) Exchange
+Input [3]: [count#446L, sum#448L, count#451L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=2568]
+
+(23) ShuffleQueryStage
+Output [3]: [count#446L, sum#448L, count#451L]
+Arguments: 3
+
+(24) HashAggregate [codegen id : 5]
+Input [3]: [count#446L, sum#448L, count#451L]
+Keys: []
+Functions [3]: [count(1), sum(root#435L), count(distinct root#435L)]
+Aggregate Attributes [3]: [count(1)#442L, sum(root#435L)#444L, count(root#435L)#443L]
+Results [3]: [count(1)#442L AS records#436L, count(root#435L)#443L AS people#437L, sum(root#435L)#444L AS check_sum#438L]
+
+(25) ResultQueryStage
+Output [3]: [records#436L, people#437L, check_sum#438L]
+Arguments: 4
+
+(26) Filter
+Input [1]: [email#4]
+Condition : isnotnull(email#4)
+
+(27) BroadcastExchange
+Input [1]: [email#4]
+Arguments: HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=2353]
+
+(28) Filter
+Input [2]: [rec#439L, email#440]
+Condition : isnotnull(email#440)
+
+(29) HashAggregate
+Input [2]: [rec#439L, email#440]
+Keys [1]: [email#440]
+Functions [1]: [partial_min(rec#439L)]
+Aggregate Attributes [1]: [min#453L]
+Results [2]: [email#440, min#454L]
+
+(30) Exchange
+Input [2]: [email#440, min#454L]
+Arguments: hashpartitioning(email#440, 8), ENSURE_REQUIREMENTS, [plan_id=2350]
+
+(31) HashAggregate
+Input [2]: [email#440, min#454L]
+Keys [1]: [email#440]
+Functions [1]: [min(rec#439L)]
+Aggregate Attributes [1]: [min(rec#439L)#441L]
+Results [2]: [email#440, min(rec#439L)#441L AS root#435L]
+
+(32) BroadcastHashJoin
+Left keys [1]: [email#4]
+Right keys [1]: [email#440]
+Join type: Inner
+Join condition: None
+
+(33) Project
+Output [1]: [root#435L]
+Input [3]: [email#4, email#440, root#435L]
+
+(34) HashAggregate
+Input [1]: [root#435L]
+Keys [1]: [root#435L]
+Functions [2]: [partial_count(1), partial_sum(root#435L)]
+Aggregate Attributes [2]: [count(1)#442L, sum(root#435L)#444L]
+Results [3]: [root#435L, count#446L, sum#448L]
+
+(35) Exchange
+Input [3]: [root#435L, count#446L, sum#448L]
+Arguments: hashpartitioning(root#435L, 8), ENSURE_REQUIREMENTS, [plan_id=2358]
+
+(36) HashAggregate
+Input [3]: [root#435L, count#446L, sum#448L]
+Keys [1]: [root#435L]
+Functions [2]: [merge_count(1), merge_sum(root#435L)]
+Aggregate Attributes [2]: [count(1)#442L, sum(root#435L)#444L]
+Results [3]: [root#435L, count#446L, sum#448L]
+
+(37) HashAggregate
+Input [3]: [root#435L, count#446L, sum#448L]
+Keys: []
+Functions [3]: [merge_count(1), merge_sum(root#435L), partial_count(distinct root#435L)]
+Aggregate Attributes [3]: [count(1)#442L, sum(root#435L)#444L, count(root#435L)#443L]
+Results [3]: [count#446L, sum#448L, count#451L]
+
+(38) Exchange
+Input [3]: [count#446L, sum#448L, count#451L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=2362]
+
+(39) HashAggregate
+Input [3]: [count#446L, sum#448L, count#451L]
+Keys: []
+Functions [3]: [count(1), sum(root#435L), count(distinct root#435L)]
+Aggregate Attributes [3]: [count(1)#442L, sum(root#435L)#444L, count(root#435L)#443L]
+Results [3]: [count(1)#442L AS records#436L, count(root#435L)#443L AS people#437L, sum(root#435L)#444L AS check_sum#438L]
+
+(40) AdaptiveSparkPlan
+Output [3]: [records#436L, people#437L, check_sum#438L]
+Arguments: isFinalPlan=true
+

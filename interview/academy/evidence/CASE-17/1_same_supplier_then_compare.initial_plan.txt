@@ -1,0 +1,72 @@
+== Physical Plan ==
+AdaptiveSparkPlan (11)
++- HashAggregate (10)
+   +- Exchange (9)
+      +- HashAggregate (8)
+         +- Project (7)
+            +- BroadcastHashJoin Inner BuildRight (6)
+               :- Filter (2)
+               :  +- Scan parquet  (1)
+               +- BroadcastExchange (5)
+                  +- Filter (4)
+                     +- Scan parquet  (3)
+
+
+(1) Scan parquet 
+Output [4]: [bill_id#5L, supplier#6L, cents#7L, day#8L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_bill]
+PushedFilters: [IsNotNull(supplier), IsNotNull(bill_id), IsNotNull(day), IsNotNull(cents)]
+ReadSchema: struct<bill_id:bigint,supplier:bigint,cents:bigint,day:bigint>
+
+(2) Filter
+Input [4]: [bill_id#5L, supplier#6L, cents#7L, day#8L]
+Condition : (((isnotnull(supplier#6L) AND isnotnull(bill_id#5L)) AND isnotnull(day#8L)) AND isnotnull(cents#7L))
+
+(3) Scan parquet 
+Output [4]: [bill_id#71L, supplier#72L, cents#73L, day#74L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_bill]
+PushedFilters: [IsNotNull(supplier), IsNotNull(bill_id), IsNotNull(day), IsNotNull(cents)]
+ReadSchema: struct<bill_id:bigint,supplier:bigint,cents:bigint,day:bigint>
+
+(4) Filter
+Input [4]: [bill_id#71L, supplier#72L, cents#73L, day#74L]
+Condition : (((isnotnull(supplier#72L) AND isnotnull(bill_id#71L)) AND isnotnull(day#74L)) AND isnotnull(cents#73L))
+
+(5) BroadcastExchange
+Input [4]: [bill_id#71L, supplier#72L, cents#73L, day#74L]
+Arguments: HashedRelationBroadcastMode(List(input[1, bigint, false]),false), [plan_id=620]
+
+(6) BroadcastHashJoin
+Left keys [1]: [supplier#6L]
+Right keys [1]: [supplier#72L]
+Join type: Inner
+Join condition: (((bill_id#5L < bill_id#71L) AND (abs((day#8L - day#74L)) <= 30)) AND (abs((cents#7L - cents#73L)) <= 1))
+
+(7) Project
+Output [1]: [cents#7L]
+Input [8]: [bill_id#5L, supplier#6L, cents#7L, day#8L, bill_id#71L, supplier#72L, cents#73L, day#74L]
+
+(8) HashAggregate
+Input [1]: [cents#7L]
+Keys: []
+Functions [2]: [partial_count(1), partial_sum(cents#7L)]
+Aggregate Attributes [2]: [count#77L, sum#78L]
+Results [2]: [count#79L, sum#80L]
+
+(9) Exchange
+Input [2]: [count#79L, sum#80L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=625]
+
+(10) HashAggregate
+Input [2]: [count#79L, sum#80L]
+Keys: []
+Functions [2]: [count(1), sum(cents#7L)]
+Aggregate Attributes [2]: [count(1)#75L, sum(cents#7L)#76L]
+Results [2]: [count(1)#75L AS pairs#69L, sum(cents#7L)#76L AS cents#70L]
+
+(11) AdaptiveSparkPlan
+Output [2]: [pairs#69L, cents#70L]
+Arguments: isFinalPlan=false
+

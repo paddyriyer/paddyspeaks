@@ -146,12 +146,7 @@ On the third working day, the total is 1.2 million lower than the general ledger
 ### Answer
 1. **Not publish,** and say so at once: "Difference to the ledger, next news at 11:00."
 2. **Halve the search:** ledger against report by company. Then by month, account group, day. After three or four steps, it's a small group.
-3. **Typical causes, by what it looks like:**
-   - *One company is missing completely:* its delivery didn't come.
-   - *One account:* new, and not in the account dimension. An inner join drops it.
-   - *One department:* new since July, not yet in the organisation chart.
-   - *Spread everywhere:* postings after our last load. Compare the times.
-   - *Exactly the suspense amount:* half entries.
+3. **Typical causes, by what it looks like:** *One company is missing completely:* its delivery didn't come. *One account:* new, and not in the account dimension. An inner join drops it. *One department:* new since July, not yet in the organisation chart. *Spread everywhere:* postings after our last load. Compare the times. *Exactly the suspense amount:* half entries.
 4. **Repair at the cause:** add the account to the dimension, calculate again. No manual correction line without a name and a reason.
 5. **Prevent:** facts are joined with a left join, and unknown ones land under "not assigned" and are *visible*. New accounts are reported on the day they're first used. The comparison with the ledger runs daily and not only on day three.
 

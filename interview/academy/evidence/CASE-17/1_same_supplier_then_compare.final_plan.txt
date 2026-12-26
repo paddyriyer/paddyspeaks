@@ -1,0 +1,147 @@
+== Physical Plan ==
+AdaptiveSparkPlan (24)
++- == Final Plan ==
+   ResultQueryStage (15)
+   +- * HashAggregate (14)
+      +- ShuffleQueryStage (13), Statistics(sizeInBytes=96.0 B, rowCount=4)
+         +- Exchange (12)
+            +- * HashAggregate (11)
+               +- * Project (10)
+                  +- * BroadcastHashJoin Inner BuildRight (9)
+                     :- * Filter (3)
+                     :  +- * ColumnarToRow (2)
+                     :     +- Scan parquet  (1)
+                     +- BroadcastQueryStage (8), Statistics(sizeInBytes=64.0 MiB, rowCount=4.00E+5)
+                        +- BroadcastExchange (7)
+                           +- * Filter (6)
+                              +- * ColumnarToRow (5)
+                                 +- Scan parquet  (4)
++- == Initial Plan ==
+   HashAggregate (23)
+   +- Exchange (22)
+      +- HashAggregate (21)
+         +- Project (20)
+            +- BroadcastHashJoin Inner BuildRight (19)
+               :- Filter (16)
+               :  +- Scan parquet  (1)
+               +- BroadcastExchange (18)
+                  +- Filter (17)
+                     +- Scan parquet  (4)
+
+
+(1) Scan parquet 
+Output [4]: [bill_id#5L, supplier#6L, cents#7L, day#8L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_bill]
+PushedFilters: [IsNotNull(supplier), IsNotNull(bill_id), IsNotNull(day), IsNotNull(cents)]
+ReadSchema: struct<bill_id:bigint,supplier:bigint,cents:bigint,day:bigint>
+
+(2) ColumnarToRow [codegen id : 2]
+Input [4]: [bill_id#5L, supplier#6L, cents#7L, day#8L]
+
+(3) Filter [codegen id : 2]
+Input [4]: [bill_id#5L, supplier#6L, cents#7L, day#8L]
+Condition : (((isnotnull(supplier#6L) AND isnotnull(bill_id#5L)) AND isnotnull(day#8L)) AND isnotnull(cents#7L))
+
+(4) Scan parquet 
+Output [4]: [bill_id#56L, supplier#57L, cents#58L, day#59L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_bill]
+PushedFilters: [IsNotNull(supplier), IsNotNull(bill_id), IsNotNull(day), IsNotNull(cents)]
+ReadSchema: struct<bill_id:bigint,supplier:bigint,cents:bigint,day:bigint>
+
+(5) ColumnarToRow [codegen id : 1]
+Input [4]: [bill_id#56L, supplier#57L, cents#58L, day#59L]
+
+(6) Filter [codegen id : 1]
+Input [4]: [bill_id#56L, supplier#57L, cents#58L, day#59L]
+Condition : (((isnotnull(supplier#57L) AND isnotnull(bill_id#56L)) AND isnotnull(day#59L)) AND isnotnull(cents#58L))
+
+(7) BroadcastExchange
+Input [4]: [bill_id#56L, supplier#57L, cents#58L, day#59L]
+Arguments: HashedRelationBroadcastMode(List(input[1, bigint, false]),false), [plan_id=507]
+
+(8) BroadcastQueryStage
+Output [4]: [bill_id#56L, supplier#57L, cents#58L, day#59L]
+Arguments: 0
+
+(9) BroadcastHashJoin [codegen id : 2]
+Left keys [1]: [supplier#6L]
+Right keys [1]: [supplier#57L]
+Join type: Inner
+Join condition: (((bill_id#5L < bill_id#56L) AND (abs((day#8L - day#59L)) <= 30)) AND (abs((cents#7L - cents#58L)) <= 1))
+
+(10) Project [codegen id : 2]
+Output [1]: [cents#7L]
+Input [8]: [bill_id#5L, supplier#6L, cents#7L, day#8L, bill_id#56L, supplier#57L, cents#58L, day#59L]
+
+(11) HashAggregate [codegen id : 2]
+Input [1]: [cents#7L]
+Keys: []
+Functions [2]: [partial_count(1), partial_sum(cents#7L)]
+Aggregate Attributes [2]: [count#62L, sum#63L]
+Results [2]: [count#64L, sum#65L]
+
+(12) Exchange
+Input [2]: [count#64L, sum#65L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=564]
+
+(13) ShuffleQueryStage
+Output [2]: [count#64L, sum#65L]
+Arguments: 1
+
+(14) HashAggregate [codegen id : 3]
+Input [2]: [count#64L, sum#65L]
+Keys: []
+Functions [2]: [count(1), sum(cents#7L)]
+Aggregate Attributes [2]: [count(1)#60L, sum(cents#7L)#61L]
+Results [2]: [count(1)#60L AS pairs#54L, sum(cents#7L)#61L AS cents#55L]
+
+(15) ResultQueryStage
+Output [2]: [pairs#54L, cents#55L]
+Arguments: 2
+
+(16) Filter
+Input [4]: [bill_id#5L, supplier#6L, cents#7L, day#8L]
+Condition : (((isnotnull(supplier#6L) AND isnotnull(bill_id#5L)) AND isnotnull(day#8L)) AND isnotnull(cents#7L))
+
+(17) Filter
+Input [4]: [bill_id#56L, supplier#57L, cents#58L, day#59L]
+Condition : (((isnotnull(supplier#57L) AND isnotnull(bill_id#56L)) AND isnotnull(day#59L)) AND isnotnull(cents#58L))
+
+(18) BroadcastExchange
+Input [4]: [bill_id#56L, supplier#57L, cents#58L, day#59L]
+Arguments: HashedRelationBroadcastMode(List(input[1, bigint, false]),false), [plan_id=479]
+
+(19) BroadcastHashJoin
+Left keys [1]: [supplier#6L]
+Right keys [1]: [supplier#57L]
+Join type: Inner
+Join condition: (((bill_id#5L < bill_id#56L) AND (abs((day#8L - day#59L)) <= 30)) AND (abs((cents#7L - cents#58L)) <= 1))
+
+(20) Project
+Output [1]: [cents#7L]
+Input [8]: [bill_id#5L, supplier#6L, cents#7L, day#8L, bill_id#56L, supplier#57L, cents#58L, day#59L]
+
+(21) HashAggregate
+Input [1]: [cents#7L]
+Keys: []
+Functions [2]: [partial_count(1), partial_sum(cents#7L)]
+Aggregate Attributes [2]: [count#62L, sum#63L]
+Results [2]: [count#64L, sum#65L]
+
+(22) Exchange
+Input [2]: [count#64L, sum#65L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=484]
+
+(23) HashAggregate
+Input [2]: [count#64L, sum#65L]
+Keys: []
+Functions [2]: [count(1), sum(cents#7L)]
+Aggregate Attributes [2]: [count(1)#60L, sum(cents#7L)#61L]
+Results [2]: [count(1)#60L AS pairs#54L, sum(cents#7L)#61L AS cents#55L]
+
+(24) AdaptiveSparkPlan
+Output [2]: [pairs#54L, cents#55L]
+Arguments: isFinalPlan=true
+

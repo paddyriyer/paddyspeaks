@@ -1,0 +1,129 @@
+== Physical Plan ==
+AdaptiveSparkPlan (20)
++- HashAggregate (19)
+   +- Exchange (18)
+      +- HashAggregate (17)
+         +- HashAggregate (16)
+            +- Exchange (15)
+               +- HashAggregate (14)
+                  +- HashAggregate (13)
+                     +- Exchange (12)
+                        +- HashAggregate (11)
+                           +- Project (10)
+                              +- SortMergeJoin Inner (9)
+                                 :- Sort (4)
+                                 :  +- Exchange (3)
+                                 :     +- Filter (2)
+                                 :        +- Scan parquet  (1)
+                                 +- Sort (8)
+                                    +- Exchange (7)
+                                       +- Filter (6)
+                                          +- Scan parquet  (5)
+
+
+(1) Scan parquet 
+Output [2]: [rec#3L, email#4]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_identity]
+PushedFilters: [IsNotNull(email)]
+ReadSchema: struct<rec:bigint,email:string>
+
+(2) Filter
+Input [2]: [rec#3L, email#4]
+Condition : isnotnull(email#4)
+
+(3) Exchange
+Input [2]: [rec#3L, email#4]
+Arguments: hashpartitioning(email#4, 8), ENSURE_REQUIREMENTS, [plan_id=1554]
+
+(4) Sort
+Input [2]: [rec#3L, email#4]
+Arguments: [email#4 ASC NULLS FIRST], false, 0
+
+(5) Scan parquet 
+Output [2]: [rec#265L, email#266]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_identity]
+PushedFilters: [IsNotNull(email)]
+ReadSchema: struct<rec:bigint,email:string>
+
+(6) Filter
+Input [2]: [rec#265L, email#266]
+Condition : isnotnull(email#266)
+
+(7) Exchange
+Input [2]: [rec#265L, email#266]
+Arguments: hashpartitioning(email#266, 8), ENSURE_REQUIREMENTS, [plan_id=1555]
+
+(8) Sort
+Input [2]: [rec#265L, email#266]
+Arguments: [email#266 ASC NULLS FIRST], false, 0
+
+(9) SortMergeJoin
+Left keys [1]: [email#4]
+Right keys [1]: [email#266]
+Join type: Inner
+Join condition: None
+
+(10) Project
+Output [2]: [rec#3L, rec#265L]
+Input [4]: [rec#3L, email#4, rec#265L, email#266]
+
+(11) HashAggregate
+Input [2]: [rec#3L, rec#265L]
+Keys [1]: [rec#3L]
+Functions [1]: [partial_min(rec#265L)]
+Aggregate Attributes [1]: [min#279L]
+Results [2]: [rec#3L, min#280L]
+
+(12) Exchange
+Input [2]: [rec#3L, min#280L]
+Arguments: hashpartitioning(rec#3L, 8), ENSURE_REQUIREMENTS, [plan_id=1562]
+
+(13) HashAggregate
+Input [2]: [rec#3L, min#280L]
+Keys [1]: [rec#3L]
+Functions [1]: [min(rec#265L)]
+Aggregate Attributes [1]: [min(rec#265L)#268L]
+Results [1]: [min(rec#265L)#268L AS root#261L]
+
+(14) HashAggregate
+Input [1]: [root#261L]
+Keys [1]: [root#261L]
+Functions [2]: [partial_count(1), partial_sum(root#261L)]
+Aggregate Attributes [2]: [count(1)#267L, sum(root#261L)#270L]
+Results [3]: [root#261L, count#272L, sum#274L]
+
+(15) Exchange
+Input [3]: [root#261L, count#272L, sum#274L]
+Arguments: hashpartitioning(root#261L, 8), ENSURE_REQUIREMENTS, [plan_id=1566]
+
+(16) HashAggregate
+Input [3]: [root#261L, count#272L, sum#274L]
+Keys [1]: [root#261L]
+Functions [2]: [merge_count(1), merge_sum(root#261L)]
+Aggregate Attributes [2]: [count(1)#267L, sum(root#261L)#270L]
+Results [3]: [root#261L, count#272L, sum#274L]
+
+(17) HashAggregate
+Input [3]: [root#261L, count#272L, sum#274L]
+Keys: []
+Functions [3]: [merge_count(1), merge_sum(root#261L), partial_count(distinct root#261L)]
+Aggregate Attributes [3]: [count(1)#267L, sum(root#261L)#270L, count(root#261L)#269L]
+Results [3]: [count#272L, sum#274L, count#277L]
+
+(18) Exchange
+Input [3]: [count#272L, sum#274L, count#277L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1570]
+
+(19) HashAggregate
+Input [3]: [count#272L, sum#274L, count#277L]
+Keys: []
+Functions [3]: [count(1), sum(root#261L), count(distinct root#261L)]
+Aggregate Attributes [3]: [count(1)#267L, sum(root#261L)#270L, count(root#261L)#269L]
+Results [3]: [count(1)#267L AS records#262L, count(root#261L)#269L AS people#263L, sum(root#261L)#270L AS check_sum#264L]
+
+(20) AdaptiveSparkPlan
+Output [3]: [records#262L, people#263L, check_sum#264L]
+Arguments: isFinalPlan=false
+

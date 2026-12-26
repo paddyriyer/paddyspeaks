@@ -1,0 +1,21 @@
+== Optimized Logical Plan ==
+Aggregate [day#1526, dept#6L], [day#1526, dept#6L, count(1) AS n#1524L], Statistics(sizeInBytes=4.0 GiB)
++- Project [dept#6L, day#1526], Statistics(sizeInBytes=2.8 GiB)
+   +- Join Inner, ((a#7L <= cast(day#1526 as bigint)) AND (b#8L > cast(day#1526 as bigint))), Statistics(sizeInBytes=5.1 GiB)
+      :- Project [dept#6L, a#7L, b#8L], Statistics(sizeInBytes=18.1 MiB)
+      :  +- Filter (isnotnull(a#7L) AND isnotnull(b#8L)), Statistics(sizeInBytes=22.7 MiB)
+      :     +- Relation [job#5L,dept#6L,a#7L,b#8L] parquet, Statistics(sizeInBytes=22.7 MiB)
+      +- LocalRelation [day#1526], Statistics(sizeInBytes=288.0 B, rowCount=24)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[day#1526, dept#6L], functions=[count(1)], output=[day#1526, dept#6L, n#1524L])
+   +- Exchange hashpartitioning(day#1526, dept#6L, 8), ENSURE_REQUIREMENTS, [plan_id=14624]
+      +- HashAggregate(keys=[day#1526, dept#6L], functions=[partial_count(1)], output=[day#1526, dept#6L, count#1528L])
+         +- Project [dept#6L, day#1526]
+            +- BroadcastNestedLoopJoin BuildRight, Inner, ((a#7L <= cast(day#1526 as bigint)) AND (b#8L > cast(day#1526 as bigint)))
+               :- Filter (isnotnull(a#7L) AND isnotnull(b#8L))
+               :  +- FileScan parquet [dept#6L,a#7L,b#8L] Batched: true, DataFilters: [isnotnull(a#7L), isnotnull(b#8L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_hr_job], PartitionFilters: [], PushedFilters: [IsNotNull(a), IsNotNull(b)], ReadSchema: struct<dept:bigint,a:bigint,b:bigint>
+               +- BroadcastExchange IdentityBroadcastMode, [plan_id=14619]
+                  +- LocalTableScan [day#1526]
+

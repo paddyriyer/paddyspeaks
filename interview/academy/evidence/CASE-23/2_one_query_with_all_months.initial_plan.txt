@@ -1,0 +1,62 @@
+== Physical Plan ==
+AdaptiveSparkPlan (10)
++- HashAggregate (9)
+   +- Exchange (8)
+      +- HashAggregate (7)
+         +- Project (6)
+            +- BroadcastNestedLoopJoin Inner BuildRight (5)
+               :- Filter (2)
+               :  +- Scan parquet  (1)
+               +- BroadcastExchange (4)
+                  +- LocalTableScan (3)
+
+
+(1) Scan parquet 
+Output [3]: [dept#6L, a#7L, b#8L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_hr_job]
+PushedFilters: [IsNotNull(a), IsNotNull(b)]
+ReadSchema: struct<dept:bigint,a:bigint,b:bigint>
+
+(2) Filter
+Input [3]: [dept#6L, a#7L, b#8L]
+Condition : (isnotnull(a#7L) AND isnotnull(b#8L))
+
+(3) LocalTableScan
+Output [1]: [day#1514]
+Arguments: [day#1514]
+
+(4) BroadcastExchange
+Input [1]: [day#1514]
+Arguments: IdentityBroadcastMode, [plan_id=14539]
+
+(5) BroadcastNestedLoopJoin
+Join type: Inner
+Join condition: ((a#7L <= cast(day#1514 as bigint)) AND (b#8L > cast(day#1514 as bigint)))
+
+(6) Project
+Output [2]: [dept#6L, day#1514]
+Input [4]: [dept#6L, a#7L, b#8L, day#1514]
+
+(7) HashAggregate
+Input [2]: [dept#6L, day#1514]
+Keys [2]: [day#1514, dept#6L]
+Functions [1]: [partial_count(1)]
+Aggregate Attributes [1]: [count#1515L]
+Results [3]: [day#1514, dept#6L, count#1516L]
+
+(8) Exchange
+Input [3]: [day#1514, dept#6L, count#1516L]
+Arguments: hashpartitioning(day#1514, dept#6L, 8), ENSURE_REQUIREMENTS, [plan_id=14544]
+
+(9) HashAggregate
+Input [3]: [day#1514, dept#6L, count#1516L]
+Keys [2]: [day#1514, dept#6L]
+Functions [1]: [count(1)]
+Aggregate Attributes [1]: [count(1)#1513L]
+Results [3]: [day#1514, dept#6L, count(1)#1513L AS n#1512L]
+
+(10) AdaptiveSparkPlan
+Output [3]: [day#1514, dept#6L, n#1512L]
+Arguments: isFinalPlan=false
+

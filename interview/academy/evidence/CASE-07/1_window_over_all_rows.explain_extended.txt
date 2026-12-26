@@ -1,0 +1,43 @@
+== Parsed Logical Plan ==
+'Project ['count(1) AS patients#176, 'count(distinct 'zip) AS zips#177, 'max('detail) AS last#178]
++- 'Filter ('n < 5)
+   +- 'SubqueryAlias __auto_generated_subquery_name
+      +- 'Project [*, 'count(1) windowspecdefinition('zip, 'age, 'sex, unspecifiedframe$()) AS n#175]
+         +- 'UnresolvedRelation [patient], [], false
+
+== Analyzed Logical Plan ==
+patients: bigint, zips: bigint, last: string
+Aggregate [count(1) AS patients#176L, count(distinct zip#7L) AS zips#177L, max(detail#10) AS last#178]
++- Filter (n#175L < cast(5 as bigint))
+   +- SubqueryAlias __auto_generated_subquery_name
+      +- Project [patient_id#6L, zip#7L, age#8L, sex#9L, detail#10, n#175L]
+         +- Project [patient_id#6L, zip#7L, age#8L, sex#9L, detail#10, n#175L, n#175L]
+            +- Window [count(1) windowspecdefinition(zip#7L, age#8L, sex#9L, specifiedwindowframe(RowFrame, unboundedpreceding$(), unboundedfollowing$())) AS n#175L], [zip#7L, age#8L, sex#9L]
+               +- Project [patient_id#6L, zip#7L, age#8L, sex#9L, detail#10]
+                  +- SubqueryAlias patient
+                     +- View (`patient`, [patient_id#6L, zip#7L, age#8L, sex#9L, detail#10])
+                        +- Relation [patient_id#6L,zip#7L,age#8L,sex#9L,detail#10] parquet
+
+== Optimized Logical Plan ==
+Aggregate [count(1) AS patients#176L, count(distinct zip#7L) AS zips#177L, max(detail#10) AS last#178]
++- Project [zip#7L, detail#10]
+   +- Filter (n#175L < 5)
+      +- Window [count(1) windowspecdefinition(zip#7L, age#8L, sex#9L, specifiedwindowframe(RowFrame, unboundedpreceding$(), unboundedfollowing$())) AS n#175L], [zip#7L, age#8L, sex#9L]
+         +- Project [zip#7L, age#8L, sex#9L, detail#10]
+            +- Relation [patient_id#6L,zip#7L,age#8L,sex#9L,detail#10] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- SortAggregate(key=[], functions=[count(1), max(detail#10), count(distinct zip#7L)], output=[patients#176L, zips#177L, last#178])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=953]
+      +- SortAggregate(key=[], functions=[merge_count(1), merge_max(detail#10), partial_count(distinct zip#7L)], output=[count#184L, max#186, count#189L])
+         +- SortAggregate(key=[zip#7L], functions=[merge_count(1), merge_max(detail#10)], output=[zip#7L, count#184L, max#186])
+            +- Sort [zip#7L ASC NULLS FIRST], false, 0
+               +- Exchange hashpartitioning(zip#7L, 8), ENSURE_REQUIREMENTS, [plan_id=948]
+                  +- SortAggregate(key=[zip#7L], functions=[partial_count(1), partial_max(detail#10)], output=[zip#7L, count#184L, max#186])
+                     +- Project [zip#7L, detail#10]
+                        +- Filter (n#175L < 5)
+                           +- Window [count(1) windowspecdefinition(zip#7L, age#8L, sex#9L, specifiedwindowframe(RowFrame, unboundedpreceding$(), unboundedfollowing$())) AS n#175L], [zip#7L, age#8L, sex#9L]
+                              +- Sort [zip#7L ASC NULLS FIRST, age#8L ASC NULLS FIRST, sex#9L ASC NULLS FIRST], false, 0
+                                 +- Exchange hashpartitioning(zip#7L, age#8L, sex#9L, 8), ENSURE_REQUIREMENTS, [plan_id=941]
+                                    +- FileScan parquet [zip#7L,age#8L,sex#9L,detail#10] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_patient], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<zip:bigint,age:bigint,sex:bigint,detail:string>

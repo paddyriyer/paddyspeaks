@@ -1,0 +1,82 @@
+== Parsed Logical Plan ==
+'Aggregate ['station], ['station, 'count(1) AS units#155, 'count_if('first_ok) AS first_ok#156, 'count_if('final_ok) AS final_ok#157]
++- 'SubqueryAlias __auto_generated_subquery_name
+   +- 'Project ['f.unit, 'f.station, 'f.passed AS first_ok#153, 'l.passed AS final_ok#154]
+      +- 'Filter (('f.rn = 1) AND ('l.rn = 1))
+         +- 'Join Inner, (('f.unit = 'l.unit) AND ('f.station = 'l.station))
+            :- 'SubqueryAlias f
+            :  +- 'Project [*, 'row_number() windowspecdefinition('unit, 'station, 'attempt ASC NULLS FIRST, unspecifiedframe$()) AS rn#151]
+            :     +- 'UnresolvedRelation [unit_test], [], false
+            +- 'SubqueryAlias l
+               +- 'Project [*, 'row_number() windowspecdefinition('unit, 'station, 'attempt DESC NULLS LAST, unspecifiedframe$()) AS rn#152]
+                  +- 'UnresolvedRelation [unit_test], [], false
+
+== Analyzed Logical Plan ==
+station: bigint, units: bigint, first_ok: bigint, final_ok: bigint
+Aggregate [station#6L], [station#6L, count(1) AS units#155L, count_if(first_ok#153) AS first_ok#156L, count_if(final_ok#154) AS final_ok#157L]
++- SubqueryAlias __auto_generated_subquery_name
+   +- Project [unit#5L, station#6L, passed#8 AS first_ok#153, passed#161 AS final_ok#154]
+      +- Filter ((rn#151 = 1) AND (rn#152 = 1))
+         +- Join Inner, ((unit#5L = unit#158L) AND (station#6L = station#159L))
+            :- SubqueryAlias f
+            :  +- Project [unit#5L, station#6L, attempt#7L, passed#8, rn#151]
+            :     +- Project [unit#5L, station#6L, attempt#7L, passed#8, rn#151, rn#151]
+            :        +- Window [row_number() windowspecdefinition(unit#5L, station#6L, attempt#7L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#151], [unit#5L, station#6L], [attempt#7L ASC NULLS FIRST]
+            :           +- Project [unit#5L, station#6L, attempt#7L, passed#8]
+            :              +- SubqueryAlias unit_test
+            :                 +- View (`unit_test`, [unit#5L, station#6L, attempt#7L, passed#8])
+            :                    +- Relation [unit#5L,station#6L,attempt#7L,passed#8] parquet
+            +- SubqueryAlias l
+               +- Project [unit#158L, station#159L, attempt#160L, passed#161, rn#152]
+                  +- Project [unit#158L, station#159L, attempt#160L, passed#161, rn#152, rn#152]
+                     +- Window [row_number() windowspecdefinition(unit#158L, station#159L, attempt#160L DESC NULLS LAST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#152], [unit#158L, station#159L], [attempt#160L DESC NULLS LAST]
+                        +- Project [unit#158L, station#159L, attempt#160L, passed#161]
+                           +- SubqueryAlias unit_test
+                              +- View (`unit_test`, [unit#158L, station#159L, attempt#160L, passed#161])
+                                 +- Relation [unit#158L,station#159L,attempt#160L,passed#161] parquet
+
+== Optimized Logical Plan ==
+Aggregate [station#6L], [station#6L, count(1) AS units#155L, count(if (NOT first_ok#153) null else first_ok#153) AS first_ok#156L, count(if (NOT final_ok#154) null else final_ok#154) AS final_ok#157L]
++- Project [station#6L, passed#8 AS first_ok#153, passed#161 AS final_ok#154]
+   +- Join Inner, ((unit#5L = unit#158L) AND (station#6L = station#159L))
+      :- Project [unit#5L, station#6L, passed#8]
+      :  +- Filter (rn#151 = 1)
+      :     +- Window [row_number() windowspecdefinition(unit#5L, station#6L, attempt#7L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#151], [unit#5L, station#6L], [attempt#7L ASC NULLS FIRST]
+      :        +- WindowGroupLimit [unit#5L, station#6L], [attempt#7L ASC NULLS FIRST], row_number(), 1
+      :           +- Filter (isnotnull(unit#5L) AND isnotnull(station#6L))
+      :              +- Relation [unit#5L,station#6L,attempt#7L,passed#8] parquet
+      +- Project [unit#158L, station#159L, passed#161]
+         +- Filter (rn#152 = 1)
+            +- Window [row_number() windowspecdefinition(unit#158L, station#159L, attempt#160L DESC NULLS LAST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#152], [unit#158L, station#159L], [attempt#160L DESC NULLS LAST]
+               +- WindowGroupLimit [unit#158L, station#159L], [attempt#160L DESC NULLS LAST], row_number(), 1
+                  +- Filter (isnotnull(unit#158L) AND isnotnull(station#159L))
+                     +- Relation [unit#158L,station#159L,attempt#160L,passed#161] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[station#6L], functions=[count(1), count(if (NOT first_ok#153) null else first_ok#153), count(if (NOT final_ok#154) null else final_ok#154)], output=[station#6L, units#155L, first_ok#156L, final_ok#157L])
+   +- Exchange hashpartitioning(station#6L, 8), ENSURE_REQUIREMENTS, [plan_id=2003]
+      +- HashAggregate(keys=[station#6L], functions=[partial_count(1), partial_count(if (NOT first_ok#153) null else first_ok#153), partial_count(if (NOT final_ok#154) null else final_ok#154)], output=[station#6L, count#170L, count#171L, count#172L])
+         +- Project [station#6L, passed#8 AS first_ok#153, passed#161 AS final_ok#154]
+            +- BroadcastHashJoin [unit#5L, station#6L], [unit#158L, station#159L], Inner, BuildRight, false, false
+               :- Project [unit#5L, station#6L, passed#8]
+               :  +- Filter (rn#151 = 1)
+               :     +- Window [row_number() windowspecdefinition(unit#5L, station#6L, attempt#7L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#151], [unit#5L, station#6L], [attempt#7L ASC NULLS FIRST]
+               :        +- WindowGroupLimit [unit#5L, station#6L], [attempt#7L ASC NULLS FIRST], row_number(), 1, Final
+               :           +- Sort [unit#5L ASC NULLS FIRST, station#6L ASC NULLS FIRST, attempt#7L ASC NULLS FIRST], false, 0
+               :              +- Exchange hashpartitioning(unit#5L, station#6L, 8), ENSURE_REQUIREMENTS, [plan_id=1982]
+               :                 +- WindowGroupLimit [unit#5L, station#6L], [attempt#7L ASC NULLS FIRST], row_number(), 1, Partial
+               :                    +- Sort [unit#5L ASC NULLS FIRST, station#6L ASC NULLS FIRST, attempt#7L ASC NULLS FIRST], false, 0
+               :                       +- Filter (isnotnull(unit#5L) AND isnotnull(station#6L))
+               :                          +- FileScan parquet [unit#5L,station#6L,attempt#7L,passed#8] Batched: true, DataFilters: [isnotnull(unit#5L), isnotnull(station#6L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_unit_test], PartitionFilters: [], PushedFilters: [IsNotNull(unit), IsNotNull(station)], ReadSchema: struct<unit:bigint,station:bigint,attempt:bigint,passed:boolean>
+               +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, bigint, true], input[1, bigint, true]),false), [plan_id=1998]
+                  +- Project [unit#158L, station#159L, passed#161]
+                     +- Filter (rn#152 = 1)
+                        +- Window [row_number() windowspecdefinition(unit#158L, station#159L, attempt#160L DESC NULLS LAST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#152], [unit#158L, station#159L], [attempt#160L DESC NULLS LAST]
+                           +- WindowGroupLimit [unit#158L, station#159L], [attempt#160L DESC NULLS LAST], row_number(), 1, Final
+                              +- Sort [unit#158L ASC NULLS FIRST, station#159L ASC NULLS FIRST, attempt#160L DESC NULLS LAST], false, 0
+                                 +- Exchange hashpartitioning(unit#158L, station#159L, 8), ENSURE_REQUIREMENTS, [plan_id=1991]
+                                    +- WindowGroupLimit [unit#158L, station#159L], [attempt#160L DESC NULLS LAST], row_number(), 1, Partial
+                                       +- Sort [unit#158L ASC NULLS FIRST, station#159L ASC NULLS FIRST, attempt#160L DESC NULLS LAST], false, 0
+                                          +- Filter (isnotnull(unit#158L) AND isnotnull(station#159L))
+                                             +- FileScan parquet [unit#158L,station#159L,attempt#160L,passed#161] Batched: true, DataFilters: [isnotnull(unit#158L), isnotnull(station#159L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_unit_test], PartitionFilters: [], PushedFilters: [IsNotNull(unit), IsNotNull(station)], ReadSchema: struct<unit:bigint,station:bigint,attempt:bigint,passed:boolean>

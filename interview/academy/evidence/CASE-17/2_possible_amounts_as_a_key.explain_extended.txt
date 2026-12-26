@@ -1,0 +1,49 @@
+== Parsed Logical Plan ==
+'Project ['count(1) AS pairs#171, 'sum('a.cents) AS cents#172]
++- 'Join Inner, ((('a.supplier = 'b.supplier) AND ('a.cents = 'b.key)) AND (('a.bill_id < 'b.bill_id) AND ('abs(('a.day - 'b.day)) <= 30)))
+   :- 'SubqueryAlias a
+   :  +- 'UnresolvedRelation [bill], [], false
+   +- 'SubqueryAlias b
+      +- 'Project ['bill_id, 'supplier, 'day, 'explode('array(('cents - 1), 'cents, ('cents + 1))) AS key#170]
+         +- 'UnresolvedRelation [bill], [], false
+
+== Analyzed Logical Plan ==
+pairs: bigint, cents: bigint
+Aggregate [count(1) AS pairs#171L, sum(cents#7L) AS cents#172L]
++- Join Inner, (((supplier#6L = supplier#174L) AND (cents#7L = key#178L)) AND ((bill_id#5L < bill_id#173L) AND (abs((day#8L - day#176L)) <= cast(30 as bigint))))
+   :- SubqueryAlias a
+   :  +- SubqueryAlias bill
+   :     +- View (`bill`, [bill_id#5L, supplier#6L, cents#7L, day#8L])
+   :        +- Relation [bill_id#5L,supplier#6L,cents#7L,day#8L] parquet
+   +- SubqueryAlias b
+      +- Project [bill_id#173L, supplier#174L, day#176L, key#178L]
+         +- Generate explode(array((cents#175L - cast(1 as bigint)), cents#175L, (cents#175L + cast(1 as bigint)))), false, [key#178L]
+            +- SubqueryAlias bill
+               +- View (`bill`, [bill_id#173L, supplier#174L, cents#175L, day#176L])
+                  +- Relation [bill_id#173L,supplier#174L,cents#175L,day#176L] parquet
+
+== Optimized Logical Plan ==
+Aggregate [count(1) AS pairs#171L, sum(cents#7L) AS cents#172L]
++- Project [cents#7L]
+   +- Join Inner, ((((supplier#6L = supplier#174L) AND (cents#7L = key#178L)) AND (bill_id#5L < bill_id#173L)) AND (abs((day#8L - day#176L)) <= 30))
+      :- Filter (((isnotnull(supplier#6L) AND isnotnull(cents#7L)) AND isnotnull(bill_id#5L)) AND isnotnull(day#8L))
+      :  +- Relation [bill_id#5L,supplier#6L,cents#7L,day#8L] parquet
+      +- Filter isnotnull(key#178L)
+         +- Generate explode(array((cents#175L - 1), cents#175L, (cents#175L + 1))), [2], false, [key#178L]
+            +- Filter ((isnotnull(supplier#174L) AND isnotnull(bill_id#173L)) AND isnotnull(day#176L))
+               +- Relation [bill_id#173L,supplier#174L,cents#175L,day#176L] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[count(1), sum(cents#7L)], output=[pairs#171L, cents#172L])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1302]
+      +- HashAggregate(keys=[], functions=[partial_count(1), partial_sum(cents#7L)], output=[count#182L, sum#183L])
+         +- Project [cents#7L]
+            +- BroadcastHashJoin [supplier#6L, cents#7L], [supplier#174L, key#178L], Inner, BuildRight, ((bill_id#5L < bill_id#173L) AND (abs((day#8L - day#176L)) <= 30)), false, false
+               :- Filter (((isnotnull(supplier#6L) AND isnotnull(cents#7L)) AND isnotnull(bill_id#5L)) AND isnotnull(day#8L))
+               :  +- FileScan parquet [bill_id#5L,supplier#6L,cents#7L,day#8L] Batched: true, DataFilters: [isnotnull(supplier#6L), isnotnull(cents#7L), isnotnull(bill_id#5L), isnotnull(day#8L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_bill], PartitionFilters: [], PushedFilters: [IsNotNull(supplier), IsNotNull(cents), IsNotNull(bill_id), IsNotNull(day)], ReadSchema: struct<bill_id:bigint,supplier:bigint,cents:bigint,day:bigint>
+               +- BroadcastExchange HashedRelationBroadcastMode(List(input[1, bigint, true], input[3, bigint, false]),false), [plan_id=1297]
+                  +- Filter isnotnull(key#178L)
+                     +- Generate explode(array((cents#175L - 1), cents#175L, (cents#175L + 1))), [bill_id#173L, supplier#174L, day#176L], false, [key#178L]
+                        +- Filter ((isnotnull(supplier#174L) AND isnotnull(bill_id#173L)) AND isnotnull(day#176L))
+                           +- FileScan parquet [bill_id#173L,supplier#174L,cents#175L,day#176L] Batched: true, DataFilters: [isnotnull(supplier#174L), isnotnull(bill_id#173L), isnotnull(day#176L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_bill], PartitionFilters: [], PushedFilters: [IsNotNull(supplier), IsNotNull(bill_id), IsNotNull(day)], ReadSchema: struct<bill_id:bigint,supplier:bigint,cents:bigint,day:bigint>

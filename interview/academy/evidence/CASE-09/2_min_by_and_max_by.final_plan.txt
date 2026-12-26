@@ -1,0 +1,131 @@
+== Physical Plan ==
+AdaptiveSparkPlan (20)
++- == Final Plan ==
+   ResultQueryStage (13)
+   +- * HashAggregate (12)
+      +- AQEShuffleRead (11), coalesced
+         +- ShuffleQueryStage (10), Statistics(sizeInBytes=6.3 KiB, rowCount=160)
+            +- Exchange (9)
+               +- * HashAggregate (8)
+                  +- * HashAggregate (7)
+                     +- AQEShuffleRead (6), coalesced
+                        +- ShuffleQueryStage (5), Statistics(sizeInBytes=53.4 MiB, rowCount=1.00E+6)
+                           +- Exchange (4)
+                              +- * HashAggregate (3)
+                                 +- * ColumnarToRow (2)
+                                    +- Scan parquet  (1)
++- == Initial Plan ==
+   HashAggregate (19)
+   +- Exchange (18)
+      +- HashAggregate (17)
+         +- HashAggregate (16)
+            +- Exchange (15)
+               +- HashAggregate (14)
+                  +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [4]: [unit#5L, station#6L, attempt#7L, passed#8]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_unit_test]
+ReadSchema: struct<unit:bigint,station:bigint,attempt:bigint,passed:boolean>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [4]: [unit#5L, station#6L, attempt#7L, passed#8]
+
+(3) HashAggregate [codegen id : 1]
+Input [4]: [unit#5L, station#6L, attempt#7L, passed#8]
+Keys [2]: [unit#5L, station#6L]
+Functions [2]: [partial_min_by(passed#8, attempt#7L), partial_max_by(passed#8, attempt#7L)]
+Aggregate Attributes [4]: [valueWithExtremumOrdering#303, extremumOrdering#304L, valueWithExtremumOrdering#305, extremumOrdering#306L]
+Results [6]: [unit#5L, station#6L, valueWithExtremumOrdering#307, extremumOrdering#308L, valueWithExtremumOrdering#309, extremumOrdering#310L]
+
+(4) Exchange
+Input [6]: [unit#5L, station#6L, valueWithExtremumOrdering#307, extremumOrdering#308L, valueWithExtremumOrdering#309, extremumOrdering#310L]
+Arguments: hashpartitioning(unit#5L, station#6L, 8), ENSURE_REQUIREMENTS, [plan_id=2372]
+
+(5) ShuffleQueryStage
+Output [6]: [unit#5L, station#6L, valueWithExtremumOrdering#307, extremumOrdering#308L, valueWithExtremumOrdering#309, extremumOrdering#310L]
+Arguments: 0
+
+(6) AQEShuffleRead
+Input [6]: [unit#5L, station#6L, valueWithExtremumOrdering#307, extremumOrdering#308L, valueWithExtremumOrdering#309, extremumOrdering#310L]
+Arguments: coalesced
+
+(7) HashAggregate [codegen id : 2]
+Input [6]: [unit#5L, station#6L, valueWithExtremumOrdering#307, extremumOrdering#308L, valueWithExtremumOrdering#309, extremumOrdering#310L]
+Keys [2]: [unit#5L, station#6L]
+Functions [2]: [min_by(passed#8, attempt#7L), max_by(passed#8, attempt#7L)]
+Aggregate Attributes [2]: [min_by(passed#8, attempt#7L)#292, max_by(passed#8, attempt#7L)#293]
+Results [3]: [station#6L, min_by(passed#8, attempt#7L)#292 AS first_ok#287, max_by(passed#8, attempt#7L)#293 AS final_ok#288]
+
+(8) HashAggregate [codegen id : 2]
+Input [3]: [station#6L, first_ok#287, final_ok#288]
+Keys [1]: [station#6L]
+Functions [3]: [partial_count(1), partial_count(if (NOT first_ok#287) null else first_ok#287), partial_count(if (NOT final_ok#288) null else final_ok#288)]
+Aggregate Attributes [3]: [count#297L, count#298L, count#299L]
+Results [4]: [station#6L, count#300L, count#301L, count#302L]
+
+(9) Exchange
+Input [4]: [station#6L, count#300L, count#301L, count#302L]
+Arguments: hashpartitioning(station#6L, 8), ENSURE_REQUIREMENTS, [plan_id=2410]
+
+(10) ShuffleQueryStage
+Output [4]: [station#6L, count#300L, count#301L, count#302L]
+Arguments: 1
+
+(11) AQEShuffleRead
+Input [4]: [station#6L, count#300L, count#301L, count#302L]
+Arguments: coalesced
+
+(12) HashAggregate [codegen id : 3]
+Input [4]: [station#6L, count#300L, count#301L, count#302L]
+Keys [1]: [station#6L]
+Functions [3]: [count(1), count(if (NOT first_ok#287) null else first_ok#287), count(if (NOT final_ok#288) null else final_ok#288)]
+Aggregate Attributes [3]: [count(1)#294L, count(if (NOT first_ok#287) null else first_ok#287)#295L, count(if (NOT final_ok#288) null else final_ok#288)#296L]
+Results [4]: [station#6L, count(1)#294L AS units#289L, count(if (NOT first_ok#287) null else first_ok#287)#295L AS first_ok#290L, count(if (NOT final_ok#288) null else final_ok#288)#296L AS final_ok#291L]
+
+(13) ResultQueryStage
+Output [4]: [station#6L, units#289L, first_ok#290L, final_ok#291L]
+Arguments: 2
+
+(14) HashAggregate
+Input [4]: [unit#5L, station#6L, attempt#7L, passed#8]
+Keys [2]: [unit#5L, station#6L]
+Functions [2]: [partial_min_by(passed#8, attempt#7L), partial_max_by(passed#8, attempt#7L)]
+Aggregate Attributes [4]: [valueWithExtremumOrdering#303, extremumOrdering#304L, valueWithExtremumOrdering#305, extremumOrdering#306L]
+Results [6]: [unit#5L, station#6L, valueWithExtremumOrdering#307, extremumOrdering#308L, valueWithExtremumOrdering#309, extremumOrdering#310L]
+
+(15) Exchange
+Input [6]: [unit#5L, station#6L, valueWithExtremumOrdering#307, extremumOrdering#308L, valueWithExtremumOrdering#309, extremumOrdering#310L]
+Arguments: hashpartitioning(unit#5L, station#6L, 8), ENSURE_REQUIREMENTS, [plan_id=2344]
+
+(16) HashAggregate
+Input [6]: [unit#5L, station#6L, valueWithExtremumOrdering#307, extremumOrdering#308L, valueWithExtremumOrdering#309, extremumOrdering#310L]
+Keys [2]: [unit#5L, station#6L]
+Functions [2]: [min_by(passed#8, attempt#7L), max_by(passed#8, attempt#7L)]
+Aggregate Attributes [2]: [min_by(passed#8, attempt#7L)#292, max_by(passed#8, attempt#7L)#293]
+Results [3]: [station#6L, min_by(passed#8, attempt#7L)#292 AS first_ok#287, max_by(passed#8, attempt#7L)#293 AS final_ok#288]
+
+(17) HashAggregate
+Input [3]: [station#6L, first_ok#287, final_ok#288]
+Keys [1]: [station#6L]
+Functions [3]: [partial_count(1), partial_count(if (NOT first_ok#287) null else first_ok#287), partial_count(if (NOT final_ok#288) null else final_ok#288)]
+Aggregate Attributes [3]: [count#297L, count#298L, count#299L]
+Results [4]: [station#6L, count#300L, count#301L, count#302L]
+
+(18) Exchange
+Input [4]: [station#6L, count#300L, count#301L, count#302L]
+Arguments: hashpartitioning(station#6L, 8), ENSURE_REQUIREMENTS, [plan_id=2348]
+
+(19) HashAggregate
+Input [4]: [station#6L, count#300L, count#301L, count#302L]
+Keys [1]: [station#6L]
+Functions [3]: [count(1), count(if (NOT first_ok#287) null else first_ok#287), count(if (NOT final_ok#288) null else final_ok#288)]
+Aggregate Attributes [3]: [count(1)#294L, count(if (NOT first_ok#287) null else first_ok#287)#295L, count(if (NOT final_ok#288) null else final_ok#288)#296L]
+Results [4]: [station#6L, count(1)#294L AS units#289L, count(if (NOT first_ok#287) null else first_ok#287)#295L AS first_ok#290L, count(if (NOT final_ok#288) null else final_ok#288)#296L AS final_ok#291L]
+
+(20) AdaptiveSparkPlan
+Output [4]: [station#6L, units#289L, first_ok#290L, final_ok#291L]
+Arguments: isFinalPlan=true
+

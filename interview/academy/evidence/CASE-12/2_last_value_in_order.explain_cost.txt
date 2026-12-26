@@ -1,0 +1,21 @@
+== Optimized Logical Plan ==
+Aggregate [count(1) AS events#668L, count(person#667L) AS assigned#669L, count(distinct person#667L) AS people#670L], Statistics(sizeInBytes=32.0 B, rowCount=1)
++- Project [person#667L], Statistics(sizeInBytes=14.8 MiB)
+   +- Window [last_value(member#7L, true) windowspecdefinition(device#5L, ts#6L ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS person#667L], [device#5L], [ts#6L ASC NULLS FIRST], Statistics(sizeInBytes=37.0 MiB)
+      +- Project [member#7L, device#5L, ts#6L], Statistics(sizeInBytes=29.6 MiB)
+         +- Relation [id#4L,device#5L,ts#6L,member#7L] parquet, Statistics(sizeInBytes=37.0 MiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[count(1), count(person#667L), count(distinct person#667L)], output=[events#668L, assigned#669L, people#670L])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=2797]
+      +- HashAggregate(keys=[], functions=[merge_count(1), merge_count(person#667L), partial_count(distinct person#667L)], output=[count#676L, count#678L, count#681L])
+         +- HashAggregate(keys=[person#667L], functions=[merge_count(1), merge_count(person#667L)], output=[person#667L, count#676L, count#678L])
+            +- Exchange hashpartitioning(person#667L, 8), ENSURE_REQUIREMENTS, [plan_id=2793]
+               +- HashAggregate(keys=[person#667L], functions=[partial_count(1), partial_count(person#667L)], output=[person#667L, count#676L, count#678L])
+                  +- Project [person#667L]
+                     +- Window [last_value(member#7L, true) windowspecdefinition(device#5L, ts#6L ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS person#667L], [device#5L], [ts#6L ASC NULLS FIRST]
+                        +- Sort [device#5L ASC NULLS FIRST, ts#6L ASC NULLS FIRST], false, 0
+                           +- Exchange hashpartitioning(device#5L, 8), ENSURE_REQUIREMENTS, [plan_id=2787]
+                              +- FileScan parquet [device#5L,ts#6L,member#7L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_app_event], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<device:bigint,ts:bigint,member:bigint>
+

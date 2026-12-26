@@ -1,0 +1,109 @@
+== Physical Plan ==
+AdaptiveSparkPlan (18)
++- == Final Plan ==
+   ResultQueryStage (11)
+   +- * HashAggregate (10)
+      +- AQEShuffleRead (9), coalesced
+         +- ShuffleQueryStage (8), Statistics(sizeInBytes=608.0 B, rowCount=16)
+            +- Exchange (7)
+               +- * HashAggregate (6)
+                  +- * Project (5)
+                     +- BatchEvalPython (4)
+                        +- * Project (3)
+                           +- * ColumnarToRow (2)
+                              +- Scan parquet  (1)
++- == Initial Plan ==
+   HashAggregate (17)
+   +- Exchange (16)
+      +- HashAggregate (15)
+         +- Project (14)
+            +- BatchEvalPython (13)
+               +- Project (12)
+                  +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [2]: [cents#4L, country#5]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_legacy]
+ReadSchema: struct<cents:bigint,country:string>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [2]: [cents#4L, country#5]
+
+(3) Project [codegen id : 1]
+Output [3]: [cents#4L, country#5, upper(trim(country#5, None)) AS _groupingexpression#54]
+Input [2]: [cents#4L, country#5]
+
+(4) BatchEvalPython
+Input [3]: [cents#4L, country#5, _groupingexpression#54]
+Arguments: [legacy_fee(cents#4L, country#5)#52L], [pythonUDF0#55L]
+
+(5) Project [codegen id : 2]
+Output [2]: [_groupingexpression#54, pythonUDF0#55L]
+Input [4]: [cents#4L, country#5, _groupingexpression#54, pythonUDF0#55L]
+
+(6) HashAggregate [codegen id : 2]
+Input [2]: [_groupingexpression#54, pythonUDF0#55L]
+Keys [1]: [_groupingexpression#54]
+Functions [2]: [partial_count(1), partial_sum(pythonUDF0#55L)]
+Aggregate Attributes [2]: [count#56L, sum#57L]
+Results [3]: [_groupingexpression#54, count#58L, sum#59L]
+
+(7) Exchange
+Input [3]: [_groupingexpression#54, count#58L, sum#59L]
+Arguments: hashpartitioning(_groupingexpression#54, 8), ENSURE_REQUIREMENTS, [plan_id=303]
+
+(8) ShuffleQueryStage
+Output [3]: [_groupingexpression#54, count#58L, sum#59L]
+Arguments: 0
+
+(9) AQEShuffleRead
+Input [3]: [_groupingexpression#54, count#58L, sum#59L]
+Arguments: coalesced
+
+(10) HashAggregate [codegen id : 3]
+Input [3]: [_groupingexpression#54, count#58L, sum#59L]
+Keys [1]: [_groupingexpression#54]
+Functions [2]: [count(1), sum(pythonUDF0#55L)]
+Aggregate Attributes [2]: [count(1)#51L, sum(pythonUDF0#55L)#53L]
+Results [3]: [_groupingexpression#54 AS c#48, count(1)#51L AS n#49L, sum(pythonUDF0#55L)#53L AS fee#50L]
+
+(11) ResultQueryStage
+Output [3]: [c#48, n#49L, fee#50L]
+Arguments: 1
+
+(12) Project
+Output [3]: [cents#4L, country#5, upper(trim(country#5, None)) AS _groupingexpression#54]
+Input [2]: [cents#4L, country#5]
+
+(13) BatchEvalPython
+Input [3]: [cents#4L, country#5, _groupingexpression#54]
+Arguments: [legacy_fee(cents#4L, country#5)#52L], [pythonUDF0#55L]
+
+(14) Project
+Output [2]: [_groupingexpression#54, pythonUDF0#55L]
+Input [4]: [cents#4L, country#5, _groupingexpression#54, pythonUDF0#55L]
+
+(15) HashAggregate
+Input [2]: [_groupingexpression#54, pythonUDF0#55L]
+Keys [1]: [_groupingexpression#54]
+Functions [2]: [partial_count(1), partial_sum(pythonUDF0#55L)]
+Aggregate Attributes [2]: [count#56L, sum#57L]
+Results [3]: [_groupingexpression#54, count#58L, sum#59L]
+
+(16) Exchange
+Input [3]: [_groupingexpression#54, count#58L, sum#59L]
+Arguments: hashpartitioning(_groupingexpression#54, 8), ENSURE_REQUIREMENTS, [plan_id=273]
+
+(17) HashAggregate
+Input [3]: [_groupingexpression#54, count#58L, sum#59L]
+Keys [1]: [_groupingexpression#54]
+Functions [2]: [count(1), sum(pythonUDF0#55L)]
+Aggregate Attributes [2]: [count(1)#51L, sum(pythonUDF0#55L)#53L]
+Results [3]: [_groupingexpression#54 AS c#48, count(1)#51L AS n#49L, sum(pythonUDF0#55L)#53L AS fee#50L]
+
+(18) AdaptiveSparkPlan
+Output [3]: [c#48, n#49L, fee#50L]
+Arguments: isFinalPlan=true
+

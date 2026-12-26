@@ -144,10 +144,7 @@ On the first working day of January, the total reserve falls by 30% overnight. P
 ### Answer
 1. **Real or technical?** A business event would be a decision to release reserves. Call the claims department; it takes five minutes.
 2. **Look at the structure:** is the fall spread over all claims or in one group? By source system, cause, office, accident year. If one system is at 0, it's technical.
-3. **Likely causes:**
-   - One system didn't deliver, and missing claims count as 0. Missing isn't zero.
-   - The source now sends *changes* instead of new amounts. An entry of −500 then replaces a reserve of 10,000.
-   - A migration closed old claims and will open them again.
+3. **Likely causes:** One system didn't deliver, and missing claims count as 0. Missing isn't zero. The source now sends *changes* instead of new amounts. An entry of −500 then replaces a reserve of 10,000. A migration closed old claims and will open them again.
 4. **Until it's clear:** the last confirmed state stays published, with its date. Tell finance today and not in two days.
 5. **Repair:** load the missing delivery, or fix the meaning of the field, and calculate the affected claims again from the raw postings.
 6. **Prevent:** number of claims per system compared with yesterday; share of claims whose reserve goes to 0 without a closing entry; a limit for the change of the total per day.

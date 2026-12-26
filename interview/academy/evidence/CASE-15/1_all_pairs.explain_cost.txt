@@ -1,0 +1,32 @@
+== Optimized Logical Plan ==
+Aggregate [count(1) AS records#302L, count(distinct root#301L) AS people#303L, sum(root#301L) AS check_sum#304L], Statistics(sizeInBytes=32.0 B, rowCount=1)
++- Aggregate [rec#3L], [min(rec#305L) AS root#301L], Statistics(sizeInBytes=27.9 TiB)
+   +- Project [rec#3L, rec#305L], Statistics(sizeInBytes=41.9 TiB)
+      +- Join Inner, (email#4 = email#306), Statistics(sizeInBytes=111.8 TiB)
+         :- Filter isnotnull(email#4), Statistics(sizeInBytes=10.6 MiB)
+         :  +- Relation [rec#3L,email#4] parquet, Statistics(sizeInBytes=10.6 MiB)
+         +- Filter isnotnull(email#306), Statistics(sizeInBytes=10.6 MiB)
+            +- Relation [rec#305L,email#306] parquet, Statistics(sizeInBytes=10.6 MiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[count(1), sum(root#301L), count(distinct root#301L)], output=[records#302L, people#303L, check_sum#304L])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1720]
+      +- HashAggregate(keys=[], functions=[merge_count(1), merge_sum(root#301L), partial_count(distinct root#301L)], output=[count#312L, sum#314L, count#317L])
+         +- HashAggregate(keys=[root#301L], functions=[merge_count(1), merge_sum(root#301L)], output=[root#301L, count#312L, sum#314L])
+            +- Exchange hashpartitioning(root#301L, 8), ENSURE_REQUIREMENTS, [plan_id=1716]
+               +- HashAggregate(keys=[root#301L], functions=[partial_count(1), partial_sum(root#301L)], output=[root#301L, count#312L, sum#314L])
+                  +- HashAggregate(keys=[rec#3L], functions=[min(rec#305L)], output=[root#301L])
+                     +- Exchange hashpartitioning(rec#3L, 8), ENSURE_REQUIREMENTS, [plan_id=1712]
+                        +- HashAggregate(keys=[rec#3L], functions=[partial_min(rec#305L)], output=[rec#3L, min#320L])
+                           +- Project [rec#3L, rec#305L]
+                              +- SortMergeJoin [email#4], [email#306], Inner
+                                 :- Sort [email#4 ASC NULLS FIRST], false, 0
+                                 :  +- Exchange hashpartitioning(email#4, 8), ENSURE_REQUIREMENTS, [plan_id=1704]
+                                 :     +- Filter isnotnull(email#4)
+                                 :        +- FileScan parquet [rec#3L,email#4] Batched: true, DataFilters: [isnotnull(email#4)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_identity], PartitionFilters: [], PushedFilters: [IsNotNull(email)], ReadSchema: struct<rec:bigint,email:string>
+                                 +- Sort [email#306 ASC NULLS FIRST], false, 0
+                                    +- Exchange hashpartitioning(email#306, 8), ENSURE_REQUIREMENTS, [plan_id=1705]
+                                       +- Filter isnotnull(email#306)
+                                          +- FileScan parquet [rec#305L,email#306] Batched: true, DataFilters: [isnotnull(email#306)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_identity], PartitionFilters: [], PushedFilters: [IsNotNull(email)], ReadSchema: struct<rec:bigint,email:string>
+

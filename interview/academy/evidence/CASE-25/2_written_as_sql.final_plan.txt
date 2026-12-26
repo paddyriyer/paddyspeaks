@@ -1,0 +1,89 @@
+== Physical Plan ==
+AdaptiveSparkPlan (14)
++- == Final Plan ==
+   ResultQueryStage (9)
+   +- * HashAggregate (8)
+      +- AQEShuffleRead (7), coalesced
+         +- ShuffleQueryStage (6), Statistics(sizeInBytes=608.0 B, rowCount=16)
+            +- Exchange (5)
+               +- * HashAggregate (4)
+                  +- * Project (3)
+                     +- * ColumnarToRow (2)
+                        +- Scan parquet  (1)
++- == Initial Plan ==
+   HashAggregate (13)
+   +- Exchange (12)
+      +- HashAggregate (11)
+         +- Project (10)
+            +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [2]: [cents#4L, country#5]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_legacy]
+ReadSchema: struct<cents:bigint,country:string>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [2]: [cents#4L, country#5]
+
+(3) Project [codegen id : 1]
+Output [3]: [cents#4L, country#5, upper(trim(country#5, None)) AS _groupingexpression#127]
+Input [2]: [cents#4L, country#5]
+
+(4) HashAggregate [codegen id : 1]
+Input [3]: [cents#4L, country#5, _groupingexpression#127]
+Keys [1]: [_groupingexpression#127]
+Functions [2]: [partial_count(1), partial_sum(CASE WHEN (upper(trim(country#5, None)) = DE) THEN ((cents#4L * 19) div 100) WHEN (upper(trim(country#5, None)) = FR) THEN ((cents#4L * 20) div 100) ELSE 0 END)]
+Aggregate Attributes [2]: [count#128L, sum#129L]
+Results [3]: [_groupingexpression#127, count#130L, sum#131L]
+
+(5) Exchange
+Input [3]: [_groupingexpression#127, count#130L, sum#131L]
+Arguments: hashpartitioning(_groupingexpression#127, 8), ENSURE_REQUIREMENTS, [plan_id=543]
+
+(6) ShuffleQueryStage
+Output [3]: [_groupingexpression#127, count#130L, sum#131L]
+Arguments: 0
+
+(7) AQEShuffleRead
+Input [3]: [_groupingexpression#127, count#130L, sum#131L]
+Arguments: coalesced
+
+(8) HashAggregate [codegen id : 2]
+Input [3]: [_groupingexpression#127, count#130L, sum#131L]
+Keys [1]: [_groupingexpression#127]
+Functions [2]: [count(1), sum(CASE WHEN (upper(trim(country#5, None)) = DE) THEN ((cents#4L * 19) div 100) WHEN (upper(trim(country#5, None)) = FR) THEN ((cents#4L * 20) div 100) ELSE 0 END)]
+Aggregate Attributes [2]: [count(1)#125L, sum(CASE WHEN (upper(trim(country#5, None)) = DE) THEN ((cents#4L * 19) div 100) WHEN (upper(trim(country#5, None)) = FR) THEN ((cents#4L * 20) div 100) ELSE 0 END)#126L]
+Results [3]: [_groupingexpression#127 AS c#122, count(1)#125L AS n#123L, sum(CASE WHEN (upper(trim(country#5, None)) = DE) THEN ((cents#4L * 19) div 100) WHEN (upper(trim(country#5, None)) = FR) THEN ((cents#4L * 20) div 100) ELSE 0 END)#126L AS fee#124L]
+
+(9) ResultQueryStage
+Output [3]: [c#122, n#123L, fee#124L]
+Arguments: 1
+
+(10) Project
+Output [3]: [cents#4L, country#5, upper(trim(country#5, None)) AS _groupingexpression#127]
+Input [2]: [cents#4L, country#5]
+
+(11) HashAggregate
+Input [3]: [cents#4L, country#5, _groupingexpression#127]
+Keys [1]: [_groupingexpression#127]
+Functions [2]: [partial_count(1), partial_sum(CASE WHEN (upper(trim(country#5, None)) = DE) THEN ((cents#4L * 19) div 100) WHEN (upper(trim(country#5, None)) = FR) THEN ((cents#4L * 20) div 100) ELSE 0 END)]
+Aggregate Attributes [2]: [count#128L, sum#129L]
+Results [3]: [_groupingexpression#127, count#130L, sum#131L]
+
+(12) Exchange
+Input [3]: [_groupingexpression#127, count#130L, sum#131L]
+Arguments: hashpartitioning(_groupingexpression#127, 8), ENSURE_REQUIREMENTS, [plan_id=523]
+
+(13) HashAggregate
+Input [3]: [_groupingexpression#127, count#130L, sum#131L]
+Keys [1]: [_groupingexpression#127]
+Functions [2]: [count(1), sum(CASE WHEN (upper(trim(country#5, None)) = DE) THEN ((cents#4L * 19) div 100) WHEN (upper(trim(country#5, None)) = FR) THEN ((cents#4L * 20) div 100) ELSE 0 END)]
+Aggregate Attributes [2]: [count(1)#125L, sum(CASE WHEN (upper(trim(country#5, None)) = DE) THEN ((cents#4L * 19) div 100) WHEN (upper(trim(country#5, None)) = FR) THEN ((cents#4L * 20) div 100) ELSE 0 END)#126L]
+Results [3]: [_groupingexpression#127 AS c#122, count(1)#125L AS n#123L, sum(CASE WHEN (upper(trim(country#5, None)) = DE) THEN ((cents#4L * 19) div 100) WHEN (upper(trim(country#5, None)) = FR) THEN ((cents#4L * 20) div 100) ELSE 0 END)#126L AS fee#124L]
+
+(14) AdaptiveSparkPlan
+Output [3]: [c#122, n#123L, fee#124L]
+Arguments: isFinalPlan=true
+
