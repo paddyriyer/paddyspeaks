@@ -1,0 +1,44 @@
+== Optimized Logical Plan ==
+Sort [segment#18 ASC NULLS FIRST], true, Statistics(sizeInBytes=342.5 TiB)
++- Aggregate [segment#18], [segment#18, count(distinct order_id#8L) AS orders#446L, round(sum(amount#10), 2) AS amount#447], Statistics(sizeInBytes=342.5 TiB)
+   +- Project [order_id#8L, amount#10, segment#18], Statistics(sizeInBytes=342.5 TiB)
+      +- Filter (rn#445 = 1), Statistics(sizeInBytes=404.7 TiB)
+         +- Window [row_number() windowspecdefinition(order_id#8L, day#12 ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#445], [order_id#8L], [day#12 ASC NULLS FIRST], Statistics(sizeInBytes=404.7 TiB)
+            +- WindowGroupLimit [order_id#8L], [day#12 ASC NULLS FIRST], row_number(), 1, Statistics(sizeInBytes=373.6 TiB)
+               +- Project [order_id#8L, amount#10, day#12, segment#18], Statistics(sizeInBytes=373.6 TiB)
+                  +- Join Inner, (customer_id#9L = customer_id#17L), Statistics(sizeInBytes=498.1 TiB)
+                     :- Project [order_id#8L, customer_id#9L, amount#10, day#12], Statistics(sizeInBytes=431.6 MiB)
+                     :  +- Filter ((isnotnull(month#13) AND (month#13 = 2026-03)) AND isnotnull(customer_id#9L)), Statistics(sizeInBytes=911.3 MiB)
+                     :     +- Relation [order_id#8L,customer_id#9L,amount#10,note#11,day#12,month#13] parquet, Statistics(sizeInBytes=911.3 MiB)
+                     +- Filter isnotnull(customer_id#17L), Statistics(sizeInBytes=1181.7 KiB)
+                        +- Relation [customer_id#17L,segment#18] parquet, Statistics(sizeInBytes=1181.7 KiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- Sort [segment#18 ASC NULLS FIRST], true, 0
+   +- Exchange rangepartitioning(segment#18 ASC NULLS FIRST, 16), ENSURE_REQUIREMENTS, [plan_id=4356]
+      +- HashAggregate(keys=[segment#18], functions=[sum(amount#10), count(distinct order_id#8L)], output=[segment#18, orders#446L, amount#447])
+         +- Exchange hashpartitioning(segment#18, 16), ENSURE_REQUIREMENTS, [plan_id=4353]
+            +- HashAggregate(keys=[segment#18], functions=[merge_sum(amount#10), partial_count(distinct order_id#8L)], output=[segment#18, sum#452, count#455L])
+               +- HashAggregate(keys=[segment#18, order_id#8L], functions=[merge_sum(amount#10)], output=[segment#18, order_id#8L, sum#452])
+                  +- HashAggregate(keys=[segment#18, order_id#8L], functions=[partial_sum(amount#10)], output=[segment#18, order_id#8L, sum#452])
+                     +- Project [order_id#8L, amount#10, segment#18]
+                        +- Filter (rn#445 = 1)
+                           +- Window [row_number() windowspecdefinition(order_id#8L, day#12 ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#445], [order_id#8L], [day#12 ASC NULLS FIRST]
+                              +- WindowGroupLimit [order_id#8L], [day#12 ASC NULLS FIRST], row_number(), 1, Final
+                                 +- Sort [order_id#8L ASC NULLS FIRST, day#12 ASC NULLS FIRST], false, 0
+                                    +- Exchange hashpartitioning(order_id#8L, 16), ENSURE_REQUIREMENTS, [plan_id=4343]
+                                       +- WindowGroupLimit [order_id#8L], [day#12 ASC NULLS FIRST], row_number(), 1, Partial
+                                          +- Sort [order_id#8L ASC NULLS FIRST, day#12 ASC NULLS FIRST], false, 0
+                                             +- Project [order_id#8L, amount#10, day#12, segment#18]
+                                                +- SortMergeJoin [customer_id#9L], [customer_id#17L], Inner
+                                                   :- Sort [customer_id#9L ASC NULLS FIRST], false, 0
+                                                   :  +- Exchange hashpartitioning(customer_id#9L, 16), ENSURE_REQUIREMENTS, [plan_id=4333]
+                                                   :     +- Project [order_id#8L, customer_id#9L, amount#10, day#12]
+                                                   :        +- Filter isnotnull(customer_id#9L)
+                                                   :           +- FileScan parquet [order_id#8L,customer_id#9L,amount#10,day#12,month#13] Batched: true, DataFilters: [isnotnull(customer_id#9L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../engine_ord], PartitionFilters: [isnotnull(month#13), (month#13 = 2026-03)], PushedFilters: [IsNotNull(customer_id)], ReadSchema: struct<order_id:bigint,customer_id:bigint,amount:double,day:date>
+                                                   +- Sort [customer_id#17L ASC NULLS FIRST], false, 0
+                                                      +- Exchange hashpartitioning(customer_id#17L, 16), ENSURE_REQUIREMENTS, [plan_id=4334]
+                                                         +- Filter isnotnull(customer_id#17L)
+                                                            +- FileScan parquet [customer_id#17L,segment#18] Batched: true, DataFilters: [isnotnull(customer_id#17L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../engine_cust], PartitionFilters: [], PushedFilters: [IsNotNull(customer_id)], ReadSchema: struct<customer_id:bigint,segment:string>
+

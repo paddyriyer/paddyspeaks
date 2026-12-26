@@ -244,6 +244,20 @@
   "deck": "decks/sql-03.pptx"
  },
  {
+  "id": "SQL-01",
+  "title": "Optimising distributed SQL: ten seconds, then under one",
+  "area": "Analytical SQL",
+  "minutes": 45,
+  "summary": "One slow report, four rewrites, each measured. No setting was changed and no machine was added.",
+  "evidence": "EXECUTED on Spark 4.3.0, local[4]",
+  "labs": [
+   "spark/sql_tuning.py"
+  ],
+  "candidate": "<p><code>ord</code> has 12 million orders over 600 days, one per row, stored in folders by <code>month</code>. <code>order_id</code> is unique. <code>cust</code> has 300,000 customers. This report shows March 2026 by customer segment. It's slow:</p><pre><code class=\"lang-sql\">select segment, count(distinct order_id) as orders, sum(amount) as amount\nfrom (select *, row_number() over (partition by order_id order by day) as rn\n      from ord join cust using (customer_id))\nwhere rn = 1 and date_format(day, 'yyyy-MM') = '2026-03'\ngroup by segment</code></pre><ol><li>Which parts cost the most? Say it before you look at a plan.</li><li>Rewrite it without changing the result.</li><li>How do you prove that the result is the same?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/sql-01.pptx"
+ },
+ {
   "id": "SQL-02",
   "title": "NULL logic: the query that returns nothing and reports no error",
   "area": "Analytical SQL",
@@ -284,6 +298,35 @@
   "candidate": "<p><code>address(row_id, customer_id, city, phone, updated_at, source_seq, loaded_at)</code> holds every version we received. <code>source_seq</code> is the commit position in the source system.</p><ul><li>C1 moved from Oslo to Bergen and removed the phone number. That change was delivered twice.</li><li>C2 has two versions with the <em>same</em> <code>updated_at</code>.</li><li>C3's newer version arrived first, and the older one two days later.</li></ul><p>Return one current row per customer. Then tell me what you'd ask before you remove a single row.</p>",
   "nfollow": 6,
   "deck": "decks/sql-05.pptx"
+ },
+ {
+  "id": "SQL-06",
+  "title": "CTEs and subqueries: the zero that became a one",
+  "area": "Analytical SQL",
+  "minutes": 40,
+  "summary": "Turning a correlated subquery into a join makes it about 20 times faster here, and silently wrong if you do it the obvious way.",
+  "evidence": "EXECUTED on DuckDB (results) and PostgreSQL 16 (timings)",
+  "labs": [
+   "sql/60_sql_ctes.sql",
+   "postgres/stats.py"
+  ],
+  "candidate": "<p>List every customer with the number of <strong>paid</strong> orders. Ben has one open order, Cy has none.</p><pre><code class=\"lang-sql\">select name, (select count(*) from orders o\n              where o.customer_id = c.id and status = 'paid') as paid_orders\nfrom customer c</code></pre><p>It's correct and slow. A colleague rewrites it as a join and gets a different result for two customers.</p><ol><li>Write the join version correctly.</li><li>Why was the first one slow?</li><li>Is a CTE (<code>with …</code>) calculated once, or each time it's used?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/sql-06.pptx"
+ },
+ {
+  "id": "SQL-07",
+  "title": "ROLLUP and CUBE: two rows called \"all",
+  "area": "Analytical SQL",
+  "minutes": 40,
+  "summary": "Totals in the same query are easy. Telling a total from a missing value isn't, and three of the numbers must not be added up.",
+  "evidence": "EXECUTED on DuckDB (correctness only)",
+  "labs": [
+   "sql/61_sql_rollup.sql"
+  ],
+  "candidate": "<p><code>sale(country, city, customer, amount, cost)</code> has five rows. In one of them, the city is unknown (NULL). The report needs, in one table: each city, a total per country, and a grand total. With revenue, number of customers, and margin in percent.</p><p>A colleague writes <code>group by rollup(country, city)</code> and replaces NULL with \"all\". Now Austria has <strong>two</strong> rows called \"all\".</p><ol><li>What are they?</li><li>Fix it.</li><li>Finance adds up the customers per country and gets 4. The report says 3. Who's right?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/sql-07.pptx"
  },
  {
   "id": "SQL-09",
@@ -342,6 +385,63 @@
   "deck": "decks/sql-10.pptx"
  },
  {
+  "id": "SQL-12",
+  "title": "Moving a filter: when faster means different",
+  "area": "Analytical SQL",
+  "minutes": 40,
+  "summary": "Filter early is good advice until a window or an outer join stands in the way. Two filters that change the answer when you move them.",
+  "evidence": "EXECUTED on DuckDB (correctness); read volumes from DE-01 on Spark",
+  "labs": [
+   "sql/62_sql_pushdown.sql",
+   "spark/engine.py"
+  ],
+  "candidate": "<p><code>price(product, day, price)</code> has one row per price change, over many years. The report shows February's changes with the difference from the price before.</p><pre><code class=\"lang-sql\">select product, day, change\nfrom (select product, day, price - lag(price) over (partition by product order by day) as change\n      from price)\nwhere day &gt;= date '2026-02-01'</code></pre><p>It reads all years. A colleague moves the filter inside, \"because filters belong as early as possible\". It's much faster.</p><ol><li>Is the result the same?</li><li>How do you make it fast <em>and</em> correct?</li><li>For which operations may a filter be moved, in general?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/sql-12.pptx"
+ },
+ {
+  "id": "SQL-13",
+  "title": "Choosing a partition column: the day, the customer, and the wrong date",
+  "area": "Analytical SQL",
+  "minutes": 40,
+  "summary": "One table, four layouts. Partitioning by customer creates 3,000 files, and even the customer query gets slower.",
+  "evidence": "EXECUTED on DuckDB with Parquet files on a local disk",
+  "labs": [
+   "sql/bench_partitions.py"
+  ],
+  "candidate": "<p>A table of events: 6 million rows, 180 days, 3,000 customers. Stored as Parquet. Users ask three kinds of question: one day, one customer, one customer on one day.</p><p>Proposals for the folders:</p><ul><li>none</li><li><code>month</code></li><li><code>event_day</code></li><li><code>customer</code>, \"because most questions are about a customer\"</li></ul><ol><li>Which do you choose?</li><li>The table is partitioned by <strong>load date</strong>, and a user filters by <strong>event date</strong>. What can happen?</li><li>When does the answer change?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/sql-13.pptx"
+ },
+ {
+  "id": "SQL-14",
+  "title": "Distributed joins: the condition decides the algorithm",
+  "area": "Analytical SQL",
+  "minutes": 45,
+  "summary": "An IP lookup compares every visit with every range. One extra column with \"=\" does the same work with a hundredth of the effort.",
+  "evidence": "EXECUTED on Spark 4.3.0, local[4]; data volumes calculated with the formula shown",
+  "labs": [
+   "spark/sql_tuning.py"
+  ],
+  "candidate": "<p><code>visit</code> has 400,000 rows with an IP address as a number. <code>block</code> has 20,000 rows: address ranges with their country. Find the block of each visit:</p><pre><code class=\"lang-sql\">select v.id, b.block_id\nfrom visit v join block b on v.ip between b.low and b.high</code></pre><p>Both tables are tiny. The query is slow, and with ten times the data it would take a hundred times as long.</p><ol><li>Why? Which algorithm does the engine use?</li><li>Make it fast, with the same result.</li><li>In general: when is a table copied to all machines, and when are both sides redistributed?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/sql-14.pptx"
+ },
+ {
+  "id": "SQL-15",
+  "title": "Cardinality: the planner expected 20 rows and got 1,000",
+  "area": "Analytical SQL",
+  "minutes": 45,
+  "summary": "Most bad plans start with a wrong estimate. Where estimates go wrong, how to see it, and what repairs them.",
+  "evidence": "EXECUTED on PostgreSQL 16 with EXPLAIN ANALYZE; Spark and Snowflake from documentation",
+  "labs": [
+   "postgres/stats.py"
+  ],
+  "candidate": "<p>A query joins a filtered <code>orders</code> table with <code>customer</code>. Yesterday it was fast. Today the engine chose a nested loop, and it takes many times as long. The query hasn't changed.</p><p>In the plan you see: <code>rows expected: 1</code>, <code>rows: 1,000,000</code>.</p><ol><li>Where does the planner get its expectation from?</li><li>The filter is <code>city = 'city 7' and country = 'country 7'</code>. Each condition alone is estimated well. Why is the combination wrong?</li><li>What do you do, today and permanently?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/sql-15.pptx"
+ },
+ {
   "id": "SQL-11",
   "title": "Type 2 dimensions in SQL: one change needs two writes",
   "area": "Analytical SQL",
@@ -383,6 +483,90 @@
   "candidate": "<p><code>daily_revenue(sold_on, revenue)</code> is rebuilt from scratch each night, and that takes too long. Make it incremental.</p><p><code>sale(sale_id, sold_on, amount, loaded_at, version)</code>: a correction is a new row with the same <code>sale_id</code> and a higher version. The last run finished on 2 March at 20:00. Since then these rows are in the table:</p><div class=\"lp-table\"><table><thead><tr><th>sale_id</th><th>sold_on</th><th>amount</th><th>loaded_at</th><th>version</th></tr></thead><tbody><tr><td>3</td><td>3 March</td><td>70</td><td>3 March 20:00</td><td>1</td></tr><tr><td>4</td><td><strong>1 March</strong></td><td>30</td><td>3 March 20:00</td><td>1</td></tr><tr><td>2</td><td>2 March</td><td>40 (was 50)</td><td>3 March 20:00</td><td><strong>2</strong></td></tr><tr><td>5</td><td>2 March</td><td>25</td><td><strong>2 March 20:00</strong></td><td>1</td></tr></tbody></table></div><p>Before the run the table says: 1 March 100, 2 March 50. What should it say afterwards, and how do you get there?</p>",
   "nfollow": 6,
   "deck": "decks/sql-19.pptx"
+ },
+ {
+  "id": "SQL-17",
+  "title": "Materialized views: adding is easy, taking away is the test",
+  "area": "Analytical SQL",
+  "minutes": 45,
+  "summary": "A daily total is kept up to date with the new rows only. Then an order is corrected, another deleted, and the stored maximum can't be repaired.",
+  "evidence": "EXECUTED on DuckDB (correctness only); engine limits from documentation",
+  "labs": [
+   "sql/63_sql_matview.sql"
+  ],
+  "candidate": "<p>A table with revenue per product is read thousands of times a day. Calculating it from all sales takes an hour. So it's stored, and updated with the changes only:</p><pre><code class=\"lang-sql\">stored total + sum of the new rows</code></pre><p>It works for months. Then sale 2 is corrected from 30 to 25, and sale 3 is deleted.</p><ol><li>What's in the stored table now, and what should be?</li><li>Which measures can be updated from changes alone? Think of <code>sum</code>, <code>count</code>, <code>avg</code>, <code>max</code>, and distinct customers.</li><li>When would you rather recalculate everything?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/sql-17.pptx"
+ },
+ {
+  "id": "SQL-20",
+  "title": "Recursive SQL: how many screws does a bike need?",
+  "area": "Analytical SQL",
+  "minutes": 40,
+  "summary": "Walk down a parts list, multiply on the way, and add at the end. UNION instead of UNION ALL loses eight screws.",
+  "evidence": "EXECUTED on DuckDB (correctness only)",
+  "labs": [
+   "sql/64_sql_recursive.sql"
+  ],
+  "candidate": "<p>A parts list. One row says: this part contains that part, so many times.</p><div class=\"lp-table\"><table><thead><tr><th>parent</th><th>child</th><th>qty</th></tr></thead><tbody><tr><td>bike</td><td>wheel</td><td>2</td></tr><tr><td>bike</td><td>frame</td><td>1</td></tr><tr><td>wheel</td><td>spoke</td><td>30</td></tr><tr><td>wheel</td><td>screw</td><td>4</td></tr><tr><td>frame</td><td>screw</td><td>6</td></tr><tr><td>frame</td><td>tube</td><td>3</td></tr></tbody></table></div><ol><li>How many of each part do you need for <strong>one bike</strong>?</li><li>A colleague uses <code>union</code> instead of <code>union all</code>, \"to be safe\". What can go wrong?</li><li>Somebody enters by mistake that a tube contains a frame. What happens, and how do you protect yourself?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/sql-20.pptx"
+ },
+ {
+  "id": "SQL-21",
+  "title": "JSON in SQL: two lists, twice the revenue",
+  "area": "Analytical SQL",
+  "minutes": 40,
+  "summary": "Four events with nested data. Unfolding two lists at once doubles one order and drops the other three.",
+  "evidence": "EXECUTED on DuckDB (correctness only)",
+  "labs": [
+   "sql/65_sql_json.sql"
+  ],
+  "candidate": "<p>Events arrive as JSON, one document per order:</p><pre><code class=\"lang-json\">{\"user\": {\"id\": 9007199254740993},\n \"items\": [{\"sku\": \"A\", \"qty\": 2, \"price\": 10}, {\"sku\": \"B\", \"qty\": 1, \"price\": 5}],\n \"coupons\": [\"X\", \"Y\"]}</code></pre><p>Others have an empty list of coupons, <code>null</code>, or no such field. One has no items. In one, <code>qty</code> is the text <code>\"3\"</code>.</p><ol><li>Write a query for the revenue per order. Some users also want the coupons.</li><li>What's the difference between an empty list, <code>null</code> and a missing field?</li><li>What can happen to the user's id?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/sql-21.pptx"
+ },
+ {
+  "id": "SQL-22",
+  "title": "Sets: who has done all the required courses?",
+  "area": "Analytical SQL",
+  "minutes": 40,
+  "summary": "Finding people who did all of it is harder than finding those who did some. And EXCEPT says that two different tables are equal.",
+  "evidence": "EXECUTED on DuckDB (correctness only)",
+  "labs": [
+   "sql/66_sql_sets.sql"
+  ],
+  "candidate": "<p><code>done(person, course)</code> lists completed courses. Some rows appear twice. <code>required(role, course)</code> says that an analyst needs <code>sql</code> and <code>python</code>.</p><ol><li>Who has done <strong>all</strong> the required courses for an analyst?</li><li>Who has done exactly those and nothing else?</li><li>Two tables should be equal after a migration. A colleague checks with <code>except</code> in both directions and gets 0 rows. Are they equal?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/sql-22.pptx"
+ },
+ {
+  "id": "SQL-23",
+  "title": "Same SQL, other answer: moving queries between engines",
+  "area": "Analytical SQL",
+  "minutes": 45,
+  "summary": "Fourteen small expressions on four engines. Several run everywhere without an error, and return different values.",
+  "evidence": "EXECUTED on PostgreSQL 16, DuckDB, Spark 4.3 and SQLite; Snowflake and BigQuery from documentation",
+  "labs": [
+   "sql/cross_engine.py"
+  ],
+  "candidate": "<p>Your company moves 800 queries from one warehouse to another. A tool translates the syntax. After that, all 800 run without an error.</p><p>The project lead says: \"So we're finished.\"</p><ol><li>What's missing?</li><li>Name differences that give no error but another number.</li><li>How do you prove that 800 queries return the same?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/sql-23.pptx"
+ },
+ {
+  "id": "SQL-25",
+  "title": "The timed SQL interview: four questions in 45 minutes",
+  "area": "Analytical SQL",
+  "minutes": 60,
+  "summary": "Set a clock. Three small tables, four questions, and the data holds a trap for each.",
+  "evidence": "EXECUTED on DuckDB (correctness only)",
+  "labs": [
+   "sql/67_sql_interview.sql"
+  ],
+  "candidate": "<p>Set a timer to 45 minutes. A ride service has three tables:</p><ul><li><code>rider(id, joined)</code>: one row per rider</li><li><code>ride(id, rider_id, requested, status, fare)</code>: one row per ride; <code>status</code> is <code>done</code> or <code>cancelled</code></li><li><code>payment(id, ride_id, kind, amount)</code>: <code>kind</code> is <code>charge</code> or <code>refund</code>; a ride can have several</li></ul><p><strong>1 (10 min).</strong> Per month: completed rides, their fares, and the net amount paid.</p><p><strong>2 (10 min).</strong> For each rider: the first completed ride, and the days until the second one.</p><p><strong>3 (12 min).</strong> Per month: how many of the riders who had joined by then were active?</p><p><strong>4 (8 min).</strong> Find rides where fare and payment don't agree, with a possible reason.</p><p>Use the last 5 minutes to check your work. Say your assumptions aloud before you write.</p>",
+  "nfollow": 6,
+  "deck": "decks/sql-25.pptx"
  },
  {
   "id": "PY-11",
@@ -433,6 +617,36 @@
   "deck": "decks/py-01.pptx"
  },
  {
+  "id": "PY-02",
+  "title": "Mutability: the first customer's columns in the second one's report",
+  "area": "Production Python",
+  "minutes": 35,
+  "summary": "A copy that isn't one, a default list that remembers, and three functions that all use the last value.",
+  "evidence": "EXECUTED on Python 3.13, tests run in CI on 3.12",
+  "labs": [
+   "python/topics/mutability.py",
+   "python/tests/test_topics_4.py"
+  ],
+  "candidate": "<p>A job runs for several customers, one after the other, in the same process:</p><pre><code class=\"lang-python\">DEFAULTS = {\"currency\": \"EUR\", \"columns\": [\"id\", \"amount\"]}\n\ndef job(customer, extra_column):\n    cfg = dict(DEFAULTS)              # a copy, to be safe\n    cfg[\"columns\"].append(extra_column)\n    ...</code></pre><p>The first customer needs the column <code>iban</code>. The second one's report contains it as well.</p><ol><li>Why, although there's a copy?</li><li>Name three ways to repair it. Which do you choose?</li><li>Where else does the same mistake hide?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/py-02.pptx"
+ },
+ {
+  "id": "PY-03",
+  "title": "List, set or dict: twice the data, four times the wait",
+  "area": "Production Python",
+  "minutes": 35,
+  "summary": "A lookup in a list inside a loop. It passes every test and stops the job when the data grows.",
+  "evidence": "EXECUTED on Python 3.13, one machine; compare the growth, not the numbers",
+  "labs": [
+   "python/topics/structures.py",
+   "python/tests/test_topics_4.py"
+  ],
+  "candidate": "<p>This function adds the customer's name to each order:</p><pre><code class=\"lang-python\">def enrich(orders, customers):\n    return [{**o, \"name\": next((c[\"name\"] for c in customers if c[\"id\"] == o[\"customer\"]), None)}\n            for o in orders]</code></pre><p>With 1,000 orders in the test, it's fast. In production there are 200,000 orders and 200,000 customers, and it doesn't finish.</p><ol><li>How does the time grow with the data?</li><li>Rewrite it.</li><li>What does your version need more of? What's different if a customer appears twice?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/py-03.pptx"
+ },
+ {
   "id": "PY-04",
   "title": "Generators and chunks: a 40 GB file on a 2 GB machine",
   "area": "Production Python",
@@ -446,6 +660,21 @@
   "candidate": "<p>A 40 GB file has one JSON record per line. The container has 2 GB of memory. This code is killed:</p><pre><code class=\"lang-python\">rows = [json.loads(line) for line in open(path)]\nfor i in range(0, len(rows), 1000):\n    write(rows[i:i + 1000])</code></pre><ol><li>Rewrite it so that memory use doesn't depend on the file size.</li><li>A colleague changes your version to log <code>sum(1 for _ in rows)</code> before writing. The target table is now empty. Why?</li></ol>",
   "nfollow": 6,
   "deck": "decks/py-04.pptx"
+ },
+ {
+  "id": "PY-05",
+  "title": "Readable transformations: small functions that show the bug",
+  "area": "Production Python",
+  "minutes": 35,
+  "summary": "A nested function is taken apart step by step. The new version has another result, because the old one had thrown away free orders.",
+  "evidence": "EXECUTED on Python 3.13, tests run in CI on 3.12",
+  "labs": [
+   "python/topics/transform.py",
+   "python/tests/test_topics_4.py"
+  ],
+  "candidate": "<p>Please review this function. It sums up net revenue per country:</p><pre><code class=\"lang-python\">def report_before(rows):\n    out = {}; skipped = 0\n    for r in rows:\n        if r[\"amount\"]:\n            a = Decimal(r[\"amount\"])\n            d = Decimal(r[\"discount\"]) if r[\"discount\"] else None\n            if a:\n                if d:\n                    a = a - d\n                c = r[\"country\"].strip().upper() if r[\"country\"] else \"??\"\n                if c in out:\n                    out[c][\"n\"] = out[c][\"n\"] + 1; out[c][\"net\"] = out[c][\"net\"] + a\n                else:\n                    out[c] = {\"n\": 1, \"net\": a}\n            else:\n                skipped = skipped + 1\n        else:\n            skipped = skipped + 1\n    return out, skipped</code></pre><ol><li>What would you criticise, in order of importance?</li><li>Rewrite it so that each part can be tested.</li><li>Your version gives a different result. What now?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/py-05.pptx"
  },
  {
   "id": "PY-09",
@@ -508,6 +737,36 @@
   "deck": "decks/py-06.pptx"
  },
  {
+  "id": "PY-07",
+  "title": "Deterministic sorting: four right answers are three too many",
+  "area": "Production Python",
+  "minutes": 35,
+  "summary": "The latest event per order, from the same six events. Depending on the order in which they arrive, there are four different results.",
+  "evidence": "EXECUTED on Python 3.13, tests run in CI on 3.12",
+  "labs": [
+   "python/topics/ordering.py",
+   "python/tests/test_topics_4.py"
+  ],
+  "candidate": "<p>Events of an order arrive in any order. Return the latest status for each:</p><pre><code class=\"lang-python\">def latest(events):\n    out = {}\n    for key, ts, seq, status in events:\n        if key not in out or (ts or \"\") &gt; (out[key][0] or \"\"):\n            out[key] = (ts, seq, status)\n    return out</code></pre><p>Sometimes two events have the same time. Sometimes the time is missing. Users report that the number of paid orders changes when the job runs again, without new data.</p><ol><li>Why?</li><li>Repair it. What's your rule for equal times and for missing ones?</li><li>The file has 200 GB, and your machine 16 GB. How do you sort it?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/py-07.pptx"
+ },
+ {
+  "id": "PY-10",
+  "title": "Files: 40 lines of today, and yesterday's report is gone",
+  "area": "Production Python",
+  "minutes": 40,
+  "summary": "A crash in the middle of writing, a compressed file that ends too early, and what CSV and JSON do to your values.",
+  "evidence": "EXECUTED on Python 3.13 on a local file system; object storage from documentation",
+  "labs": [
+   "python/topics/files.py",
+   "python/tests/test_topics_4.py"
+  ],
+  "candidate": "<p>A job writes a report each day over the same file:</p><pre><code class=\"lang-python\">with open(\"report.jsonl\", \"w\") as f:\n    for row in rows:\n        f.write(json.dumps(row) + \"\\n\")</code></pre><p>Another program reads it whenever it likes. One night the job is stopped after 40 of 100 rows.</p><ol><li>What does the reader find?</li><li>How do you write so that it never sees anything incomplete?</li><li>A partner sends a <code>.gz</code> file, and the transfer broke off halfway. How do you notice?</li><li>You save <code>None</code>, <code>True</code> and <code>1.0</code> as CSV and read them again. What do you get?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/py-10.pptx"
+ },
+ {
   "id": "PY-08",
   "title": "Identity: is it the same event, or an equal one?",
   "area": "Python for data",
@@ -521,6 +780,36 @@
   "candidate": "<p>Events come at least once, so some arrive twice. Before writing, a colleague creates a key:</p><pre><code class=\"lang-python\">key = hash(str(user_id) + str(product_id) + str(amount))\nif key not in seen: write(event)</code></pre><p><code>seen</code> is loaded from a table, where earlier runs stored their keys.</p><p>Find at least four problems. Then design the key.</p>",
   "nfollow": 6,
   "deck": "decks/py-08.pptx"
+ },
+ {
+  "id": "PY-12",
+  "title": "Type hints and dataclasses: who checks them?",
+  "area": "Production Python",
+  "minutes": 35,
+  "summary": "A dataclass says amount is a Decimal, and takes any text. Six inputs, five of them wrong, and no complaint.",
+  "evidence": "EXECUTED on Python 3.13, tests run in CI on 3.12",
+  "labs": [
+   "python/topics/contracts.py",
+   "python/tests/test_topics_4.py"
+  ],
+  "candidate": "<p>A colleague proudly shows the new, \"type-safe\" order:</p><pre><code class=\"lang-python\">class LooseOrder:\n    order_id: int\n    amount: Decimal\n    status: Status</code></pre><p>It's filled directly from JSON. Test it with an amount of <code>\"NaN\"</code>, a status <code>\"payed\"</code>, a time without a time zone, and an unknown field.</p><ol><li>What happens with each?</li><li>Who checks type hints, and when?</li><li>Where in a program do you check the data, and how often?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/py-12.pptx"
+ },
+ {
+  "id": "PY-13",
+  "title": "Settings and secrets: DRY_RUN=False, and nothing was written",
+  "area": "Production Python",
+  "minutes": 35,
+  "summary": "An environment variable is always text, and any text is true. Settings that fail at the start and secrets that don't show themselves.",
+  "evidence": "EXECUTED on Python 3.13, tests run in CI on 3.12",
+  "labs": [
+   "python/topics/settings.py",
+   "python/tests/test_topics_4.py"
+  ],
+  "candidate": "<p>A job reads its settings like this:</p><pre><code class=\"lang-python\">DRY_RUN = bool(os.environ.get(\"JOB_DRY_RUN\", True))\nPASSWORD = os.environ[\"JOB_DB_PASSWORD\"]\nBATCH = int(os.environ.get(\"JOB_BATCHSIZE\", 500))      # the documentation says JOB_BATCH_SIZE\nlog.info(\"starting with %s\", dict(os.environ))</code></pre><p>In production, <code>JOB_DRY_RUN=False</code> is set. The job is green and writes nothing.</p><ol><li>Find the mistakes. There are at least four.</li><li>Design settings for a job that runs locally, in tests and in production.</li><li>How does a secret get to the program, and where must it never appear?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/py-13.pptx"
  },
  {
   "id": "PY-15",
@@ -538,6 +827,21 @@
   "deck": "decks/py-15.pptx"
  },
  {
+  "id": "PY-14",
+  "title": "Modular pipelines: hand in the clock, the source and the target",
+  "area": "Production Python",
+  "minutes": 40,
+  "summary": "A job that nobody can test without a database, and the same job with its decision in one pure function.",
+  "evidence": "EXECUTED on Python 3.13, tests run in CI on 3.12",
+  "labs": [
+   "python/topics/modular.py",
+   "python/tests/test_topics_4.py"
+  ],
+  "candidate": "<p>This job copies new orders every few minutes:</p><pre><code class=\"lang-python\">def run():\n    con = psycopg.connect(os.environ[\"TARGET\"])\n    mark = con.execute(\"select max(updated) from orders\").fetchone()[0]\n    rows = requests.get(f\"{API}/orders?since={mark}\").json()\n    for r in rows:\n        if parse(r[\"updated\"]) &lt; datetime.now(UTC) - timedelta(minutes=5):    # younger ones may still change\n            con.execute(\"insert …\", …)\n    con.commit()</code></pre><p>There's no test, \"because it needs the API and the database\".</p><ol><li>Which part holds a decision that could be wrong?</li><li>Restructure it so that this part can be tested without a network.</li><li>How do you test that nothing is lost if the target fails?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/py-14.pptx"
+ },
+ {
   "id": "PY-20",
   "title": "Schema changes: the dangerous ones keep name and type",
   "area": "Python for data",
@@ -551,6 +855,35 @@
   "candidate": "<p>Another team owns the <code>orders</code> feed. You read it with these columns:</p><div class=\"lp-table\"><table><thead><tr><th>Column</th><th>Type</th><th>Agreed meaning</th></tr></thead><tbody><tr><td>order_id</td><td>long</td><td>required</td></tr><tr><td>amount</td><td>decimal</td><td>required, in <strong>dollars</strong></td></tr><tr><td>status</td><td>string</td><td><code>new</code> or <code>paid</code></td></tr><tr><td>customer_id</td><td>long</td><td>required</td></tr></tbody></table></div><p>Next month they plan six changes: add an optional <code>channel</code>; rename <code>customer_id</code> to <code>buyer_id</code>; send <code>amount</code> in cents; add the status <code>refunded</code>; allow an empty <code>customer_id</code>; make <code>order_id</code> a string.</p><p>Which ones break your pipeline? Which break it <strong>without an error</strong>? Design a check that runs before their release.</p>",
   "nfollow": 6,
   "deck": "decks/py-20.pptx"
+ },
+ {
+  "id": "PY-16",
+  "title": "Profiling: the reviewer was wrong about the slow line",
+  "area": "Production Python",
+  "minutes": 35,
+  "summary": "Everyone suspects the loop. The profiler points to a date function, and one changed word makes the job about five times as fast.",
+  "evidence": "EXECUTED on Python 3.13, one machine; compare the versions, not the milliseconds",
+  "labs": [
+   "python/topics/profiling.py",
+   "python/tests/test_topics_4.py"
+  ],
+  "candidate": "<p>This job reads lines and adds up amounts per day. It's too slow:</p><pre><code class=\"lang-python\">def parse_slow(l): i, t, a = l.split(\";\"); return int(i), datetime.strptime(t, \"%Y-%m-%d %H:%M:%S\"), Decimal(a)</code></pre><pre><code class=\"lang-python\">def total(rows):\n    out = {}\n    for _, t, a in rows: d = t.date(); out[d] = out.get(d, 0) + a\n    return out</code></pre><p>In the review someone says: \"Loops are slow in Python. Use <code>defaultdict</code>, and get rid of the <code>Decimal</code>.\"</p><ol><li>What's your guess: where does the time go?</li><li>How do you find out in five minutes?</li><li>The job also needs too much memory. What do you look at?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/py-16.pptx"
+ },
+ {
+  "id": "PY-19",
+  "title": "pandas, Polars, Arrow: six of ten units of revenue are missing",
+  "area": "Production Python",
+  "minutes": 40,
+  "summary": "The same four small questions, and the libraries answer differently. Then ten million rows, and why apply is the wrong tool.",
+  "evidence": "EXECUTED with pandas 3, Polars 2 and PyArrow 27 on one machine",
+  "labs": [
+   "python/bench_frames.py"
+  ],
+  "candidate": "<p>A pandas job is to be moved to Polars, \"because it's faster\". After the change, revenue by region is <em>higher</em> than before. The team suspects a bug in Polars.</p><p>The table has rows without a region, and a column with ids where one is missing.</p><ol><li>Who's right?</li><li>What happens to an id like 9007199254740993 in pandas if another id is missing?</li><li>When do you choose which library?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/py-19.pptx"
  },
  {
   "id": "PY-21",
@@ -567,6 +900,51 @@
   "candidate": "<p>You copy orders from an API every hour. It offers three ways to read, sorted by <code>updated_at</code>:</p><ul><li><code>?offset=0&amp;limit=100</code>, then 100, 200 and so on</li><li><code>?updated_after=&lt;time&gt;&amp;limit=100</code></li><li><code>?after=&lt;updated_at&gt;,&lt;id&gt;&amp;limit=100</code></li></ul><p>The first is the easiest, and your colleague has already built it. In a month, 2% of orders are missing. There's no error in the log.</p><p>Explain how. Which way do you choose, and what do you do about 429 answers?</p>",
   "nfollow": 6,
   "deck": "decks/py-21.pptx"
+ },
+ {
+  "id": "PY-22",
+  "title": "Bulk loading: 2,000 rows per second, or several hundred thousand",
+  "area": "Production Python",
+  "minutes": 45,
+  "summary": "Five ways to write the same rows, three ways to read them, and pages that skip rows while someone deletes.",
+  "evidence": "EXECUTED on PostgreSQL 16 through a local socket, so without network delay",
+  "labs": [
+   "postgres/load.py",
+   "postgres/lab.py"
+  ],
+  "candidate": "<p>Two jobs work with a PostgreSQL database.</p><p><strong>Writing:</strong> 200,000 orders, one <code>insert</code> each, with a <code>commit</code> after every row. It takes over a minute, and far longer from another data centre.</p><p><strong>Reading:</strong> the job loads a large table in pages:</p><pre><code class=\"lang-python\">while page := query(f\"select * from orders order by id limit 10000 offset {n}\"):\n    n += 10000</code></pre><p>Since then, single rows have been missing in the copy.</p><ol><li>How do you write faster? What's the fastest way, and how can it be repeated safely?</li><li>Why are rows missing?</li><li>A colleague uses <code>fetchmany(2000)</code>, and the process still runs out of memory. Why?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/py-22.pptx"
+ },
+ {
+  "id": "PY-24",
+  "title": "Packaging, logs and exit codes: green although the database was down",
+  "area": "Production Python",
+  "minutes": 40,
+  "summary": "An error that was \"handled\" is an error that nobody sees. What a job must tell the scheduler, the log and the person on call.",
+  "evidence": "EXECUTED on Python 3.13 as separate processes, tests run in CI on 3.12",
+  "labs": [
+   "python/topics/job.py",
+   "python/tests/test_topics_4.py"
+  ],
+  "candidate": "<p>A script on a colleague's laptop is to become a nightly job:</p><pre><code class=\"lang-python\">try:\n    load()\n    print(\"done\")\nexcept Exception as e:\n    print(\"something went wrong:\", e)</code></pre><p>It runs for three weeks. All green. Then somebody notices that nothing has been loaded for eleven days.</p><ol><li>Why did nobody notice?</li><li>What does a job need so that others can run it at night?</li><li>The database is down for ten minutes. A row has no key. Should the job treat both the same?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/py-24.pptx"
+ },
+ {
+  "id": "PY-25",
+  "title": "The Python interview: a complete pipeline in 60 minutes",
+  "area": "Production Python",
+  "minutes": 75,
+  "summary": "Pages from an API into a table: errors, bad rows, duplicates, old versions, and a crash at any moment. Under 80 lines.",
+  "evidence": "EXECUTED on Python 3.13 with SQLite, with a crash at every step; tests run in CI on 3.12",
+  "labs": [
+   "python/topics/pipeline.py",
+   "python/tests/test_topics_4.py"
+  ],
+  "candidate": "<p>Set a timer to 60 minutes. Write a program that copies orders from an API to a database.</p><ul><li><code>api.page(cursor)</code> returns up to three rows and the next cursor, or <code>None</code> at the end. It sometimes fails with a temporary error.</li><li>A row has <code>id</code>, <code>version</code> and <code>amount</code>, a text such as <code>\"10.00\"</code>. Some are broken.</li><li>The same order can come several times, also with an <strong>older</strong> version after a newer one.</li><li>The program can be stopped <strong>at any time</strong>. A new start must continue, lose nothing and double nothing.</li></ul><p>Use only the standard library, with SQLite as the database.</p><p>Before you write: which tables do you need, and what's in one transaction?</p>",
+  "nfollow": 6,
+  "deck": "decks/py-25.pptx"
  },
  {
   "id": "SP-03",

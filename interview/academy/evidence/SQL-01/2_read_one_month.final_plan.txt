@@ -1,0 +1,360 @@
+== Physical Plan ==
+AdaptiveSparkPlan (64)
++- == Final Plan ==
+   ResultQueryStage (39)
+   +- * Sort (38)
+      +- AQEShuffleRead (37), coalesced
+         +- ShuffleQueryStage (36), Statistics(sizeInBytes=288.0 B, rowCount=6)
+            +- Exchange (35)
+               +- * HashAggregate (34)
+                  +- AQEShuffleRead (33), coalesced
+                     +- ShuffleQueryStage (32), Statistics(sizeInBytes=1152.0 B, rowCount=24)
+                        +- Exchange (31)
+                           +- * HashAggregate (30)
+                              +- * HashAggregate (29)
+                                 +- * HashAggregate (28)
+                                    +- * Project (27)
+                                       +- * Filter (26)
+                                          +- Window (25)
+                                             +- WindowGroupLimit (24)
+                                                +- * Sort (23)
+                                                   +- AQEShuffleRead (22), coalesced
+                                                      +- ShuffleQueryStage (21), Statistics(sizeInBytes=33.1 MiB, rowCount=6.20E+5)
+                                                         +- Exchange (20)
+                                                            +- WindowGroupLimit (19)
+                                                               +- * Sort (18)
+                                                                  +- * Project (17)
+                                                                     +- * SortMergeJoin Inner (16)
+                                                                        :- * Sort (8)
+                                                                        :  +- AQEShuffleRead (7), coalesced
+                                                                        :     +- ShuffleQueryStage (6), Statistics(sizeInBytes=23.7 MiB, rowCount=6.20E+5)
+                                                                        :        +- Exchange (5)
+                                                                        :           +- * Project (4)
+                                                                        :              +- * Filter (3)
+                                                                        :                 +- * ColumnarToRow (2)
+                                                                        :                    +- Scan parquet  (1)
+                                                                        +- * Sort (15)
+                                                                           +- AQEShuffleRead (14), coalesced
+                                                                              +- ShuffleQueryStage (13), Statistics(sizeInBytes=11.4 MiB, rowCount=3.00E+5)
+                                                                                 +- Exchange (12)
+                                                                                    +- * Filter (11)
+                                                                                       +- * ColumnarToRow (10)
+                                                                                          +- Scan parquet  (9)
++- == Initial Plan ==
+   Sort (63)
+   +- Exchange (62)
+      +- HashAggregate (61)
+         +- Exchange (60)
+            +- HashAggregate (59)
+               +- HashAggregate (58)
+                  +- HashAggregate (57)
+                     +- Project (56)
+                        +- Filter (55)
+                           +- Window (54)
+                              +- WindowGroupLimit (53)
+                                 +- Sort (52)
+                                    +- Exchange (51)
+                                       +- WindowGroupLimit (50)
+                                          +- Sort (49)
+                                             +- Project (48)
+                                                +- SortMergeJoin Inner (47)
+                                                   :- Sort (43)
+                                                   :  +- Exchange (42)
+                                                   :     +- Project (41)
+                                                   :        +- Filter (40)
+                                                   :           +- Scan parquet  (1)
+                                                   +- Sort (46)
+                                                      +- Exchange (45)
+                                                         +- Filter (44)
+                                                            +- Scan parquet  (9)
+
+
+(1) Scan parquet 
+Output [5]: [order_id#8L, customer_id#9L, amount#10, day#12, month#13]
+Batched: true
+Location: InMemoryFileIndex [file:/.../engine_ord]
+PartitionFilters: [isnotnull(month#13), (month#13 = 2026-03)]
+PushedFilters: [IsNotNull(customer_id)]
+ReadSchema: struct<order_id:bigint,customer_id:bigint,amount:double,day:date>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [5]: [order_id#8L, customer_id#9L, amount#10, day#12, month#13]
+
+(3) Filter [codegen id : 1]
+Input [5]: [order_id#8L, customer_id#9L, amount#10, day#12, month#13]
+Condition : isnotnull(customer_id#9L)
+
+(4) Project [codegen id : 1]
+Output [4]: [order_id#8L, customer_id#9L, amount#10, day#12]
+Input [5]: [order_id#8L, customer_id#9L, amount#10, day#12, month#13]
+
+(5) Exchange
+Input [4]: [order_id#8L, customer_id#9L, amount#10, day#12]
+Arguments: hashpartitioning(customer_id#9L, 16), ENSURE_REQUIREMENTS, [plan_id=3613]
+
+(6) ShuffleQueryStage
+Output [4]: [order_id#8L, customer_id#9L, amount#10, day#12]
+Arguments: 0
+
+(7) AQEShuffleRead
+Input [4]: [order_id#8L, customer_id#9L, amount#10, day#12]
+Arguments: coalesced
+
+(8) Sort [codegen id : 3]
+Input [4]: [order_id#8L, customer_id#9L, amount#10, day#12]
+Arguments: [customer_id#9L ASC NULLS FIRST], false, 0
+
+(9) Scan parquet 
+Output [2]: [customer_id#17L, segment#18]
+Batched: true
+Location: InMemoryFileIndex [file:/.../engine_cust]
+PushedFilters: [IsNotNull(customer_id)]
+ReadSchema: struct<customer_id:bigint,segment:string>
+
+(10) ColumnarToRow [codegen id : 2]
+Input [2]: [customer_id#17L, segment#18]
+
+(11) Filter [codegen id : 2]
+Input [2]: [customer_id#17L, segment#18]
+Condition : isnotnull(customer_id#17L)
+
+(12) Exchange
+Input [2]: [customer_id#17L, segment#18]
+Arguments: hashpartitioning(customer_id#17L, 16), ENSURE_REQUIREMENTS, [plan_id=3632]
+
+(13) ShuffleQueryStage
+Output [2]: [customer_id#17L, segment#18]
+Arguments: 1
+
+(14) AQEShuffleRead
+Input [2]: [customer_id#17L, segment#18]
+Arguments: coalesced
+
+(15) Sort [codegen id : 4]
+Input [2]: [customer_id#17L, segment#18]
+Arguments: [customer_id#17L ASC NULLS FIRST], false, 0
+
+(16) SortMergeJoin [codegen id : 5]
+Left keys [1]: [customer_id#9L]
+Right keys [1]: [customer_id#17L]
+Join type: Inner
+Join condition: None
+
+(17) Project [codegen id : 5]
+Output [4]: [order_id#8L, amount#10, day#12, segment#18]
+Input [6]: [order_id#8L, customer_id#9L, amount#10, day#12, customer_id#17L, segment#18]
+
+(18) Sort [codegen id : 5]
+Input [4]: [order_id#8L, amount#10, day#12, segment#18]
+Arguments: [order_id#8L ASC NULLS FIRST, day#12 ASC NULLS FIRST], false, 0
+
+(19) WindowGroupLimit
+Input [4]: [order_id#8L, amount#10, day#12, segment#18]
+Arguments: [order_id#8L], [day#12 ASC NULLS FIRST], row_number(), 1, Partial
+
+(20) Exchange
+Input [4]: [order_id#8L, amount#10, day#12, segment#18]
+Arguments: hashpartitioning(order_id#8L, 16), ENSURE_REQUIREMENTS, [plan_id=3879]
+
+(21) ShuffleQueryStage
+Output [4]: [order_id#8L, amount#10, day#12, segment#18]
+Arguments: 2
+
+(22) AQEShuffleRead
+Input [4]: [order_id#8L, amount#10, day#12, segment#18]
+Arguments: coalesced
+
+(23) Sort [codegen id : 6]
+Input [4]: [order_id#8L, amount#10, day#12, segment#18]
+Arguments: [order_id#8L ASC NULLS FIRST, day#12 ASC NULLS FIRST], false, 0
+
+(24) WindowGroupLimit
+Input [4]: [order_id#8L, amount#10, day#12, segment#18]
+Arguments: [order_id#8L], [day#12 ASC NULLS FIRST], row_number(), 1, Final
+
+(25) Window
+Input [4]: [order_id#8L, amount#10, day#12, segment#18]
+Arguments: [row_number() windowspecdefinition(order_id#8L, day#12 ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#361], [order_id#8L], [day#12 ASC NULLS FIRST]
+
+(26) Filter [codegen id : 7]
+Input [5]: [order_id#8L, amount#10, day#12, segment#18, rn#361]
+Condition : (rn#361 = 1)
+
+(27) Project [codegen id : 7]
+Output [3]: [order_id#8L, amount#10, segment#18]
+Input [5]: [order_id#8L, amount#10, day#12, segment#18, rn#361]
+
+(28) HashAggregate [codegen id : 7]
+Input [3]: [order_id#8L, amount#10, segment#18]
+Keys [2]: [segment#18, order_id#8L]
+Functions [1]: [partial_sum(amount#10)]
+Aggregate Attributes [1]: [sum(amount#10)#366]
+Results [3]: [segment#18, order_id#8L, sum#368]
+
+(29) HashAggregate [codegen id : 7]
+Input [3]: [segment#18, order_id#8L, sum#368]
+Keys [2]: [segment#18, order_id#8L]
+Functions [1]: [merge_sum(amount#10)]
+Aggregate Attributes [1]: [sum(amount#10)#366]
+Results [3]: [segment#18, order_id#8L, sum#368]
+
+(30) HashAggregate [codegen id : 7]
+Input [3]: [segment#18, order_id#8L, sum#368]
+Keys [1]: [segment#18]
+Functions [2]: [merge_sum(amount#10), partial_count(distinct order_id#8L)]
+Aggregate Attributes [2]: [sum(amount#10)#366, count(order_id#8L)#365L]
+Results [3]: [segment#18, sum#368, count#371L]
+
+(31) Exchange
+Input [3]: [segment#18, sum#368, count#371L]
+Arguments: hashpartitioning(segment#18, 16), ENSURE_REQUIREMENTS, [plan_id=3991]
+
+(32) ShuffleQueryStage
+Output [3]: [segment#18, sum#368, count#371L]
+Arguments: 3
+
+(33) AQEShuffleRead
+Input [3]: [segment#18, sum#368, count#371L]
+Arguments: coalesced
+
+(34) HashAggregate [codegen id : 8]
+Input [3]: [segment#18, sum#368, count#371L]
+Keys [1]: [segment#18]
+Functions [2]: [sum(amount#10), count(distinct order_id#8L)]
+Aggregate Attributes [2]: [sum(amount#10)#366, count(order_id#8L)#365L]
+Results [3]: [segment#18, count(order_id#8L)#365L AS orders#362L, round(sum(amount#10)#366, 2) AS amount#363]
+
+(35) Exchange
+Input [3]: [segment#18, orders#362L, amount#363]
+Arguments: rangepartitioning(segment#18 ASC NULLS FIRST, 16), ENSURE_REQUIREMENTS, [plan_id=4036]
+
+(36) ShuffleQueryStage
+Output [3]: [segment#18, orders#362L, amount#363]
+Arguments: 4
+
+(37) AQEShuffleRead
+Input [3]: [segment#18, orders#362L, amount#363]
+Arguments: coalesced
+
+(38) Sort [codegen id : 9]
+Input [3]: [segment#18, orders#362L, amount#363]
+Arguments: [segment#18 ASC NULLS FIRST], true, 0
+
+(39) ResultQueryStage
+Output [3]: [segment#18, orders#362L, amount#363]
+Arguments: 5
+
+(40) Filter
+Input [5]: [order_id#8L, customer_id#9L, amount#10, day#12, month#13]
+Condition : isnotnull(customer_id#9L)
+
+(41) Project
+Output [4]: [order_id#8L, customer_id#9L, amount#10, day#12]
+Input [5]: [order_id#8L, customer_id#9L, amount#10, day#12, month#13]
+
+(42) Exchange
+Input [4]: [order_id#8L, customer_id#9L, amount#10, day#12]
+Arguments: hashpartitioning(customer_id#9L, 16), ENSURE_REQUIREMENTS, [plan_id=3527]
+
+(43) Sort
+Input [4]: [order_id#8L, customer_id#9L, amount#10, day#12]
+Arguments: [customer_id#9L ASC NULLS FIRST], false, 0
+
+(44) Filter
+Input [2]: [customer_id#17L, segment#18]
+Condition : isnotnull(customer_id#17L)
+
+(45) Exchange
+Input [2]: [customer_id#17L, segment#18]
+Arguments: hashpartitioning(customer_id#17L, 16), ENSURE_REQUIREMENTS, [plan_id=3528]
+
+(46) Sort
+Input [2]: [customer_id#17L, segment#18]
+Arguments: [customer_id#17L ASC NULLS FIRST], false, 0
+
+(47) SortMergeJoin
+Left keys [1]: [customer_id#9L]
+Right keys [1]: [customer_id#17L]
+Join type: Inner
+Join condition: None
+
+(48) Project
+Output [4]: [order_id#8L, amount#10, day#12, segment#18]
+Input [6]: [order_id#8L, customer_id#9L, amount#10, day#12, customer_id#17L, segment#18]
+
+(49) Sort
+Input [4]: [order_id#8L, amount#10, day#12, segment#18]
+Arguments: [order_id#8L ASC NULLS FIRST, day#12 ASC NULLS FIRST], false, 0
+
+(50) WindowGroupLimit
+Input [4]: [order_id#8L, amount#10, day#12, segment#18]
+Arguments: [order_id#8L], [day#12 ASC NULLS FIRST], row_number(), 1, Partial
+
+(51) Exchange
+Input [4]: [order_id#8L, amount#10, day#12, segment#18]
+Arguments: hashpartitioning(order_id#8L, 16), ENSURE_REQUIREMENTS, [plan_id=3537]
+
+(52) Sort
+Input [4]: [order_id#8L, amount#10, day#12, segment#18]
+Arguments: [order_id#8L ASC NULLS FIRST, day#12 ASC NULLS FIRST], false, 0
+
+(53) WindowGroupLimit
+Input [4]: [order_id#8L, amount#10, day#12, segment#18]
+Arguments: [order_id#8L], [day#12 ASC NULLS FIRST], row_number(), 1, Final
+
+(54) Window
+Input [4]: [order_id#8L, amount#10, day#12, segment#18]
+Arguments: [row_number() windowspecdefinition(order_id#8L, day#12 ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#361], [order_id#8L], [day#12 ASC NULLS FIRST]
+
+(55) Filter
+Input [5]: [order_id#8L, amount#10, day#12, segment#18, rn#361]
+Condition : (rn#361 = 1)
+
+(56) Project
+Output [3]: [order_id#8L, amount#10, segment#18]
+Input [5]: [order_id#8L, amount#10, day#12, segment#18, rn#361]
+
+(57) HashAggregate
+Input [3]: [order_id#8L, amount#10, segment#18]
+Keys [2]: [segment#18, order_id#8L]
+Functions [1]: [partial_sum(amount#10)]
+Aggregate Attributes [1]: [sum(amount#10)#366]
+Results [3]: [segment#18, order_id#8L, sum#368]
+
+(58) HashAggregate
+Input [3]: [segment#18, order_id#8L, sum#368]
+Keys [2]: [segment#18, order_id#8L]
+Functions [1]: [merge_sum(amount#10)]
+Aggregate Attributes [1]: [sum(amount#10)#366]
+Results [3]: [segment#18, order_id#8L, sum#368]
+
+(59) HashAggregate
+Input [3]: [segment#18, order_id#8L, sum#368]
+Keys [1]: [segment#18]
+Functions [2]: [merge_sum(amount#10), partial_count(distinct order_id#8L)]
+Aggregate Attributes [2]: [sum(amount#10)#366, count(order_id#8L)#365L]
+Results [3]: [segment#18, sum#368, count#371L]
+
+(60) Exchange
+Input [3]: [segment#18, sum#368, count#371L]
+Arguments: hashpartitioning(segment#18, 16), ENSURE_REQUIREMENTS, [plan_id=3547]
+
+(61) HashAggregate
+Input [3]: [segment#18, sum#368, count#371L]
+Keys [1]: [segment#18]
+Functions [2]: [sum(amount#10), count(distinct order_id#8L)]
+Aggregate Attributes [2]: [sum(amount#10)#366, count(order_id#8L)#365L]
+Results [3]: [segment#18, count(order_id#8L)#365L AS orders#362L, round(sum(amount#10)#366, 2) AS amount#363]
+
+(62) Exchange
+Input [3]: [segment#18, orders#362L, amount#363]
+Arguments: rangepartitioning(segment#18 ASC NULLS FIRST, 16), ENSURE_REQUIREMENTS, [plan_id=3550]
+
+(63) Sort
+Input [3]: [segment#18, orders#362L, amount#363]
+Arguments: [segment#18 ASC NULLS FIRST], true, 0
+
+(64) AdaptiveSparkPlan
+Output [3]: [segment#18, orders#362L, amount#363]
+Arguments: isFinalPlan=true
+

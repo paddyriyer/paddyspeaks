@@ -1,0 +1,72 @@
+== Parsed Logical Plan ==
+'Sort ['segment ASC NULLS FIRST], true
++- 'Aggregate ['segment], ['segment, 'count(distinct 'order_id) AS orders#218, 'round('sum('amount), 2) AS amount#219]
+   +- 'Filter (('rn = 1) AND ('date_format('day, yyyy-MM) = 2026-03))
+      +- 'SubqueryAlias __auto_generated_subquery_name
+         +- 'Project [*, 'row_number() windowspecdefinition('order_id, 'day ASC NULLS FIRST, unspecifiedframe$()) AS rn#217]
+            +- 'Join UsingJoin(Inner, [customer_id])
+               :- 'UnresolvedRelation [ord], [], false
+               +- 'UnresolvedRelation [cust], [], false
+
+== Analyzed Logical Plan ==
+segment: string, orders: bigint, amount: double
+Sort [segment#18 ASC NULLS FIRST], true
++- Aggregate [segment#18], [segment#18, count(distinct order_id#8L) AS orders#218L, round(sum(amount#10), 2) AS amount#219]
+   +- Filter ((rn#217 = 1) AND (date_format(cast(day#12 as timestamp), yyyy-MM, Some(UTC)) = 2026-03))
+      +- SubqueryAlias __auto_generated_subquery_name
+         +- Project [customer_id#9L, order_id#8L, amount#10, note#11, day#12, month#13, segment#18, rn#217]
+            +- Project [customer_id#9L, order_id#8L, amount#10, note#11, day#12, month#13, segment#18, rn#217, rn#217]
+               +- Window [row_number() windowspecdefinition(order_id#8L, day#12 ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#217], [order_id#8L], [day#12 ASC NULLS FIRST]
+                  +- Project [customer_id#9L, order_id#8L, amount#10, note#11, day#12, month#13, segment#18]
+                     +- Project [customer_id#9L, order_id#8L, amount#10, note#11, day#12, month#13, segment#18]
+                        +- Join Inner, (customer_id#9L = customer_id#17L)
+                           :- SubqueryAlias ord
+                           :  +- View (`ord`, [order_id#8L, customer_id#9L, amount#10, note#11, day#12, month#13])
+                           :     +- Relation [order_id#8L,customer_id#9L,amount#10,note#11,day#12,month#13] parquet
+                           +- SubqueryAlias cust
+                              +- View (`cust`, [customer_id#17L, segment#18])
+                                 +- Relation [customer_id#17L,segment#18] parquet
+
+== Optimized Logical Plan ==
+Sort [segment#18 ASC NULLS FIRST], true
++- Aggregate [segment#18], [segment#18, count(distinct order_id#8L) AS orders#218L, round(sum(amount#10), 2) AS amount#219]
+   +- Project [order_id#8L, amount#10, segment#18]
+      +- Filter (isnotnull(day#12) AND ((rn#217 = 1) AND (date_format(cast(day#12 as timestamp), yyyy-MM, Some(UTC)) = 2026-03)))
+         +- Window [row_number() windowspecdefinition(order_id#8L, day#12 ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#217], [order_id#8L], [day#12 ASC NULLS FIRST]
+            +- WindowGroupLimit [order_id#8L], [day#12 ASC NULLS FIRST], row_number(), 1
+               +- Project [order_id#8L, amount#10, day#12, segment#18]
+                  +- Join Inner, (customer_id#9L = customer_id#17L)
+                     :- Project [order_id#8L, customer_id#9L, amount#10, day#12]
+                     :  +- Filter isnotnull(customer_id#9L)
+                     :     +- Relation [order_id#8L,customer_id#9L,amount#10,note#11,day#12,month#13] parquet
+                     +- Filter isnotnull(customer_id#17L)
+                        +- Relation [customer_id#17L,segment#18] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- Sort [segment#18 ASC NULLS FIRST], true, 0
+   +- Exchange rangepartitioning(segment#18 ASC NULLS FIRST, 16), ENSURE_REQUIREMENTS, [plan_id=2142]
+      +- HashAggregate(keys=[segment#18], functions=[sum(amount#10), count(distinct order_id#8L)], output=[segment#18, orders#218L, amount#219])
+         +- Exchange hashpartitioning(segment#18, 16), ENSURE_REQUIREMENTS, [plan_id=2139]
+            +- HashAggregate(keys=[segment#18], functions=[merge_sum(amount#10), partial_count(distinct order_id#8L)], output=[segment#18, sum#224, count#227L])
+               +- HashAggregate(keys=[segment#18, order_id#8L], functions=[merge_sum(amount#10)], output=[segment#18, order_id#8L, sum#224])
+                  +- HashAggregate(keys=[segment#18, order_id#8L], functions=[partial_sum(amount#10)], output=[segment#18, order_id#8L, sum#224])
+                     +- Project [order_id#8L, amount#10, segment#18]
+                        +- Filter (isnotnull(day#12) AND ((rn#217 = 1) AND (date_format(cast(day#12 as timestamp), yyyy-MM, Some(UTC)) = 2026-03)))
+                           +- Window [row_number() windowspecdefinition(order_id#8L, day#12 ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#217], [order_id#8L], [day#12 ASC NULLS FIRST]
+                              +- WindowGroupLimit [order_id#8L], [day#12 ASC NULLS FIRST], row_number(), 1, Final
+                                 +- Sort [order_id#8L ASC NULLS FIRST, day#12 ASC NULLS FIRST], false, 0
+                                    +- Exchange hashpartitioning(order_id#8L, 16), ENSURE_REQUIREMENTS, [plan_id=2129]
+                                       +- WindowGroupLimit [order_id#8L], [day#12 ASC NULLS FIRST], row_number(), 1, Partial
+                                          +- Sort [order_id#8L ASC NULLS FIRST, day#12 ASC NULLS FIRST], false, 0
+                                             +- Project [order_id#8L, amount#10, day#12, segment#18]
+                                                +- SortMergeJoin [customer_id#9L], [customer_id#17L], Inner
+                                                   :- Sort [customer_id#9L ASC NULLS FIRST], false, 0
+                                                   :  +- Exchange hashpartitioning(customer_id#9L, 16), ENSURE_REQUIREMENTS, [plan_id=2119]
+                                                   :     +- Project [order_id#8L, customer_id#9L, amount#10, day#12]
+                                                   :        +- Filter isnotnull(customer_id#9L)
+                                                   :           +- FileScan parquet [order_id#8L,customer_id#9L,amount#10,day#12,month#13] Batched: true, DataFilters: [isnotnull(customer_id#9L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../engine_ord], PartitionFilters: [], PushedFilters: [IsNotNull(customer_id)], ReadSchema: struct<order_id:bigint,customer_id:bigint,amount:double,day:date>
+                                                   +- Sort [customer_id#17L ASC NULLS FIRST], false, 0
+                                                      +- Exchange hashpartitioning(customer_id#17L, 16), ENSURE_REQUIREMENTS, [plan_id=2120]
+                                                         +- Filter isnotnull(customer_id#17L)
+                                                            +- FileScan parquet [customer_id#17L,segment#18] Batched: true, DataFilters: [isnotnull(customer_id#17L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../engine_cust], PartitionFilters: [], PushedFilters: [IsNotNull(customer_id)], ReadSchema: struct<customer_id:bigint,segment:string>

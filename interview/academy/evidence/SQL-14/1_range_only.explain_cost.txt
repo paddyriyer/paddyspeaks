@@ -1,0 +1,23 @@
+== Optimized Logical Plan ==
+Aggregate [count(1) AS n#60L, sum(block_id#8L) AS s#61L], Statistics(sizeInBytes=24.0 B, rowCount=1)
++- Project [block_id#8L], Statistics(sizeInBytes=327.4 GiB)
+   +- Join Inner, ((ip#3L >= low#9L) AND (ip#3L <= high#10L)), Statistics(sizeInBytes=818.5 GiB)
+      :- Project [ip#3L], Statistics(sizeInBytes=2.7 MiB)
+      :  +- Filter isnotnull(ip#3L), Statistics(sizeInBytes=4.0 MiB)
+      :     +- Relation [id#2L,ip#3L] parquet, Statistics(sizeInBytes=4.0 MiB)
+      +- Filter (isnotnull(low#9L) AND isnotnull(high#10L)), Statistics(sizeInBytes=304.4 KiB)
+         +- Relation [block_id#8L,low#9L,high#10L] parquet, Statistics(sizeInBytes=304.4 KiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[count(1), sum(block_id#8L)], output=[n#60L, s#61L])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=615]
+      +- HashAggregate(keys=[], functions=[partial_count(1), partial_sum(block_id#8L)], output=[count#66L, sum#67L])
+         +- Project [block_id#8L]
+            +- BroadcastNestedLoopJoin BuildRight, Inner, ((ip#3L >= low#9L) AND (ip#3L <= high#10L))
+               :- Filter isnotnull(ip#3L)
+               :  +- FileScan parquet [ip#3L] Batched: true, DataFilters: [isnotnull(ip#3L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../engine_visit2], PartitionFilters: [], PushedFilters: [IsNotNull(ip)], ReadSchema: struct<ip:bigint>
+               +- BroadcastExchange IdentityBroadcastMode, [plan_id=610]
+                  +- Filter (isnotnull(low#9L) AND isnotnull(high#10L))
+                     +- FileScan parquet [block_id#8L,low#9L,high#10L] Batched: true, DataFilters: [isnotnull(low#9L), isnotnull(high#10L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../engine_block], PartitionFilters: [], PushedFilters: [IsNotNull(low), IsNotNull(high)], ReadSchema: struct<block_id:bigint,low:bigint,high:bigint>
+

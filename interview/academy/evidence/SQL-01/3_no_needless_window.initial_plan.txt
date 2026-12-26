@@ -1,0 +1,124 @@
+== Physical Plan ==
+AdaptiveSparkPlan (20)
++- Sort (19)
+   +- Exchange (18)
+      +- HashAggregate (17)
+         +- Exchange (16)
+            +- HashAggregate (15)
+               +- HashAggregate (14)
+                  +- Exchange (13)
+                     +- HashAggregate (12)
+                        +- Project (11)
+                           +- SortMergeJoin Inner (10)
+                              :- Sort (5)
+                              :  +- Exchange (4)
+                              :     +- Project (3)
+                              :        +- Filter (2)
+                              :           +- Scan parquet  (1)
+                              +- Sort (9)
+                                 +- Exchange (8)
+                                    +- Filter (7)
+                                       +- Scan parquet  (6)
+
+
+(1) Scan parquet 
+Output [4]: [order_id#8L, customer_id#9L, amount#10, month#13]
+Batched: true
+Location: InMemoryFileIndex [file:/.../engine_ord]
+PartitionFilters: [isnotnull(month#13), (month#13 = 2026-03)]
+PushedFilters: [IsNotNull(customer_id)]
+ReadSchema: struct<order_id:bigint,customer_id:bigint,amount:double>
+
+(2) Filter
+Input [4]: [order_id#8L, customer_id#9L, amount#10, month#13]
+Condition : isnotnull(customer_id#9L)
+
+(3) Project
+Output [3]: [order_id#8L, customer_id#9L, amount#10]
+Input [4]: [order_id#8L, customer_id#9L, amount#10, month#13]
+
+(4) Exchange
+Input [3]: [order_id#8L, customer_id#9L, amount#10]
+Arguments: hashpartitioning(customer_id#9L, 16), ENSURE_REQUIREMENTS, [plan_id=5626]
+
+(5) Sort
+Input [3]: [order_id#8L, customer_id#9L, amount#10]
+Arguments: [customer_id#9L ASC NULLS FIRST], false, 0
+
+(6) Scan parquet 
+Output [2]: [customer_id#17L, segment#18]
+Batched: true
+Location: InMemoryFileIndex [file:/.../engine_cust]
+PushedFilters: [IsNotNull(customer_id)]
+ReadSchema: struct<customer_id:bigint,segment:string>
+
+(7) Filter
+Input [2]: [customer_id#17L, segment#18]
+Condition : isnotnull(customer_id#17L)
+
+(8) Exchange
+Input [2]: [customer_id#17L, segment#18]
+Arguments: hashpartitioning(customer_id#17L, 16), ENSURE_REQUIREMENTS, [plan_id=5627]
+
+(9) Sort
+Input [2]: [customer_id#17L, segment#18]
+Arguments: [customer_id#17L ASC NULLS FIRST], false, 0
+
+(10) SortMergeJoin
+Left keys [1]: [customer_id#9L]
+Right keys [1]: [customer_id#17L]
+Join type: Inner
+Join condition: None
+
+(11) Project
+Output [3]: [order_id#8L, amount#10, segment#18]
+Input [5]: [order_id#8L, customer_id#9L, amount#10, customer_id#17L, segment#18]
+
+(12) HashAggregate
+Input [3]: [order_id#8L, amount#10, segment#18]
+Keys [2]: [segment#18, order_id#8L]
+Functions [1]: [partial_sum(amount#10)]
+Aggregate Attributes [1]: [sum(amount#10)#601]
+Results [3]: [segment#18, order_id#8L, sum#603]
+
+(13) Exchange
+Input [3]: [segment#18, order_id#8L, sum#603]
+Arguments: hashpartitioning(segment#18, order_id#8L, 16), ENSURE_REQUIREMENTS, [plan_id=5634]
+
+(14) HashAggregate
+Input [3]: [segment#18, order_id#8L, sum#603]
+Keys [2]: [segment#18, order_id#8L]
+Functions [1]: [merge_sum(amount#10)]
+Aggregate Attributes [1]: [sum(amount#10)#601]
+Results [3]: [segment#18, order_id#8L, sum#603]
+
+(15) HashAggregate
+Input [3]: [segment#18, order_id#8L, sum#603]
+Keys [1]: [segment#18]
+Functions [2]: [merge_sum(amount#10), partial_count(distinct order_id#8L)]
+Aggregate Attributes [2]: [sum(amount#10)#601, count(order_id#8L)#600L]
+Results [3]: [segment#18, sum#603, count#606L]
+
+(16) Exchange
+Input [3]: [segment#18, sum#603, count#606L]
+Arguments: hashpartitioning(segment#18, 16), ENSURE_REQUIREMENTS, [plan_id=5638]
+
+(17) HashAggregate
+Input [3]: [segment#18, sum#603, count#606L]
+Keys [1]: [segment#18]
+Functions [2]: [sum(amount#10), count(distinct order_id#8L)]
+Aggregate Attributes [2]: [sum(amount#10)#601, count(order_id#8L)#600L]
+Results [3]: [segment#18, count(order_id#8L)#600L AS orders#598L, round(sum(amount#10)#601, 2) AS amount#599]
+
+(18) Exchange
+Input [3]: [segment#18, orders#598L, amount#599]
+Arguments: rangepartitioning(segment#18 ASC NULLS FIRST, 16), ENSURE_REQUIREMENTS, [plan_id=5641]
+
+(19) Sort
+Input [3]: [segment#18, orders#598L, amount#599]
+Arguments: [segment#18 ASC NULLS FIRST], true, 0
+
+(20) AdaptiveSparkPlan
+Output [3]: [segment#18, orders#598L, amount#599]
+Arguments: isFinalPlan=false
+

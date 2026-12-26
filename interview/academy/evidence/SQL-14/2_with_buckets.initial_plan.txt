@@ -1,0 +1,82 @@
+== Physical Plan ==
+AdaptiveSparkPlan (13)
++- HashAggregate (12)
+   +- Exchange (11)
+      +- HashAggregate (10)
+         +- Project (9)
+            +- BroadcastHashJoin Inner BuildRight (8)
+               :- Project (3)
+               :  +- Filter (2)
+               :     +- Scan parquet  (1)
+               +- BroadcastExchange (7)
+                  +- Generate (6)
+                     +- Filter (5)
+                        +- Scan parquet  (4)
+
+
+(1) Scan parquet 
+Output [1]: [ip#3L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../engine_visit2]
+PushedFilters: [IsNotNull(ip)]
+ReadSchema: struct<ip:bigint>
+
+(2) Filter
+Input [1]: [ip#3L]
+Condition : (isnotnull((ip#3L div 1000000)) AND isnotnull(ip#3L))
+
+(3) Project
+Output [2]: [ip#3L, (ip#3L div 1000000) AS b#110L]
+Input [1]: [ip#3L]
+
+(4) Scan parquet 
+Output [3]: [block_id#8L, low#9L, high#10L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../engine_block]
+PushedFilters: [IsNotNull(low), IsNotNull(high)]
+ReadSchema: struct<block_id:bigint,low:bigint,high:bigint>
+
+(5) Filter
+Input [3]: [block_id#8L, low#9L, high#10L]
+Condition : (isnotnull(low#9L) AND isnotnull(high#10L))
+
+(6) Generate
+Input [3]: [block_id#8L, low#9L, high#10L]
+Arguments: explode(sequence((low#9L div 1000000), (high#10L div 1000000), None, Some(UTC))), [block_id#8L, low#9L, high#10L], false, [b#115L]
+
+(7) BroadcastExchange
+Input [4]: [block_id#8L, low#9L, high#10L, b#115L]
+Arguments: HashedRelationBroadcastMode(List(input[3, bigint, false]),false), [plan_id=1119]
+
+(8) BroadcastHashJoin
+Left keys [1]: [b#110L]
+Right keys [1]: [b#115L]
+Join type: Inner
+Join condition: ((ip#3L >= low#9L) AND (ip#3L <= high#10L))
+
+(9) Project
+Output [1]: [block_id#8L]
+Input [6]: [ip#3L, b#110L, block_id#8L, low#9L, high#10L, b#115L]
+
+(10) HashAggregate
+Input [1]: [block_id#8L]
+Keys: []
+Functions [2]: [partial_count(1), partial_sum(block_id#8L)]
+Aggregate Attributes [2]: [count#117L, sum#118L]
+Results [2]: [count#119L, sum#120L]
+
+(11) Exchange
+Input [2]: [count#119L, sum#120L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1124]
+
+(12) HashAggregate
+Input [2]: [count#119L, sum#120L]
+Keys: []
+Functions [2]: [count(1), sum(block_id#8L)]
+Aggregate Attributes [2]: [count(1)#114L, sum(block_id#8L)#116L]
+Results [2]: [count(1)#114L AS n#112L, sum(block_id#8L)#116L AS s#113L]
+
+(13) AdaptiveSparkPlan
+Output [2]: [n#112L, s#113L]
+Arguments: isFinalPlan=false
+

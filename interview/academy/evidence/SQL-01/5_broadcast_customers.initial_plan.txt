@@ -1,0 +1,88 @@
+== Physical Plan ==
+AdaptiveSparkPlan (14)
++- Sort (13)
+   +- Exchange (12)
+      +- HashAggregate (11)
+         +- Exchange (10)
+            +- HashAggregate (9)
+               +- Project (8)
+                  +- BroadcastHashJoin Inner BuildRight (7)
+                     :- Project (3)
+                     :  +- Filter (2)
+                     :     +- Scan parquet  (1)
+                     +- BroadcastExchange (6)
+                        +- Filter (5)
+                           +- Scan parquet  (4)
+
+
+(1) Scan parquet 
+Output [3]: [customer_id#9L, amount#10, month#13]
+Batched: true
+Location: InMemoryFileIndex [file:/.../engine_ord]
+PartitionFilters: [isnotnull(month#13), (month#13 = 2026-03)]
+PushedFilters: [IsNotNull(customer_id)]
+ReadSchema: struct<customer_id:bigint,amount:double>
+
+(2) Filter
+Input [3]: [customer_id#9L, amount#10, month#13]
+Condition : isnotnull(customer_id#9L)
+
+(3) Project
+Output [2]: [customer_id#9L, amount#10]
+Input [3]: [customer_id#9L, amount#10, month#13]
+
+(4) Scan parquet 
+Output [2]: [customer_id#17L, segment#18]
+Batched: true
+Location: InMemoryFileIndex [file:/.../engine_cust]
+PushedFilters: [IsNotNull(customer_id)]
+ReadSchema: struct<customer_id:bigint,segment:string>
+
+(5) Filter
+Input [2]: [customer_id#17L, segment#18]
+Condition : isnotnull(customer_id#17L)
+
+(6) BroadcastExchange
+Input [2]: [customer_id#17L, segment#18]
+Arguments: HashedRelationBroadcastMode(List(input[0, bigint, false]),false), [plan_id=7489]
+
+(7) BroadcastHashJoin
+Left keys [1]: [customer_id#9L]
+Right keys [1]: [customer_id#17L]
+Join type: Inner
+Join condition: None
+
+(8) Project
+Output [2]: [amount#10, segment#18]
+Input [4]: [customer_id#9L, amount#10, customer_id#17L, segment#18]
+
+(9) HashAggregate
+Input [2]: [amount#10, segment#18]
+Keys [1]: [segment#18]
+Functions [2]: [partial_count(1), partial_sum(amount#10)]
+Aggregate Attributes [2]: [count#734L, sum#735]
+Results [3]: [segment#18, count#736L, sum#737]
+
+(10) Exchange
+Input [3]: [segment#18, count#736L, sum#737]
+Arguments: hashpartitioning(segment#18, 16), ENSURE_REQUIREMENTS, [plan_id=7494]
+
+(11) HashAggregate
+Input [3]: [segment#18, count#736L, sum#737]
+Keys [1]: [segment#18]
+Functions [2]: [count(1), sum(amount#10)]
+Aggregate Attributes [2]: [count(1)#732L, sum(amount#10)#733]
+Results [3]: [segment#18, count(1)#732L AS orders#730L, round(sum(amount#10)#733, 2) AS amount#731]
+
+(12) Exchange
+Input [3]: [segment#18, orders#730L, amount#731]
+Arguments: rangepartitioning(segment#18 ASC NULLS FIRST, 16), ENSURE_REQUIREMENTS, [plan_id=7497]
+
+(13) Sort
+Input [3]: [segment#18, orders#730L, amount#731]
+Arguments: [segment#18 ASC NULLS FIRST], true, 0
+
+(14) AdaptiveSparkPlan
+Output [3]: [segment#18, orders#730L, amount#731]
+Arguments: isFinalPlan=false
+
