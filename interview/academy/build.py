@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build /interview.app/academy/data/ from interview/academy/ (sources: modules/, cases/, mocks/, evidence/, visuals.py).
+"""Build /interview.app/academy/data/ from interview/academy/ (sources: modules/, cases/, mocks/, notebooks/, worksheets/, evidence/, visuals.py).
 
   python3 interview/academy/build.py            write the page data
   python3 interview/academy/build.py --check    fail if the data is stale or a rule is broken (CI, stdlib only)
@@ -23,7 +23,9 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 OUT = ROOT / "interview.app" / "academy" / "data"
 DECKS = ROOT / "interview.app" / "academy" / "decks"
+BOOKS = ROOT / "interview.app" / "academy" / "notebooks"
 sys.path.insert(0, str(HERE))
+import notebooks  # noqa: E402
 import visuals  # noqa: E402
 
 _s = importlib.util.spec_from_file_location("loop_build", ROOT / "interview" / "loop" / "build.py")
@@ -187,6 +189,40 @@ def parse(path):
     return meta, sec, ups, read_cards(path, sec, 10), check_labs(path, meta)
 
 
+def parse_worksheet(path):
+    """Printable page. Besides Markdown: [field: A | B], [lines: 3], [grid: col | col ; rows : label / label], [box: height in mm], [blank]."""
+    meta, body = read(path)
+    out, text = [], []
+    esc = lambda s: md(s.strip()).removeprefix("<p>").removesuffix("</p>") if s.strip() else ""
+
+    def flush():
+        if any(t.strip() for t in text): out.append(md("\n".join(text)).replace("[blank]", '<span class="ws-blank"></span>'))
+        text.clear()
+    for line in body.strip().splitlines():
+        m = re.fullmatch(r"\[(field|lines|grid|box): (.+)\]", line)
+        if line.startswith("- [ ] "):
+            flush(); out.append(f'<p class="ws-check"><span class="ws-tick" aria-hidden="true"></span><span>{esc(line[6:])}</span></p>')
+        elif not m: text.append(line)
+        else:
+            flush(); kind, arg = m.groups()
+            if kind == "field": out.append('<div class="ws-fields">' + "".join(f"<span>{esc(f)}:</span>" for f in arg.split(" | ")) + "</div>")
+            elif kind == "lines": out.append('<div class="ws-line"></div>' * int(arg))
+            elif kind == "box": out.append(f'<div class="ws-box" style="height:{int(arg)}mm"></div>')
+            else:
+                cols, _, rest = arg.partition(" ; ")
+                count, _, labels = rest.partition(" : ")
+                cols, labels = cols.split("|"), labels.split(" / ") if labels else [""] * int(count)
+                assert len(labels) == int(count), f"{path.name}: {arg}"
+                head = "".join(f'<th scope="col">{esc(c)}</th>' if c.strip() else "<td></td>" for c in cols)
+                out.append(f'<div class="ws-scroll"><table class="ws-grid"><thead><tr>{head}</tr></thead><tbody>' + "".join(
+                    "<tr>" + (f'<th scope="row">{esc(l)}</th>' if l else "<td></td>") + "<td></td>" * (len(cols) - 1) + "</tr>" for l in labels) + "</tbody></table></div>")
+    flush()
+    first, *parts = re.split(r"(?=<h[345])", "".join(out))          # one block per heading, so a page never ends with a heading
+    html = first + "".join(f'<div class="ws-part">{p}</div>' for p in parts)
+    assert len(parts) >= 4 and not re.search(r"\[(?:field|lines|grid|box|blank)", html), f"{path.name}: unknown field"
+    return dict(id=meta["id"], title=meta["title"], kind=meta["kind"], minutes=int(meta["minutes"]), summary=meta["summary"], html=html)
+
+
 def outputs():
     modules, solutions, cards_out = [], {}, []
     for path in sorted((HERE / "modules").glob("*.md")):
@@ -218,13 +254,17 @@ def outputs():
                           questions=[dict(competency=q["competency"], ask=md(q["ask"])) for q in qs]))
         mock_answers[meta["id"]] = [dict(checks=[md(c) for c in q["checks"]], strong=md(q["Strong"]), revise=q["revise"], probe=md(q["Probe"]),
                                          probe_answer=md(q["Probe answer"]), hard=md(q["Hard"]), hard_answer=md(q["Hard answer"])) for q in qs]
+    books, listing = notebooks.outputs(set(ids))
+    sheets = [parse_worksheet(p) for p in sorted((HERE / "worksheets").glob("*.md"))]
+    ids += [x["id"] for x in listing + sheets]
     challenges = json.loads((HERE / "mocks" / "challenges.json").read_text(encoding="utf-8"))
     for c in challenges: re.compile(c["pattern"], re.I)
     assert len(ids) == len(set(ids)), "duplicate id"
     dump = lambda o: json.dumps(o, ensure_ascii=False, indent=1) + "\n"
     return {"modules.json": dump(modules), "solutions.json": dump(solutions), "cards.json": dump(cards_out),
             "cases.json": dump(cases), "case_answers.json": dump(case_answers), "mocks.json": dump(mocks),
-            "mock_answers.json": dump({"challenges": challenges, "answers": mock_answers})}
+            "mock_answers.json": dump({"challenges": challenges, "answers": mock_answers}), "notebooks.json": dump(listing), "worksheets.json": dump(sheets),
+            **{f"../notebooks/{n}": t for n, t in books.items()}}
 
 
 def main(argv):
@@ -232,15 +272,16 @@ def main(argv):
     if "--check" in argv:
         stale = [n for n, t in files.items() if not (OUT / n).exists() or (OUT / n).read_text(encoding="utf-8") != t]
         decks = [m["deck"] for m in json.loads(files["modules.json"]) + json.loads(files["cases.json"]) if not (DECKS.parent / m["deck"]).exists()]
+        stale += [f"unknown {p.name}" for p in BOOKS.glob("*") if f"../notebooks/{p.name}" not in files]
         if stale or decks:
             sys.exit(f"academy: stale {stale}, missing decks {decks}. Run python3 interview/academy/build.py --decks")
     else:
-        OUT.mkdir(parents=True, exist_ok=True)
+        OUT.mkdir(parents=True, exist_ok=True); BOOKS.mkdir(exist_ok=True)
         for n, t in files.items(): (OUT / n).write_text(t, encoding="utf-8")
         if "--decks" in argv:
             import decks
             decks.write(DECKS, parse, metric, parse_case, PHASES)
-    n = {k: len(json.loads(files[f"{k}.json"])) for k in ("modules", "cases", "mocks", "cards")}
+    n = {k: len(json.loads(files[f"{k}.json"])) for k in ("modules", "cases", "mocks", "notebooks", "worksheets", "cards")}
     print("academy: " + ", ".join(f"{v} {k}" for k, v in n.items()) + " OK")
 
 

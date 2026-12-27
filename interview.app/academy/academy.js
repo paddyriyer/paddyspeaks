@@ -20,7 +20,7 @@ export function mastery(attempts = []) {
 }
 
 const get = (f) => fetch(`data/${f}`).then((r) => { if (!r.ok) throw new Error(`${f}: HTTP ${r.status}`); return r.json(); });
-let modules = [], cases = [], mocks = [], solutions = null, caseAnswers = null, mockAnswers = null, cards = null;
+let modules = [], cases = [], mocks = [], notebooks = [], worksheets = null, solutions = null, caseAnswers = null, mockAnswers = null, cards = null;
 let mode = "modules", current = null, currentCase = null, interview = null, timer = null, deckFilter = "all", queue = [];
 
 function moduleList() {
@@ -66,7 +66,7 @@ async function reference(id) {
   $("#ref").innerHTML = `<div class="lp-body ac-fu"><h2 tabindex="-1">A correct answer</h2><figure class="ac-fig" tabindex="0">${s.svg}<figcaption>${esc(s.claim)}</figcaption></figure>${s.solution}
     <h2>The answer that sounds right</h2>${s.trap}<h2>How it works</h2>${s.learn}
     ${s.extra.map(([k, v]) => `<h2>${esc(k)}</h2>${v}`).join("")}<h2>References</h2>${s.refs}
-    <p class="lp-small"><strong>Evidence:</strong> ${esc(m.evidence)}. <strong>Labs:</strong> ${m.labs.map((l) => `<a href="https://github.com/paddyriyer/paddyspeaks/blob/main/interview/academy/${esc(l)}">${esc(l)}</a>`).join(", ")}</p>
+    <p class="lp-small"><strong>Evidence:</strong> ${esc(m.evidence)}. <strong>Labs:</strong> ${m.labs.map((l) => `<a href="https://github.com/paddyriyer/paddyspeaks/blob/main/interview/academy/${esc(l)}">${esc(l)}</a>`).join(", ")}</p>${practise(id)}
     <p><a class="ac-btn" href="${esc(m.deck)}" download>Download the editable deck (PowerPoint)</a></p></div>
     <fieldset class="ac-score"><legend>How did your answer compare?</legend><div class="ac-row">${LEVELS.map((l, i) => `<button class="ac-btn" data-s="${i}">${l}</button>`).join("")}</div><p id="scored" role="status"></p></fieldset>`;
   view.querySelectorAll("[data-s]").forEach((b) => { b.onclick = () => {
@@ -252,13 +252,43 @@ async function showProgress() {
 
 const fail = (e) => { view.innerHTML = `<div class="lp-banner bad">Could not load the academy (${esc(e.message)}). Reload to try again.</div>`; };
 function guard(fn) { return () => Promise.resolve().then(fn).catch(fail); }
+const practise = (id) => { const n = notebooks.filter((b) => b.covers.includes(id)); return n.length ? `<p class="lp-small"><strong>Practise it:</strong> ${n.map((b) => `<a href="${esc(b.colab)}">${b.id}, ${esc(b.title)}</a>`).join("; ")}</p>` : ""; };
+
+async function showFiles() {
+  worksheets ??= await get("worksheets.json");
+  if (mode !== "files") return;
+  const kinds = [...new Set(notebooks.map((b) => b.kind))];
+  view.innerHTML = `<article class="lp-q"><h2 tabindex="-1">Notebooks</h2>
+    <p>Write your answer, run the check, and see whether it survives ties, NULLs, crashes and late rows. The checks tell you <em>which</em> case failed, not how to repair it.</p>
+    <p class="lp-small">Colab runs them in the browser and needs a Google account. To run them on your own computer, download them and open them in Jupyter with Python 3.12 or later. The Spark ones also need Java 17 or 21.</p>
+    ${kinds.map((k) => `<h3>${esc(k)}</h3><ul class="ac-files">${notebooks.filter((b) => b.kind === k).map((b) => `<li><h4>${b.id} · ${esc(b.title)}</h4><p>${esc(b.summary)}</p>
+      <p class="lp-small">${esc(b.level)} · about ${b.minutes} minutes · ${b.exercises.length} exercises: ${b.exercises.map(esc).join("; ")}</p>
+      <div class="ac-row"><a class="ac-btn main" href="${esc(b.colab)}" aria-label="Open ${b.id} in Colab">Open in Colab</a><a class="ac-btn" href="${esc(b.file)}" download aria-label="Download ${b.id}">Download</a></div>
+      <details><summary>I've tried it. Show the solutions</summary><p>The solution notebook also runs the tempting wrong answers, so you can see where they fail. <a href="${esc(b.solutions)}" download>Download the solutions</a> or <a href="${esc(b.colab.replace(".ipynb", "-solutions.ipynb"))}">open them in Colab</a>.</p></details></li>`).join("")}</ul>`).join("")}
+    <h2>Worksheets to print</h2><p>One sheet each, printed on both sides. Fill them in by hand while you practise. In the print window you can also save one as a PDF.</p>
+    <ul class="ac-files">${worksheets.map((w) => `<li><h4>${w.id} · ${esc(w.title)}</h4><p>${esc(w.summary)}</p><p class="lp-small">${esc(w.kind)} · about ${w.minutes} minutes</p><a class="ac-btn" href="#${w.id.toLowerCase()}" aria-label="Open worksheet ${w.id}">Open the worksheet</a></li>`).join("")}</ul></article>`;
+}
+
+async function showWorksheet(id) {
+  worksheets ??= await get("worksheets.json");
+  const w = worksheets.find((x) => x.id.toLowerCase() === id);
+  if (mode !== "files") return;
+  if (!w) return showFiles();
+  document.body.classList.add("ws-open");
+  view.innerHTML = `<article class="lp-q"><div class="ac-row ws-tools"><button class="ac-btn main" id="print">Print or save as PDF</button><a class="ac-btn" href="#files">All notebooks and worksheets</a></div>
+    <div class="ws lp-body"><h2 tabindex="-1">${esc(w.title)}</h2>${w.html}<p class="lp-small">${w.id} · paddyspeaks.com/interview.app/academy</p></div></article>`;
+  $("#print").onclick = () => print();
+  $("h2", view).focus();
+}
+
 function setMode(m) {
+  document.body.classList.remove("ws-open");
   mode = m;
   document.querySelectorAll(".lp-modes button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.mode === m)));
   view.setAttribute("aria-labelledby", "tab-" + m);
-  guard({ modules: () => showModule(current || modules[0].id), cases: () => showCase(currentCase || cases[0].id), mocks: showMocks, cards: showCards, progress: showProgress }[m])();
+  guard({ modules: () => showModule(current || modules[0].id), cases: () => showCase(currentCase || cases[0].id), mocks: showMocks, files: () => (/^#ws-/.test(location.hash) ? showWorksheet(location.hash.slice(1)) : showFiles()), cards: showCards, progress: showProgress }[m])();
 }
-document.querySelectorAll(".lp-modes button").forEach((b) => { b.onclick = () => setMode(b.dataset.mode); });
+document.querySelectorAll(".lp-modes button").forEach((b) => { b.onclick = () => { if (/^#ws-/.test(location.hash)) history.replaceState(null, "", location.pathname); setMode(b.dataset.mode); }; });
 let armed = false;
 $("#reset").onclick = (e) => {
   if (!armed) { armed = true; e.target.textContent = "Press again to erase all answers and scores"; return; }
@@ -269,8 +299,9 @@ function route(first) {
   const h = location.hash.slice(1), is = (x) => x.id.toLowerCase() === h;
   if (modules.some(is)) { current = modules.find(is).id; return setMode("modules"); }
   if (cases.some(is)) { currentCase = cases.find(is).id; return setMode("cases"); }
-  if (["cases", "mocks", "cards", "progress"].includes(h)) return setMode(h);
+  if (["cases", "mocks", "files", "cards", "progress"].includes(h)) return setMode(h);
+  if (/^ws-\d+$/.test(h)) return setMode("files");
   if (first === true || !h) setMode("modules");
 }
 addEventListener("hashchange", route);
-Promise.all(["modules.json", "cases.json", "mocks.json"].map(get)).then(([m, c, k]) => { [modules, cases, mocks] = [m, c, k]; route(true); }).catch(fail);
+Promise.all(["modules.json", "cases.json", "mocks.json", "notebooks.json"].map(get)).then(([m, c, k, n]) => { [modules, cases, mocks, notebooks] = [m, c, k, n]; route(true); }).catch(fail);
