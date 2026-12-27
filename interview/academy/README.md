@@ -8,6 +8,8 @@ How it works, the rules and the honest curriculum status: `docs/ACADEMY.md`.
 | `modules/` | One Markdown file per module: question, explanation, trap, solution, follow-ups, cards, references | `python3 interview/academy/build.py` |
 | `cases/` | One file per integrated case, eight phases | same |
 | `mocks/` | Mock interviews, plus `challenges.json` (what the interviewer pushes back on) | same |
+| `notebooks/` | Self-checking notebooks: exercise, checks, solution, tempting wrong answer. `notebooks.py` builds the `.ipynb` files | `python interview/academy/notebooks_run.py --write` (needs nbclient, ipykernel, DuckDB, Spark) |
+| `worksheets/` | Printable worksheets | same as `modules/` |
 | `python/` | Ingestion, validation, CDC, checkpoint and reconciliation labs; `python/cases/` holds the case pipelines, `python/topics/` the topic labs, `bench_parquet.py` DE-10, `bench_frames.py` PY-19 | `python3 -m pytest interview/academy/python/tests` |
 | `sql/` | Runnable SQL with expected results | `python3 interview/academy/sql/lab_sql.py` (`--write` records results for the pages); `bench_layouts.py` for DM-16, `bench_partitions.py` for SQL-13, `cross_engine.py` for SQL-23 |
 | `spark/` | Spark investigations; each writes `evidence/<case>/` | `python3 interview/academy/spark/sp01_skew.py`, `case_plans.py CASE-05`, `topics.py DE-05`, `engine.py DE-01`, `sql_tuning.py SQL-01`, `lakehouse.py delta conflicts` (Delta and Iceberg; versions in the file) |

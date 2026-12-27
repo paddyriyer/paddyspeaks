@@ -49,6 +49,16 @@ prefix sets the order. Then run the build and look at the page and the deck.
   tiny tables, a wrong query and a right one. `sql/bench_layouts.py` (DM-16) writes `evidence/DM-16/`.
 - If a "better" Spark variant is not faster, say so. CASE-02 keeps such a result on purpose.
 
+## Notebooks and worksheets
+
+- **Notebook:** `notebooks/NN-name.md`, three or more exercises, each with checks, a hint, a solution and a tempting wrong answer.
+  `notebooks.py` turns it into a practice notebook and a solution notebook in `interview.app/academy/notebooks/` (GENERATED).
+- **Run it before you commit:** `python interview/academy/notebooks_run.py --write NB-01`. The solution must pass every check, the wrong answer must fail one, and an untouched
+  notebook must run without an error. The outputs go to `evidence/notebooks/` and are shown in the solution notebook. CI repeats this for the Python ones; SQL and Spark are run by hand.
+- A check never compares seconds. Spark checks count shuffles, rows and files in the executed plan.
+- The Colab links point to `main`, so a new notebook opens there only after the merge.
+- **Worksheet:** `worksheets/NN-name.md` with `[field: …]`, `[lines: n]`, `[grid: … ; n]`, `[box: mm]` and `[blank]`. Must fit on two printed pages; `print()` prints only the sheet.
+
 ## Two measurement traps we fell into
 
 - **`inputBytes` read almost zero** for a six-million-row scan. Parquet's vectored reads on the local filesystem
@@ -56,9 +66,9 @@ prefix sets the order. Then run the build and look at the page and the deck.
 - **The first spill lab did not spill where expected.** Filtering `row_number() = 1` lets Spark drop rows before
   the shuffle (`WindowGroupLimit`). The lab now uses `lag()`, which needs every row.
 
-## Curriculum status (2026-12-26)
+## Curriculum status (2026-12-27)
 
-Eight batches are done; the academy is not finished. A module counts only when it has everything listed above.
+Nine batches are done; the academy is not finished. A module counts only when it has everything listed above.
 
 | Area | Target | Done | Which |
 |---|---:|---:|---|
@@ -70,9 +80,11 @@ Eight batches are done; the academy is not finished. A module counts only when i
 | Dashboard and BI | | 1 | BI-01 executive dashboard validation |
 | Integrated business cases | 25 | 25 | CASE-01 to CASE-25: every domain on the brief's list |
 | Mock interviews | 25 | 25 | MOCK-01 to 25: SQL (01, 06, 07), modeling (08, 09), Python (03, 10, 11), Spark (02, 23), streaming, tables, quality, orchestration, cost, privacy, generative AI, metrics, system design (04, 14, 15), incident, migration, leadership, final round |
+| Notebooks | | 12 | NB-01 to 12, 43 exercises: SQL and modeling (5), Python (4), Spark (3); each with a solution notebook |
+| Printable worksheets | | 10 | WS-01 to 10: scoping, model, SQL, Spark plan, failures, incident, design, scorecard, story, study week |
 | Flashcards | 750 | 1,151 | `cards.json` |
 | Labs | 50 | 177 | 57 Python, 64 SQL files, 2 layout benchmarks, 1 comparison of four engines, 46 Spark, 2 Kafka, 3 PostgreSQL, 1 Airflow, 1 FAISS (each case adds one Python, SQL and Spark lab) |
 
-Not started: notebooks, printable assessment worksheets, Apache Hudi, warehouse-specific runs
+Not started: Apache Hudi, warehouse-specific runs
 (Snowflake, BigQuery, Databricks, Trino). No cluster or warehouse account was available, so statements about those
 engines come from their documentation and are not labelled Executed.
