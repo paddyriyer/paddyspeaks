@@ -12,14 +12,14 @@ clones fresh each time). CLAUDE.md points here._
   there (both in CI). **Open:** review by a Vedic scholar; the analytics Worker's page classifier does not know
   the new path yet (it deploys separately, so it needs its own small PR).
 
-- **NEWEST (2026-12-25): Senior Data Engineering & Architecture Interview Academy, batches 1 to 7**
+- **NEWEST (2026-12-26): Senior Data Engineering & Architecture Interview Academy, batches 1 to 8**
   (`docs/ACADEMY.md`). New Studio section `/interview.app/academy/`, sources in `interview/academy/`: at first 11 modules
   (1 modeling, 2 SQL, 2 Python, 5 Spark forensics, 1 dashboard), flashcards, editable decks, and labs with
   measured Spark 4.3 evidence. Batch 2 adds five eight-phase integrated cases (SaaS, advertising, banking, fraud,
   streaming media) and five adaptive mock interviews. Batch 3 adds 15 topic decks (five SQL, five Python, five data
-  engineering), each with an executed lab. Batch 4 adds 15 more, with real Delta Lake, Iceberg and Kafka labs. Batch 5 completes dimensional modeling (DM-02 to DM-16). Batch 6 completes data engineering (DE-01 to DE-25), with PostgreSQL, Airflow and FAISS labs, and reaches the flashcard target. Batch 7 completes SQL and Python (25 decks each), with a comparison of four SQL engines. The owner's full target is far larger (75 topic decks, 25 cases, 25 mocks, 750
-  cards, 50 labs); the table in the doc says what is done. **Next:** more cases and
-  mocks, then notebooks and worksheets.
+  engineering), each with an executed lab. Batch 4 adds 15 more, with real Delta Lake, Iceberg and Kafka labs. Batch 5 completes dimensional modeling (DM-02 to DM-16). Batch 6 completes data engineering (DE-01 to DE-25), with PostgreSQL, Airflow and FAISS labs, and reaches the flashcard target. Batch 7 completes SQL and Python (25 decks each), with a comparison of four SQL engines. Batch 8 completes the integrated cases (CASE-01 to 25) and mock interviews (MOCK-01 to 25). The owner's full target is far larger (75 topic decks, 25 cases, 25 mocks, 750
+  cards, 50 labs); the table in the doc says what is done. **Next:** notebooks and
+  printable worksheets.
 
 - **NEWEST (2026-12-11): Résumé — Paddy's Meta (2024–) wording.** `scripts/resume/content.py` now carries
   Paddy's own six Meta bullets verbatim (incl. the new "Lead AI-augmented delivery" bullet: power user of an

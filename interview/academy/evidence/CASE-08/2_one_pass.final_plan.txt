@@ -1,0 +1,126 @@
+== Physical Plan ==
+AdaptiveSparkPlan (19)
++- == Final Plan ==
+   ResultQueryStage (12)
+   +- * HashAggregate (11)
+      +- ShuffleQueryStage (10), Statistics(sizeInBytes=240.0 B, rowCount=6)
+         +- Exchange (9)
+            +- * HashAggregate (8)
+               +- * HashAggregate (7)
+                  +- AQEShuffleRead (6), coalesced
+                     +- ShuffleQueryStage (5), Statistics(sizeInBytes=45.8 MiB, rowCount=1.00E+6)
+                        +- Exchange (4)
+                           +- * HashAggregate (3)
+                              +- * ColumnarToRow (2)
+                                 +- Scan parquet  (1)
++- == Initial Plan ==
+   HashAggregate (18)
+   +- Exchange (17)
+      +- HashAggregate (16)
+         +- HashAggregate (15)
+            +- Exchange (14)
+               +- HashAggregate (13)
+                  +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [3]: [parcel_id#4L, kind#5, ts#6L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_scan_ev]
+ReadSchema: struct<parcel_id:bigint,kind:string,ts:bigint>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [3]: [parcel_id#4L, kind#5, ts#6L]
+
+(3) HashAggregate [codegen id : 1]
+Input [3]: [parcel_id#4L, kind#5, ts#6L]
+Keys [1]: [parcel_id#4L]
+Functions [4]: [partial_min(ts#6L) FILTER (WHERE (kind#5 = pickup)), partial_min(ts#6L) FILTER (WHERE (kind#5 = depot)), partial_min(ts#6L) FILTER (WHERE (kind#5 = attempt)), partial_min(ts#6L) FILTER (WHERE (kind#5 = delivered))]
+Aggregate Attributes [4]: [min#573L, min#574L, min#575L, min#576L]
+Results [5]: [parcel_id#4L, min#577L, min#578L, min#579L, min#580L]
+
+(4) Exchange
+Input [5]: [parcel_id#4L, min#577L, min#578L, min#579L, min#580L]
+Arguments: hashpartitioning(parcel_id#4L, 8), ENSURE_REQUIREMENTS, [plan_id=3285]
+
+(5) ShuffleQueryStage
+Output [5]: [parcel_id#4L, min#577L, min#578L, min#579L, min#580L]
+Arguments: 0
+
+(6) AQEShuffleRead
+Input [5]: [parcel_id#4L, min#577L, min#578L, min#579L, min#580L]
+Arguments: coalesced
+
+(7) HashAggregate [codegen id : 2]
+Input [5]: [parcel_id#4L, min#577L, min#578L, min#579L, min#580L]
+Keys [1]: [parcel_id#4L]
+Functions [4]: [min(ts#6L), min(ts#6L), min(ts#6L), min(ts#6L)]
+Aggregate Attributes [4]: [min(ts#6L)#556L, min(ts#6L)#558L, min(ts#6L)#559L, min(ts#6L)#560L]
+Results [4]: [min(ts#6L)#556L AS pickup#547L, min(ts#6L)#558L AS depot#549L, min(ts#6L)#559L AS attempt#550L, min(ts#6L)#560L AS delivered#551L]
+
+(8) HashAggregate [codegen id : 2]
+Input [4]: [pickup#547L, depot#549L, attempt#550L, delivered#551L]
+Keys: []
+Functions [4]: [partial_count(1), partial_count(delivered#551L), partial_sum((depot#549L - pickup#547L)), partial_sum((delivered#551L - attempt#550L))]
+Aggregate Attributes [4]: [count#565L, count#566L, sum#567L, sum#568L]
+Results [4]: [count#569L, count#570L, sum#571L, sum#572L]
+
+(9) Exchange
+Input [4]: [count#569L, count#570L, sum#571L, sum#572L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=3320]
+
+(10) ShuffleQueryStage
+Output [4]: [count#569L, count#570L, sum#571L, sum#572L]
+Arguments: 1
+
+(11) HashAggregate [codegen id : 3]
+Input [4]: [count#569L, count#570L, sum#571L, sum#572L]
+Keys: []
+Functions [4]: [count(1), count(delivered#551L), sum((depot#549L - pickup#547L)), sum((delivered#551L - attempt#550L))]
+Aggregate Attributes [4]: [count(1)#561L, count(delivered#551L)#562L, sum((depot#549L - pickup#547L))#563L, sum((delivered#551L - attempt#550L))#564L]
+Results [4]: [count(1)#561L AS parcels#552L, count(delivered#551L)#562L AS delivered#553L, sum((depot#549L - pickup#547L))#563L AS a#554L, sum((delivered#551L - attempt#550L))#564L AS b#555L]
+
+(12) ResultQueryStage
+Output [4]: [parcels#552L, delivered#553L, a#554L, b#555L]
+Arguments: 2
+
+(13) HashAggregate
+Input [3]: [parcel_id#4L, kind#5, ts#6L]
+Keys [1]: [parcel_id#4L]
+Functions [4]: [partial_min(ts#6L) FILTER (WHERE (kind#5 = pickup)), partial_min(ts#6L) FILTER (WHERE (kind#5 = depot)), partial_min(ts#6L) FILTER (WHERE (kind#5 = attempt)), partial_min(ts#6L) FILTER (WHERE (kind#5 = delivered))]
+Aggregate Attributes [4]: [min#573L, min#574L, min#575L, min#576L]
+Results [5]: [parcel_id#4L, min#577L, min#578L, min#579L, min#580L]
+
+(14) Exchange
+Input [5]: [parcel_id#4L, min#577L, min#578L, min#579L, min#580L]
+Arguments: hashpartitioning(parcel_id#4L, 8), ENSURE_REQUIREMENTS, [plan_id=3260]
+
+(15) HashAggregate
+Input [5]: [parcel_id#4L, min#577L, min#578L, min#579L, min#580L]
+Keys [1]: [parcel_id#4L]
+Functions [4]: [min(ts#6L), min(ts#6L), min(ts#6L), min(ts#6L)]
+Aggregate Attributes [4]: [min(ts#6L)#556L, min(ts#6L)#558L, min(ts#6L)#559L, min(ts#6L)#560L]
+Results [4]: [min(ts#6L)#556L AS pickup#547L, min(ts#6L)#558L AS depot#549L, min(ts#6L)#559L AS attempt#550L, min(ts#6L)#560L AS delivered#551L]
+
+(16) HashAggregate
+Input [4]: [pickup#547L, depot#549L, attempt#550L, delivered#551L]
+Keys: []
+Functions [4]: [partial_count(1), partial_count(delivered#551L), partial_sum((depot#549L - pickup#547L)), partial_sum((delivered#551L - attempt#550L))]
+Aggregate Attributes [4]: [count#565L, count#566L, sum#567L, sum#568L]
+Results [4]: [count#569L, count#570L, sum#571L, sum#572L]
+
+(17) Exchange
+Input [4]: [count#569L, count#570L, sum#571L, sum#572L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=3264]
+
+(18) HashAggregate
+Input [4]: [count#569L, count#570L, sum#571L, sum#572L]
+Keys: []
+Functions [4]: [count(1), count(delivered#551L), sum((depot#549L - pickup#547L)), sum((delivered#551L - attempt#550L))]
+Aggregate Attributes [4]: [count(1)#561L, count(delivered#551L)#562L, sum((depot#549L - pickup#547L))#563L, sum((delivered#551L - attempt#550L))#564L]
+Results [4]: [count(1)#561L AS parcels#552L, count(delivered#551L)#562L AS delivered#553L, sum((depot#549L - pickup#547L))#563L AS a#554L, sum((delivered#551L - attempt#550L))#564L AS b#555L]
+
+(19) AdaptiveSparkPlan
+Output [4]: [parcels#552L, delivered#553L, a#554L, b#555L]
+Arguments: isFinalPlan=true
+

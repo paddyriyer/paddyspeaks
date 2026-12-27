@@ -1,0 +1,233 @@
+== Physical Plan ==
+AdaptiveSparkPlan (39)
++- == Final Plan ==
+   ResultQueryStage (24)
+   +- * HashAggregate (23)
+      +- AQEShuffleRead (22), coalesced
+         +- ShuffleQueryStage (21), Statistics(sizeInBytes=320.0 B, rowCount=10)
+            +- Exchange (20)
+               +- * HashAggregate (19)
+                  +- * Project (18)
+                     +- Window (17)
+                        +- * Sort (16)
+                           +- * Project (15)
+                              +- * BroadcastHashJoin LeftOuter BuildRight (14)
+                                 :- * Generate (8)
+                                 :  +- * HashAggregate (7)
+                                 :     +- AQEShuffleRead (6), coalesced
+                                 :        +- ShuffleQueryStage (5), Statistics(sizeInBytes=312.5 KiB, rowCount=2.00E+4)
+                                 :           +- Exchange (4)
+                                 :              +- * HashAggregate (3)
+                                 :                 +- * ColumnarToRow (2)
+                                 :                    +- Scan parquet  (1)
+                                 +- BroadcastQueryStage (13), Statistics(sizeInBytes=80.0 MiB, rowCount=5.00E+5)
+                                    +- BroadcastExchange (12)
+                                       +- * Filter (11)
+                                          +- * ColumnarToRow (10)
+                                             +- Scan parquet  (9)
++- == Initial Plan ==
+   HashAggregate (38)
+   +- Exchange (37)
+      +- HashAggregate (36)
+         +- Project (35)
+            +- Window (34)
+               +- Sort (33)
+                  +- Project (32)
+                     +- BroadcastHashJoin LeftOuter BuildRight (31)
+                        :- Generate (28)
+                        :  +- HashAggregate (27)
+                        :     +- Exchange (26)
+                        :        +- HashAggregate (25)
+                        :           +- Scan parquet  (1)
+                        +- BroadcastExchange (30)
+                           +- Filter (29)
+                              +- Scan parquet  (9)
+
+
+(1) Scan parquet 
+Output [1]: [sensor#4L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_sensor_read]
+ReadSchema: struct<sensor:bigint>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [1]: [sensor#4L]
+
+(3) HashAggregate [codegen id : 1]
+Input [1]: [sensor#4L]
+Keys [1]: [sensor#4L]
+Functions: []
+Aggregate Attributes: []
+Results [1]: [sensor#4L]
+
+(4) Exchange
+Input [1]: [sensor#4L]
+Arguments: hashpartitioning(sensor#4L, 8), ENSURE_REQUIREMENTS, [plan_id=989]
+
+(5) ShuffleQueryStage
+Output [1]: [sensor#4L]
+Arguments: 0
+
+(6) AQEShuffleRead
+Input [1]: [sensor#4L]
+Arguments: coalesced
+
+(7) HashAggregate [codegen id : 3]
+Input [1]: [sensor#4L]
+Keys [1]: [sensor#4L]
+Functions: []
+Aggregate Attributes: []
+Results [1]: [sensor#4L]
+
+(8) Generate [codegen id : 3]
+Input [1]: [sensor#4L]
+Arguments: explode(org.apache.spark.sql.catalyst.expressions.UnsafeArrayData@9eb37223), [sensor#4L], false, [m#105]
+
+(9) Scan parquet 
+Output [3]: [sensor#102L, m#103L, temp#104L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_sensor_read]
+PushedFilters: [IsNotNull(sensor), IsNotNull(m)]
+ReadSchema: struct<sensor:bigint,m:bigint,temp:bigint>
+
+(10) ColumnarToRow [codegen id : 2]
+Input [3]: [sensor#102L, m#103L, temp#104L]
+
+(11) Filter [codegen id : 2]
+Input [3]: [sensor#102L, m#103L, temp#104L]
+Condition : (isnotnull(sensor#102L) AND isnotnull(m#103L))
+
+(12) BroadcastExchange
+Input [3]: [sensor#102L, m#103L, temp#104L]
+Arguments: HashedRelationBroadcastMode(List(input[0, bigint, false], input[1, bigint, false]),false), [plan_id=1007]
+
+(13) BroadcastQueryStage
+Output [3]: [sensor#102L, m#103L, temp#104L]
+Arguments: 1
+
+(14) BroadcastHashJoin [codegen id : 3]
+Left keys [2]: [sensor#4L, cast(m#105 as bigint)]
+Right keys [2]: [sensor#102L, m#103L]
+Join type: LeftOuter
+Join condition: None
+
+(15) Project [codegen id : 3]
+Output [4]: [sensor#4L, m#105, m#103L, temp#104L]
+Input [5]: [sensor#4L, m#105, sensor#102L, m#103L, temp#104L]
+
+(16) Sort [codegen id : 3]
+Input [4]: [sensor#4L, m#105, m#103L, temp#104L]
+Arguments: [sensor#4L ASC NULLS FIRST, m#105 ASC NULLS FIRST], false, 0
+
+(17) Window
+Input [4]: [sensor#4L, m#105, m#103L, temp#104L]
+Arguments: [last_value(m#103L, true) windowspecdefinition(sensor#4L, m#105 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS _we0#108L, last_value(temp#104L, true) windowspecdefinition(sensor#4L, m#105 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS _we1#109L], [sensor#4L], [m#105 ASC NULLS FIRST]
+
+(18) Project [codegen id : 4]
+Output [2]: [CASE WHEN ((cast(m#105 as bigint) - _we0#108L) < 60) THEN _we1#109L END AS v#98L, (sensor#4L % 10) AS _groupingexpression#112L]
+Input [6]: [sensor#4L, m#105, m#103L, temp#104L, _we0#108L, _we1#109L]
+
+(19) HashAggregate [codegen id : 4]
+Input [2]: [v#98L, _groupingexpression#112L]
+Keys [1]: [_groupingexpression#112L]
+Functions [2]: [partial_sum(v#98L), partial_count(v#98L)]
+Aggregate Attributes [2]: [sum#113L, count#114L]
+Results [3]: [_groupingexpression#112L, sum#115L, count#116L]
+
+(20) Exchange
+Input [3]: [_groupingexpression#112L, sum#115L, count#116L]
+Arguments: hashpartitioning(_groupingexpression#112L, 8), ENSURE_REQUIREMENTS, [plan_id=1130]
+
+(21) ShuffleQueryStage
+Output [3]: [_groupingexpression#112L, sum#115L, count#116L]
+Arguments: 2
+
+(22) AQEShuffleRead
+Input [3]: [_groupingexpression#112L, sum#115L, count#116L]
+Arguments: coalesced
+
+(23) HashAggregate [codegen id : 5]
+Input [3]: [_groupingexpression#112L, sum#115L, count#116L]
+Keys [1]: [_groupingexpression#112L]
+Functions [2]: [sum(v#98L), count(v#98L)]
+Aggregate Attributes [2]: [sum(v#98L)#110L, count(v#98L)#111L]
+Results [3]: [_groupingexpression#112L AS grp#99L, sum(v#98L)#110L AS area#100L, count(v#98L)#111L AS known#101L]
+
+(24) ResultQueryStage
+Output [3]: [grp#99L, area#100L, known#101L]
+Arguments: 3
+
+(25) HashAggregate
+Input [1]: [sensor#4L]
+Keys [1]: [sensor#4L]
+Functions: []
+Aggregate Attributes: []
+Results [1]: [sensor#4L]
+
+(26) Exchange
+Input [1]: [sensor#4L]
+Arguments: hashpartitioning(sensor#4L, 8), ENSURE_REQUIREMENTS, [plan_id=936]
+
+(27) HashAggregate
+Input [1]: [sensor#4L]
+Keys [1]: [sensor#4L]
+Functions: []
+Aggregate Attributes: []
+Results [1]: [sensor#4L]
+
+(28) Generate
+Input [1]: [sensor#4L]
+Arguments: explode(org.apache.spark.sql.catalyst.expressions.UnsafeArrayData@9eb37223), [sensor#4L], false, [m#105]
+
+(29) Filter
+Input [3]: [sensor#102L, m#103L, temp#104L]
+Condition : (isnotnull(sensor#102L) AND isnotnull(m#103L))
+
+(30) BroadcastExchange
+Input [3]: [sensor#102L, m#103L, temp#104L]
+Arguments: HashedRelationBroadcastMode(List(input[0, bigint, false], input[1, bigint, false]),false), [plan_id=940]
+
+(31) BroadcastHashJoin
+Left keys [2]: [sensor#4L, cast(m#105 as bigint)]
+Right keys [2]: [sensor#102L, m#103L]
+Join type: LeftOuter
+Join condition: None
+
+(32) Project
+Output [4]: [sensor#4L, m#105, m#103L, temp#104L]
+Input [5]: [sensor#4L, m#105, sensor#102L, m#103L, temp#104L]
+
+(33) Sort
+Input [4]: [sensor#4L, m#105, m#103L, temp#104L]
+Arguments: [sensor#4L ASC NULLS FIRST, m#105 ASC NULLS FIRST], false, 0
+
+(34) Window
+Input [4]: [sensor#4L, m#105, m#103L, temp#104L]
+Arguments: [last_value(m#103L, true) windowspecdefinition(sensor#4L, m#105 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS _we0#108L, last_value(temp#104L, true) windowspecdefinition(sensor#4L, m#105 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS _we1#109L], [sensor#4L], [m#105 ASC NULLS FIRST]
+
+(35) Project
+Output [2]: [CASE WHEN ((cast(m#105 as bigint) - _we0#108L) < 60) THEN _we1#109L END AS v#98L, (sensor#4L % 10) AS _groupingexpression#112L]
+Input [6]: [sensor#4L, m#105, m#103L, temp#104L, _we0#108L, _we1#109L]
+
+(36) HashAggregate
+Input [2]: [v#98L, _groupingexpression#112L]
+Keys [1]: [_groupingexpression#112L]
+Functions [2]: [partial_sum(v#98L), partial_count(v#98L)]
+Aggregate Attributes [2]: [sum#113L, count#114L]
+Results [3]: [_groupingexpression#112L, sum#115L, count#116L]
+
+(37) Exchange
+Input [3]: [_groupingexpression#112L, sum#115L, count#116L]
+Arguments: hashpartitioning(_groupingexpression#112L, 8), ENSURE_REQUIREMENTS, [plan_id=949]
+
+(38) HashAggregate
+Input [3]: [_groupingexpression#112L, sum#115L, count#116L]
+Keys [1]: [_groupingexpression#112L]
+Functions [2]: [sum(v#98L), count(v#98L)]
+Aggregate Attributes [2]: [sum(v#98L)#110L, count(v#98L)#111L]
+Results [3]: [_groupingexpression#112L AS grp#99L, sum(v#98L)#110L AS area#100L, count(v#98L)#111L AS known#101L]
+
+(39) AdaptiveSparkPlan
+Output [3]: [grp#99L, area#100L, known#101L]
+Arguments: isFinalPlan=true
+

@@ -1,0 +1,33 @@
+== Parsed Logical Plan ==
+'Aggregate ['month], ['month, 'sum('items) AS items#478, 'count(1) AS orders#479, 'count(distinct 'buyer_id) AS buyers#480, 'sum('cents) AS gmv#481]
++- 'SubqueryAlias __auto_generated_subquery_name
+   +- 'Aggregate ['month, 'order_id, 'buyer_id], ['month, 'order_id, 'buyer_id, 'count(1) AS items#476, 'sum('cents) AS cents#477]
+      +- 'UnresolvedRelation [market_item], [], false
+
+== Analyzed Logical Plan ==
+month: bigint, items: bigint, orders: bigint, buyers: bigint, gmv: bigint
+Aggregate [month#9L], [month#9L, sum(items#476L) AS items#478L, count(1) AS orders#479L, count(distinct buyer_id#8L) AS buyers#480L, sum(cents#477L) AS gmv#481L]
++- SubqueryAlias __auto_generated_subquery_name
+   +- Aggregate [month#9L, order_id#7L, buyer_id#8L], [month#9L, order_id#7L, buyer_id#8L, count(1) AS items#476L, sum(cents#10L) AS cents#477L]
+      +- SubqueryAlias market_item
+         +- View (`market_item`, [item_id#6L, order_id#7L, buyer_id#8L, month#9L, cents#10L])
+            +- Relation [item_id#6L,order_id#7L,buyer_id#8L,month#9L,cents#10L] parquet
+
+== Optimized Logical Plan ==
+Aggregate [month#9L], [month#9L, sum(items#476L) AS items#478L, count(1) AS orders#479L, count(distinct buyer_id#8L) AS buyers#480L, sum(cents#477L) AS gmv#481L]
++- Aggregate [month#9L, order_id#7L, buyer_id#8L], [month#9L, buyer_id#8L, count(1) AS items#476L, sum(cents#10L) AS cents#477L]
+   +- Project [order_id#7L, buyer_id#8L, month#9L, cents#10L]
+      +- Relation [item_id#6L,order_id#7L,buyer_id#8L,month#9L,cents#10L] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[month#9L], functions=[sum(items#476L), count(1), sum(cents#477L), count(distinct buyer_id#8L)], output=[month#9L, items#478L, orders#479L, buyers#480L, gmv#481L])
+   +- Exchange hashpartitioning(month#9L, 8), ENSURE_REQUIREMENTS, [plan_id=1167]
+      +- HashAggregate(keys=[month#9L], functions=[merge_sum(items#476L), merge_count(1), merge_sum(cents#477L), partial_count(distinct buyer_id#8L)], output=[month#9L, sum#489L, count#491L, sum#493L, count#496L])
+         +- HashAggregate(keys=[month#9L, buyer_id#8L], functions=[merge_sum(items#476L), merge_count(1), merge_sum(cents#477L)], output=[month#9L, buyer_id#8L, sum#489L, count#491L, sum#493L])
+            +- Exchange hashpartitioning(month#9L, buyer_id#8L, 8), ENSURE_REQUIREMENTS, [plan_id=1163]
+               +- HashAggregate(keys=[month#9L, buyer_id#8L], functions=[partial_sum(items#476L), partial_count(1), partial_sum(cents#477L)], output=[month#9L, buyer_id#8L, sum#489L, count#491L, sum#493L])
+                  +- HashAggregate(keys=[month#9L, order_id#7L, buyer_id#8L], functions=[count(1), sum(cents#10L)], output=[month#9L, buyer_id#8L, items#476L, cents#477L])
+                     +- Exchange hashpartitioning(month#9L, order_id#7L, buyer_id#8L, 8), ENSURE_REQUIREMENTS, [plan_id=1159]
+                        +- HashAggregate(keys=[month#9L, order_id#7L, buyer_id#8L], functions=[partial_count(1), partial_sum(cents#10L)], output=[month#9L, order_id#7L, buyer_id#8L, count#500L, sum#501L])
+                           +- FileScan parquet [order_id#7L,buyer_id#8L,month#9L,cents#10L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_market_item], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<order_id:bigint,buyer_id:bigint,month:bigint,cents:bigint>

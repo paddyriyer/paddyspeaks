@@ -1,0 +1,27 @@
+== Parsed Logical Plan ==
+'Aggregate [unresolvedordinal(1)], ['upper('trim('country)) AS c#74, 'count(1) AS n#75, 'sum('legacy_fee('cents, 'country)) AS fee#76]
++- 'UnresolvedRelation [legacy], [], false
+
+== Analyzed Logical Plan ==
+c: string, n: bigint, fee: bigint
+Aggregate [upper(trim(country#5, None))], [upper(trim(country#5, None)) AS c#74, count(1) AS n#75L, sum(legacy_fee(cents#4L, country#5)#78L) AS fee#76L]
++- SubqueryAlias legacy
+   +- View (`legacy`, [id#3L, cents#4L, country#5])
+      +- Relation [id#3L,cents#4L,country#5] parquet
+
+== Optimized Logical Plan ==
+Aggregate [_groupingexpression#80], [_groupingexpression#80 AS c#74, count(1) AS n#75L, sum(pythonUDF0#81L) AS fee#76L]
++- Project [_groupingexpression#80, pythonUDF0#81L]
+   +- BatchEvalPython [legacy_fee(cents#4L, country#5)#78L], [pythonUDF0#81L]
+      +- Project [cents#4L, country#5, upper(trim(country#5, None)) AS _groupingexpression#80]
+         +- Relation [id#3L,cents#4L,country#5] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[_groupingexpression#80], functions=[count(1), sum(pythonUDF0#81L)], output=[c#74, n#75L, fee#76L])
+   +- Exchange hashpartitioning(_groupingexpression#80, 8), ENSURE_REQUIREMENTS, [plan_id=375]
+      +- HashAggregate(keys=[_groupingexpression#80], functions=[partial_count(1), partial_sum(pythonUDF0#81L)], output=[_groupingexpression#80, count#84L, sum#85L])
+         +- Project [_groupingexpression#80, pythonUDF0#81L]
+            +- BatchEvalPython [legacy_fee(cents#4L, country#5)#78L], [pythonUDF0#81L]
+               +- Project [cents#4L, country#5, upper(trim(country#5, None)) AS _groupingexpression#80]
+                  +- FileScan parquet [cents#4L,country#5] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_legacy], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<cents:bigint,country:string>

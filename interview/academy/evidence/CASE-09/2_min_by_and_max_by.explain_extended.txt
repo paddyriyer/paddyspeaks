@@ -1,0 +1,29 @@
+== Parsed Logical Plan ==
+'Aggregate ['station], ['station, 'count(1) AS units#359, 'count_if('first_ok) AS first_ok#360, 'count_if('final_ok) AS final_ok#361]
++- 'SubqueryAlias __auto_generated_subquery_name
+   +- 'Aggregate ['unit, 'station], ['unit, 'station, 'min_by('passed, 'attempt) AS first_ok#357, 'max_by('passed, 'attempt) AS final_ok#358]
+      +- 'UnresolvedRelation [unit_test], [], false
+
+== Analyzed Logical Plan ==
+station: bigint, units: bigint, first_ok: bigint, final_ok: bigint
+Aggregate [station#6L], [station#6L, count(1) AS units#359L, count_if(first_ok#357) AS first_ok#360L, count_if(final_ok#358) AS final_ok#361L]
++- SubqueryAlias __auto_generated_subquery_name
+   +- Aggregate [unit#5L, station#6L], [unit#5L, station#6L, min_by(passed#8, attempt#7L) AS first_ok#357, max_by(passed#8, attempt#7L) AS final_ok#358]
+      +- SubqueryAlias unit_test
+         +- View (`unit_test`, [unit#5L, station#6L, attempt#7L, passed#8])
+            +- Relation [unit#5L,station#6L,attempt#7L,passed#8] parquet
+
+== Optimized Logical Plan ==
+Aggregate [station#6L], [station#6L, count(1) AS units#359L, count(if (NOT first_ok#357) null else first_ok#357) AS first_ok#360L, count(if (NOT final_ok#358) null else final_ok#358) AS final_ok#361L]
++- Aggregate [unit#5L, station#6L], [station#6L, min_by(passed#8, attempt#7L) AS first_ok#357, max_by(passed#8, attempt#7L) AS final_ok#358]
+   +- Relation [unit#5L,station#6L,attempt#7L,passed#8] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[station#6L], functions=[count(1), count(if (NOT first_ok#357) null else first_ok#357), count(if (NOT final_ok#358) null else final_ok#358)], output=[station#6L, units#359L, first_ok#360L, final_ok#361L])
+   +- Exchange hashpartitioning(station#6L, 8), ENSURE_REQUIREMENTS, [plan_id=2480]
+      +- HashAggregate(keys=[station#6L], functions=[partial_count(1), partial_count(if (NOT first_ok#357) null else first_ok#357), partial_count(if (NOT final_ok#358) null else final_ok#358)], output=[station#6L, count#370L, count#371L, count#372L])
+         +- HashAggregate(keys=[unit#5L, station#6L], functions=[min_by(passed#8, attempt#7L), max_by(passed#8, attempt#7L)], output=[station#6L, first_ok#357, final_ok#358])
+            +- Exchange hashpartitioning(unit#5L, station#6L, 8), ENSURE_REQUIREMENTS, [plan_id=2476]
+               +- HashAggregate(keys=[unit#5L, station#6L], functions=[partial_min_by(passed#8, attempt#7L), partial_max_by(passed#8, attempt#7L)], output=[unit#5L, station#6L, valueWithExtremumOrdering#377, extremumOrdering#378L, valueWithExtremumOrdering#379, extremumOrdering#380L])
+                  +- FileScan parquet [unit#5L,station#6L,attempt#7L,passed#8] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_unit_test], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<unit:bigint,station:bigint,attempt:bigint,passed:boolean>

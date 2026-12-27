@@ -1,0 +1,20 @@
+== Optimized Logical Plan ==
+Aggregate [prev#90L, stage#14L], [prev#90L, stage#14L, count(1) AS n#91L, sum(amount#15L) AS amount#92L], Statistics(sizeInBytes=5.2 MiB)
++- Project [stage#14L, amount#15L, prev#90L], Statistics(sizeInBytes=4.2 MiB)
+   +- Filter ((isnotnull(prev#90L) AND isnotnull(stage#14L)) AND NOT (prev#90L = stage#14L)), Statistics(sizeInBytes=6.2 MiB)
+      +- Window [lag(stage#14L, -1, null) windowspecdefinition(opp#12L, day#13L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS prev#90L], [opp#12L], [day#13L ASC NULLS FIRST], Statistics(sizeInBytes=6.2 MiB)
+         +- Project [stage#14L, amount#15L, opp#12L, day#13L], Statistics(sizeInBytes=5.2 MiB)
+            +- Relation [opp#12L,day#13L,stage#14L,amount#15L] parquet, Statistics(sizeInBytes=5.2 MiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[prev#90L, stage#14L], functions=[count(1), sum(amount#15L)], output=[prev#90L, stage#14L, n#91L, amount#92L])
+   +- Exchange hashpartitioning(prev#90L, stage#14L, 8), ENSURE_REQUIREMENTS, [plan_id=895]
+      +- HashAggregate(keys=[prev#90L, stage#14L], functions=[partial_count(1), partial_sum(amount#15L)], output=[prev#90L, stage#14L, count#97L, sum#98L])
+         +- Project [stage#14L, amount#15L, prev#90L]
+            +- Filter ((isnotnull(prev#90L) AND isnotnull(stage#14L)) AND NOT (prev#90L = stage#14L))
+               +- Window [lag(stage#14L, -1, null) windowspecdefinition(opp#12L, day#13L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS prev#90L], [opp#12L], [day#13L ASC NULLS FIRST]
+                  +- Sort [opp#12L ASC NULLS FIRST, day#13L ASC NULLS FIRST], false, 0
+                     +- Exchange hashpartitioning(opp#12L, 8), ENSURE_REQUIREMENTS, [plan_id=888]
+                        +- FileScan parquet [opp#12L,day#13L,stage#14L,amount#15L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_opp_daily], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<opp:bigint,day:bigint,stage:bigint,amount:bigint>
+

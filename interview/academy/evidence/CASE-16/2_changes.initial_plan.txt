@@ -1,0 +1,61 @@
+== Physical Plan ==
+AdaptiveSparkPlan (10)
++- HashAggregate (9)
+   +- Exchange (8)
+      +- HashAggregate (7)
+         +- Project (6)
+            +- Filter (5)
+               +- Window (4)
+                  +- Sort (3)
+                     +- Exchange (2)
+                        +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [4]: [opp#5L, day#6L, stage#7L, amount#8L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_opp_change]
+ReadSchema: struct<opp:bigint,day:bigint,stage:bigint,amount:bigint>
+
+(2) Exchange
+Input [4]: [opp#5L, day#6L, stage#7L, amount#8L]
+Arguments: hashpartitioning(opp#5L, 8), ENSURE_REQUIREMENTS, [plan_id=1397]
+
+(3) Sort
+Input [4]: [opp#5L, day#6L, stage#7L, amount#8L]
+Arguments: [opp#5L ASC NULLS FIRST, day#6L ASC NULLS FIRST], false, 0
+
+(4) Window
+Input [4]: [opp#5L, day#6L, stage#7L, amount#8L]
+Arguments: [lag(stage#7L, -1, null) windowspecdefinition(opp#5L, day#6L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS prev#135L], [opp#5L], [day#6L ASC NULLS FIRST]
+
+(5) Filter
+Input [5]: [opp#5L, day#6L, stage#7L, amount#8L, prev#135L]
+Condition : ((isnotnull(prev#135L) AND isnotnull(stage#7L)) AND NOT (prev#135L = stage#7L))
+
+(6) Project
+Output [3]: [stage#7L, amount#8L, prev#135L]
+Input [5]: [opp#5L, day#6L, stage#7L, amount#8L, prev#135L]
+
+(7) HashAggregate
+Input [3]: [stage#7L, amount#8L, prev#135L]
+Keys [2]: [prev#135L, stage#7L]
+Functions [2]: [partial_count(1), partial_sum(amount#8L)]
+Aggregate Attributes [2]: [count#140L, sum#141L]
+Results [4]: [prev#135L, stage#7L, count#142L, sum#143L]
+
+(8) Exchange
+Input [4]: [prev#135L, stage#7L, count#142L, sum#143L]
+Arguments: hashpartitioning(prev#135L, stage#7L, 8), ENSURE_REQUIREMENTS, [plan_id=1404]
+
+(9) HashAggregate
+Input [4]: [prev#135L, stage#7L, count#142L, sum#143L]
+Keys [2]: [prev#135L, stage#7L]
+Functions [2]: [count(1), sum(amount#8L)]
+Aggregate Attributes [2]: [count(1)#138L, sum(amount#8L)#139L]
+Results [4]: [prev#135L, stage#7L, count(1)#138L AS n#136L, sum(amount#8L)#139L AS amount#137L]
+
+(10) AdaptiveSparkPlan
+Output [4]: [prev#135L, stage#7L, n#136L, amount#137L]
+Arguments: isFinalPlan=false
+

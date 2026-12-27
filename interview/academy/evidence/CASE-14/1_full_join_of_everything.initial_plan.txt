@@ -1,0 +1,59 @@
+== Physical Plan ==
+AdaptiveSparkPlan (10)
++- Project (9)
+   +- Filter (8)
+      +- SortMergeJoin FullOuter (7)
+         :- Sort (3)
+         :  +- Exchange (2)
+         :     +- Scan parquet  (1)
+         +- Sort (6)
+            +- Exchange (5)
+               +- Scan parquet  (4)
+
+
+(1) Scan parquet 
+Output [2]: [ref#0L, cents#1L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_ours]
+ReadSchema: struct<ref:bigint,cents:bigint>
+
+(2) Exchange
+Input [2]: [ref#0L, cents#1L]
+Arguments: hashpartitioning(ref#0L, 8), ENSURE_REQUIREMENTS, [plan_id=538]
+
+(3) Sort
+Input [2]: [ref#0L, cents#1L]
+Arguments: [ref#0L ASC NULLS FIRST], false, 0
+
+(4) Scan parquet 
+Output [2]: [ref#3L, cents#4L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_theirs]
+ReadSchema: struct<ref:bigint,cents:bigint>
+
+(5) Exchange
+Input [2]: [ref#3L, cents#4L]
+Arguments: hashpartitioning(ref#3L, 8), ENSURE_REQUIREMENTS, [plan_id=539]
+
+(6) Sort
+Input [2]: [ref#3L, cents#4L]
+Arguments: [ref#3L ASC NULLS FIRST], false, 0
+
+(7) SortMergeJoin
+Left keys [1]: [ref#0L]
+Right keys [1]: [ref#3L]
+Join type: FullOuter
+Join condition: None
+
+(8) Filter
+Input [4]: [ref#0L, cents#1L, ref#3L, cents#4L]
+Condition : NOT (cents#1L <=> cents#4L)
+
+(9) Project
+Output [3]: [coalesce(ref#0L, ref#3L) AS ref#20L, cents#1L AS ours#18L, cents#4L AS theirs#19L]
+Input [4]: [ref#0L, cents#1L, ref#3L, cents#4L]
+
+(10) AdaptiveSparkPlan
+Output [3]: [ref#20L, ours#18L, theirs#19L]
+Arguments: isFinalPlan=false
+

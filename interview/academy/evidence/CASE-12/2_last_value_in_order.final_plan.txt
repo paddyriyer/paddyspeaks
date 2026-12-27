@@ -1,0 +1,176 @@
+== Physical Plan ==
+AdaptiveSparkPlan (29)
++- == Final Plan ==
+   ResultQueryStage (18)
+   +- * HashAggregate (17)
+      +- ShuffleQueryStage (16), Statistics(sizeInBytes=64.0 B, rowCount=2)
+         +- Exchange (15)
+            +- * HashAggregate (14)
+               +- * HashAggregate (13)
+                  +- AQEShuffleRead (12), coalesced
+                     +- ShuffleQueryStage (11), Statistics(sizeInBytes=8.7 MiB, rowCount=2.84E+5)
+                        +- Exchange (10)
+                           +- * HashAggregate (9)
+                              +- * Project (8)
+                                 +- Window (7)
+                                    +- * Sort (6)
+                                       +- AQEShuffleRead (5), coalesced
+                                          +- ShuffleQueryStage (4), Statistics(sizeInBytes=91.6 MiB, rowCount=3.00E+6)
+                                             +- Exchange (3)
+                                                +- * ColumnarToRow (2)
+                                                   +- Scan parquet  (1)
++- == Initial Plan ==
+   HashAggregate (28)
+   +- Exchange (27)
+      +- HashAggregate (26)
+         +- HashAggregate (25)
+            +- Exchange (24)
+               +- HashAggregate (23)
+                  +- Project (22)
+                     +- Window (21)
+                        +- Sort (20)
+                           +- Exchange (19)
+                              +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [3]: [device#5L, ts#6L, member#7L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_app_event]
+ReadSchema: struct<device:bigint,ts:bigint,member:bigint>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [3]: [device#5L, ts#6L, member#7L]
+
+(3) Exchange
+Input [3]: [device#5L, ts#6L, member#7L]
+Arguments: hashpartitioning(device#5L, 8), ENSURE_REQUIREMENTS, [plan_id=2534]
+
+(4) ShuffleQueryStage
+Output [3]: [device#5L, ts#6L, member#7L]
+Arguments: 0
+
+(5) AQEShuffleRead
+Input [3]: [device#5L, ts#6L, member#7L]
+Arguments: coalesced
+
+(6) Sort [codegen id : 2]
+Input [3]: [device#5L, ts#6L, member#7L]
+Arguments: [device#5L ASC NULLS FIRST, ts#6L ASC NULLS FIRST], false, 0
+
+(7) Window
+Input [3]: [device#5L, ts#6L, member#7L]
+Arguments: [last_value(member#7L, true) windowspecdefinition(device#5L, ts#6L ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS person#582L], [device#5L], [ts#6L ASC NULLS FIRST]
+
+(8) Project [codegen id : 3]
+Output [1]: [person#582L]
+Input [4]: [device#5L, ts#6L, member#7L, person#582L]
+
+(9) HashAggregate [codegen id : 3]
+Input [1]: [person#582L]
+Keys [1]: [person#582L]
+Functions [2]: [partial_count(1), partial_count(person#582L)]
+Aggregate Attributes [2]: [count(1)#587L, count(person#582L)#588L]
+Results [3]: [person#582L, count#591L, count#593L]
+
+(10) Exchange
+Input [3]: [person#582L, count#591L, count#593L]
+Arguments: hashpartitioning(person#582L, 8), ENSURE_REQUIREMENTS, [plan_id=2608]
+
+(11) ShuffleQueryStage
+Output [3]: [person#582L, count#591L, count#593L]
+Arguments: 1
+
+(12) AQEShuffleRead
+Input [3]: [person#582L, count#591L, count#593L]
+Arguments: coalesced
+
+(13) HashAggregate [codegen id : 4]
+Input [3]: [person#582L, count#591L, count#593L]
+Keys [1]: [person#582L]
+Functions [2]: [merge_count(1), merge_count(person#582L)]
+Aggregate Attributes [2]: [count(1)#587L, count(person#582L)#588L]
+Results [3]: [person#582L, count#591L, count#593L]
+
+(14) HashAggregate [codegen id : 4]
+Input [3]: [person#582L, count#591L, count#593L]
+Keys: []
+Functions [3]: [merge_count(1), merge_count(person#582L), partial_count(distinct person#582L)]
+Aggregate Attributes [3]: [count(1)#587L, count(person#582L)#588L, count(person#582L)#589L]
+Results [3]: [count#591L, count#593L, count#596L]
+
+(15) Exchange
+Input [3]: [count#591L, count#593L, count#596L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=2644]
+
+(16) ShuffleQueryStage
+Output [3]: [count#591L, count#593L, count#596L]
+Arguments: 2
+
+(17) HashAggregate [codegen id : 5]
+Input [3]: [count#591L, count#593L, count#596L]
+Keys: []
+Functions [3]: [count(1), count(person#582L), count(distinct person#582L)]
+Aggregate Attributes [3]: [count(1)#587L, count(person#582L)#588L, count(person#582L)#589L]
+Results [3]: [count(1)#587L AS events#583L, count(person#582L)#588L AS assigned#584L, count(person#582L)#589L AS people#585L]
+
+(18) ResultQueryStage
+Output [3]: [events#583L, assigned#584L, people#585L]
+Arguments: 3
+
+(19) Exchange
+Input [3]: [device#5L, ts#6L, member#7L]
+Arguments: hashpartitioning(device#5L, 8), ENSURE_REQUIREMENTS, [plan_id=2497]
+
+(20) Sort
+Input [3]: [device#5L, ts#6L, member#7L]
+Arguments: [device#5L ASC NULLS FIRST, ts#6L ASC NULLS FIRST], false, 0
+
+(21) Window
+Input [3]: [device#5L, ts#6L, member#7L]
+Arguments: [last_value(member#7L, true) windowspecdefinition(device#5L, ts#6L ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS person#582L], [device#5L], [ts#6L ASC NULLS FIRST]
+
+(22) Project
+Output [1]: [person#582L]
+Input [4]: [device#5L, ts#6L, member#7L, person#582L]
+
+(23) HashAggregate
+Input [1]: [person#582L]
+Keys [1]: [person#582L]
+Functions [2]: [partial_count(1), partial_count(person#582L)]
+Aggregate Attributes [2]: [count(1)#587L, count(person#582L)#588L]
+Results [3]: [person#582L, count#591L, count#593L]
+
+(24) Exchange
+Input [3]: [person#582L, count#591L, count#593L]
+Arguments: hashpartitioning(person#582L, 8), ENSURE_REQUIREMENTS, [plan_id=2503]
+
+(25) HashAggregate
+Input [3]: [person#582L, count#591L, count#593L]
+Keys [1]: [person#582L]
+Functions [2]: [merge_count(1), merge_count(person#582L)]
+Aggregate Attributes [2]: [count(1)#587L, count(person#582L)#588L]
+Results [3]: [person#582L, count#591L, count#593L]
+
+(26) HashAggregate
+Input [3]: [person#582L, count#591L, count#593L]
+Keys: []
+Functions [3]: [merge_count(1), merge_count(person#582L), partial_count(distinct person#582L)]
+Aggregate Attributes [3]: [count(1)#587L, count(person#582L)#588L, count(person#582L)#589L]
+Results [3]: [count#591L, count#593L, count#596L]
+
+(27) Exchange
+Input [3]: [count#591L, count#593L, count#596L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=2507]
+
+(28) HashAggregate
+Input [3]: [count#591L, count#593L, count#596L]
+Keys: []
+Functions [3]: [count(1), count(person#582L), count(distinct person#582L)]
+Aggregate Attributes [3]: [count(1)#587L, count(person#582L)#588L, count(person#582L)#589L]
+Results [3]: [count(1)#587L AS events#583L, count(person#582L)#588L AS assigned#584L, count(person#582L)#589L AS people#585L]
+
+(29) AdaptiveSparkPlan
+Output [3]: [events#583L, assigned#584L, people#585L]
+Arguments: isFinalPlan=true
+

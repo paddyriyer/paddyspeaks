@@ -1,0 +1,50 @@
+== Parsed Logical Plan ==
+'Aggregate ['channel, 'day], ['channel, 'day, 'count(1) AS n#139, 'sum('cents) AS cents#140]
++- 'SubqueryAlias __auto_generated_subquery_name
+   +- 'Union false, false
+      :- 'Union false, false
+      :  :- 'Project [*]
+      :  :  +- 'UnresolvedRelation [sale_web], [], false
+      :  +- 'Project [*]
+      :     +- 'UnresolvedRelation [sale_store], [], false
+      +- 'Project [*]
+         +- 'UnresolvedRelation [sale_app], [], false
+
+== Analyzed Logical Plan ==
+channel: string, day: bigint, n: bigint, cents: bigint
+Aggregate [channel#6, day#8L], [channel#6, day#8L, count(1) AS n#139L, sum(cents#9L) AS cents#140L]
++- SubqueryAlias __auto_generated_subquery_name
+   +- Union false, false
+      :- Union false, false
+      :  :- Project [channel#6, sale_id#7L, day#8L, cents#9L, receipt#10]
+      :  :  +- SubqueryAlias sale_web
+      :  :     +- View (`sale_web`, [channel#6, sale_id#7L, day#8L, cents#9L, receipt#10])
+      :  :        +- Relation [channel#6,sale_id#7L,day#8L,cents#9L,receipt#10] parquet
+      :  +- Project [channel#17, sale_id#18L, day#19L, cents#20L, receipt#21]
+      :     +- SubqueryAlias sale_store
+      :        +- View (`sale_store`, [channel#17, sale_id#18L, day#19L, cents#20L, receipt#21])
+      :           +- Relation [channel#17,sale_id#18L,day#19L,cents#20L,receipt#21] parquet
+      +- Project [channel#28, sale_id#29L, day#30L, cents#31L, receipt#32]
+         +- SubqueryAlias sale_app
+            +- View (`sale_app`, [channel#28, sale_id#29L, day#30L, cents#31L, receipt#32])
+               +- Relation [channel#28,sale_id#29L,day#30L,cents#31L,receipt#32] parquet
+
+== Optimized Logical Plan ==
+Aggregate [channel#6, day#8L], [channel#6, day#8L, count(1) AS n#139L, sum(cents#9L) AS cents#140L]
++- Union false, false
+   :- Project [channel#6, day#8L, cents#9L]
+   :  +- Relation [channel#6,sale_id#7L,day#8L,cents#9L,receipt#10] parquet
+   :- Project [channel#17, day#19L, cents#20L]
+   :  +- Relation [channel#17,sale_id#18L,day#19L,cents#20L,receipt#21] parquet
+   +- Project [channel#28, day#30L, cents#31L]
+      +- Relation [channel#28,sale_id#29L,day#30L,cents#31L,receipt#32] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[channel#6, day#8L], functions=[count(1), sum(cents#9L)], output=[channel#6, day#8L, n#139L, cents#140L])
+   +- Exchange hashpartitioning(channel#6, day#8L, 8), ENSURE_REQUIREMENTS, [plan_id=869]
+      +- HashAggregate(keys=[channel#6, day#8L], functions=[partial_count(1), partial_sum(cents#9L)], output=[channel#6, day#8L, count#145L, sum#146L])
+         +- Union
+            :- FileScan parquet [channel#6,day#8L,cents#9L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_sale_web], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<channel:string,day:bigint,cents:bigint>
+            :- FileScan parquet [channel#17,day#19L,cents#20L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_sale_store], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<channel:string,day:bigint,cents:bigint>
+            +- FileScan parquet [channel#28,day#30L,cents#31L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_sale_app], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<channel:string,day:bigint,cents:bigint>

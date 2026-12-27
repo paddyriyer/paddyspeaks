@@ -1,0 +1,21 @@
+== Optimized Logical Plan ==
+Project [coalesce(ref#0L, ref#3L) AS ref#26L, cents#1L AS ours#24L, cents#4L AS theirs#25L], Statistics(sizeInBytes=42.3 PiB)
++- Filter NOT (cents#1L <=> cents#4L), Statistics(sizeInBytes=52.8 PiB)
+   +- Join FullOuter, (ref#0L = ref#3L), Statistics(sizeInBytes=52.8 PiB)
+      :- Project [ref#0L, cents#1L], Statistics(sizeInBytes=232.7 MiB)
+      :  +- Relation [ref#0L,cents#1L,note#2] parquet, Statistics(sizeInBytes=426.6 MiB)
+      +- Project [ref#3L, cents#4L], Statistics(sizeInBytes=232.6 MiB)
+         +- Relation [ref#3L,cents#4L,note#5] parquet, Statistics(sizeInBytes=426.4 MiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- Project [coalesce(ref#0L, ref#3L) AS ref#26L, cents#1L AS ours#24L, cents#4L AS theirs#25L]
+   +- Filter NOT (cents#1L <=> cents#4L)
+      +- SortMergeJoin [ref#0L], [ref#3L], FullOuter
+         :- Sort [ref#0L ASC NULLS FIRST], false, 0
+         :  +- Exchange hashpartitioning(ref#0L, 8), ENSURE_REQUIREMENTS, [plan_id=608]
+         :     +- FileScan parquet [ref#0L,cents#1L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_ours], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<ref:bigint,cents:bigint>
+         +- Sort [ref#3L ASC NULLS FIRST], false, 0
+            +- Exchange hashpartitioning(ref#3L, 8), ENSURE_REQUIREMENTS, [plan_id=609]
+               +- FileScan parquet [ref#3L,cents#4L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_theirs], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<ref:bigint,cents:bigint>
+

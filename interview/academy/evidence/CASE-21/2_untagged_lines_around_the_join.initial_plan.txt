@@ -1,0 +1,118 @@
+== Physical Plan ==
+AdaptiveSparkPlan (20)
++- SortAggregate (19)
+   +- Sort (18)
+      +- Exchange (17)
+         +- SortAggregate (16)
+            +- Sort (15)
+               +- Union (14)
+                  :- Project (10)
+                  :  +- SortMergeJoin LeftOuter (9)
+                  :     :- Sort (4)
+                  :     :  +- Exchange (3)
+                  :     :     +- Filter (2)
+                  :     :        +- Scan parquet  (1)
+                  :     +- Sort (8)
+                  :        +- Exchange (7)
+                  :           +- Filter (6)
+                  :              +- Scan parquet  (5)
+                  +- Project (13)
+                     +- Filter (12)
+                        +- Scan parquet  (11)
+
+
+(1) Scan parquet 
+Output [3]: [resource#0L, cents#1L, detail#2]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_bill_line]
+PushedFilters: [IsNotNull(resource)]
+ReadSchema: struct<resource:bigint,cents:bigint,detail:string>
+
+(2) Filter
+Input [3]: [resource#0L, cents#1L, detail#2]
+Condition : isnotnull(resource#0L)
+
+(3) Exchange
+Input [3]: [resource#0L, cents#1L, detail#2]
+Arguments: hashpartitioning(resource#0L, 8), ENSURE_REQUIREMENTS, [plan_id=2166]
+
+(4) Sort
+Input [3]: [resource#0L, cents#1L, detail#2]
+Arguments: [resource#0L ASC NULLS FIRST], false, 0
+
+(5) Scan parquet 
+Output [2]: [resource#3L, team#4L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_owner]
+PushedFilters: [IsNotNull(resource)]
+ReadSchema: struct<resource:bigint,team:bigint>
+
+(6) Filter
+Input [2]: [resource#3L, team#4L]
+Condition : isnotnull(resource#3L)
+
+(7) Exchange
+Input [2]: [resource#3L, team#4L]
+Arguments: hashpartitioning(resource#3L, 8), ENSURE_REQUIREMENTS, [plan_id=2167]
+
+(8) Sort
+Input [2]: [resource#3L, team#4L]
+Arguments: [resource#3L ASC NULLS FIRST], false, 0
+
+(9) SortMergeJoin
+Left keys [1]: [resource#0L]
+Right keys [1]: [resource#3L]
+Join type: LeftOuter
+Join condition: None
+
+(10) Project
+Output [3]: [cents#1L, detail#2, coalesce(team#4L, -1) AS _groupingexpression#183L]
+Input [5]: [resource#0L, cents#1L, detail#2, resource#3L, team#4L]
+
+(11) Scan parquet 
+Output [3]: [resource#176L, cents#177L, detail#178]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_bill_line]
+PushedFilters: [IsNull(resource)]
+ReadSchema: struct<resource:bigint,cents:bigint,detail:string>
+
+(12) Filter
+Input [3]: [resource#176L, cents#177L, detail#178]
+Condition : isnull(resource#176L)
+
+(13) Project
+Output [3]: [cents#177L, detail#178, -1 AS _groupingexpression#184L]
+Input [3]: [resource#176L, cents#177L, detail#178]
+
+(14) Union
+
+(15) Sort
+Input [3]: [cents#1L, detail#2, _groupingexpression#183L]
+Arguments: [_groupingexpression#183L ASC NULLS FIRST], false, 0
+
+(16) SortAggregate
+Input [3]: [cents#1L, detail#2, _groupingexpression#183L]
+Keys [1]: [_groupingexpression#183L]
+Functions [2]: [partial_sum(cents#1L), partial_min(detail#2)]
+Aggregate Attributes [2]: [sum#185L, min#186]
+Results [3]: [_groupingexpression#183L, sum#187L, min#188]
+
+(17) Exchange
+Input [3]: [_groupingexpression#183L, sum#187L, min#188]
+Arguments: hashpartitioning(_groupingexpression#183L, 8), ENSURE_REQUIREMENTS, [plan_id=2177]
+
+(18) Sort
+Input [3]: [_groupingexpression#183L, sum#187L, min#188]
+Arguments: [_groupingexpression#183L ASC NULLS FIRST], false, 0
+
+(19) SortAggregate
+Input [3]: [_groupingexpression#183L, sum#187L, min#188]
+Keys [1]: [_groupingexpression#183L]
+Functions [2]: [sum(cents#1L), min(detail#2)]
+Aggregate Attributes [2]: [sum(cents#1L)#181L, min(detail#2)#182]
+Results [3]: [_groupingexpression#183L AS team#173L, sum(cents#1L)#181L AS cents#174L, min(detail#2)#182 AS d#175]
+
+(20) AdaptiveSparkPlan
+Output [3]: [team#173L, cents#174L, d#175]
+Arguments: isFinalPlan=false
+

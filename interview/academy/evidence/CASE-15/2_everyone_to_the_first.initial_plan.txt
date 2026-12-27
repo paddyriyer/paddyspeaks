@@ -1,0 +1,114 @@
+== Physical Plan ==
+AdaptiveSparkPlan (17)
++- HashAggregate (16)
+   +- Exchange (15)
+      +- HashAggregate (14)
+         +- HashAggregate (13)
+            +- Exchange (12)
+               +- HashAggregate (11)
+                  +- Project (10)
+                     +- BroadcastHashJoin Inner BuildLeft (9)
+                        :- BroadcastExchange (3)
+                        :  +- Filter (2)
+                        :     +- Scan parquet  (1)
+                        +- HashAggregate (8)
+                           +- Exchange (7)
+                              +- HashAggregate (6)
+                                 +- Filter (5)
+                                    +- Scan parquet  (4)
+
+
+(1) Scan parquet 
+Output [1]: [email#4]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_identity]
+PushedFilters: [IsNotNull(email)]
+ReadSchema: struct<email:string>
+
+(2) Filter
+Input [1]: [email#4]
+Condition : isnotnull(email#4)
+
+(3) BroadcastExchange
+Input [1]: [email#4]
+Arguments: HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=2639]
+
+(4) Scan parquet 
+Output [2]: [rec#496L, email#497]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_identity]
+PushedFilters: [IsNotNull(email)]
+ReadSchema: struct<rec:bigint,email:string>
+
+(5) Filter
+Input [2]: [rec#496L, email#497]
+Condition : isnotnull(email#497)
+
+(6) HashAggregate
+Input [2]: [rec#496L, email#497]
+Keys [1]: [email#497]
+Functions [1]: [partial_min(rec#496L)]
+Aggregate Attributes [1]: [min#510L]
+Results [2]: [email#497, min#511L]
+
+(7) Exchange
+Input [2]: [email#497, min#511L]
+Arguments: hashpartitioning(email#497, 8), ENSURE_REQUIREMENTS, [plan_id=2636]
+
+(8) HashAggregate
+Input [2]: [email#497, min#511L]
+Keys [1]: [email#497]
+Functions [1]: [min(rec#496L)]
+Aggregate Attributes [1]: [min(rec#496L)#498L]
+Results [2]: [email#497, min(rec#496L)#498L AS root#492L]
+
+(9) BroadcastHashJoin
+Left keys [1]: [email#4]
+Right keys [1]: [email#497]
+Join type: Inner
+Join condition: None
+
+(10) Project
+Output [1]: [root#492L]
+Input [3]: [email#4, email#497, root#492L]
+
+(11) HashAggregate
+Input [1]: [root#492L]
+Keys [1]: [root#492L]
+Functions [2]: [partial_count(1), partial_sum(root#492L)]
+Aggregate Attributes [2]: [count(1)#499L, sum(root#492L)#501L]
+Results [3]: [root#492L, count#503L, sum#505L]
+
+(12) Exchange
+Input [3]: [root#492L, count#503L, sum#505L]
+Arguments: hashpartitioning(root#492L, 8), ENSURE_REQUIREMENTS, [plan_id=2644]
+
+(13) HashAggregate
+Input [3]: [root#492L, count#503L, sum#505L]
+Keys [1]: [root#492L]
+Functions [2]: [merge_count(1), merge_sum(root#492L)]
+Aggregate Attributes [2]: [count(1)#499L, sum(root#492L)#501L]
+Results [3]: [root#492L, count#503L, sum#505L]
+
+(14) HashAggregate
+Input [3]: [root#492L, count#503L, sum#505L]
+Keys: []
+Functions [3]: [merge_count(1), merge_sum(root#492L), partial_count(distinct root#492L)]
+Aggregate Attributes [3]: [count(1)#499L, sum(root#492L)#501L, count(root#492L)#500L]
+Results [3]: [count#503L, sum#505L, count#508L]
+
+(15) Exchange
+Input [3]: [count#503L, sum#505L, count#508L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=2648]
+
+(16) HashAggregate
+Input [3]: [count#503L, sum#505L, count#508L]
+Keys: []
+Functions [3]: [count(1), sum(root#492L), count(distinct root#492L)]
+Aggregate Attributes [3]: [count(1)#499L, sum(root#492L)#501L, count(root#492L)#500L]
+Results [3]: [count(1)#499L AS records#493L, count(root#492L)#500L AS people#494L, sum(root#492L)#501L AS check_sum#495L]
+
+(17) AdaptiveSparkPlan
+Output [3]: [records#493L, people#494L, check_sum#495L]
+Arguments: isFinalPlan=false
+

@@ -1,0 +1,22 @@
+== Optimized Logical Plan ==
+Aggregate [count(1) AS pairs#93L, sum(cents#7L) AS cents#94L], Statistics(sizeInBytes=24.0 B, rowCount=1)
++- Project [cents#7L], Statistics(sizeInBytes=4.1 TiB)
+   +- Join Inner, ((((supplier#6L = supplier#96L) AND (bill_id#5L < bill_id#95L)) AND (abs((day#8L - day#98L)) <= 30)) AND (abs((cents#7L - cents#97L)) <= 1)), Statistics(sizeInBytes=18.5 TiB)
+      :- Filter (((isnotnull(supplier#6L) AND isnotnull(bill_id#5L)) AND isnotnull(day#8L)) AND isnotnull(cents#7L)), Statistics(sizeInBytes=4.3 MiB)
+      :  +- Relation [bill_id#5L,supplier#6L,cents#7L,day#8L] parquet, Statistics(sizeInBytes=4.3 MiB)
+      +- Filter (((isnotnull(supplier#96L) AND isnotnull(bill_id#95L)) AND isnotnull(day#98L)) AND isnotnull(cents#97L)), Statistics(sizeInBytes=4.3 MiB)
+         +- Relation [bill_id#95L,supplier#96L,cents#97L,day#98L] parquet, Statistics(sizeInBytes=4.3 MiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[count(1), sum(cents#7L)], output=[pairs#93L, cents#94L])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=709]
+      +- HashAggregate(keys=[], functions=[partial_count(1), partial_sum(cents#7L)], output=[count#103L, sum#104L])
+         +- Project [cents#7L]
+            +- BroadcastHashJoin [supplier#6L], [supplier#96L], Inner, BuildRight, (((bill_id#5L < bill_id#95L) AND (abs((day#8L - day#98L)) <= 30)) AND (abs((cents#7L - cents#97L)) <= 1)), false, false
+               :- Filter (((isnotnull(supplier#6L) AND isnotnull(bill_id#5L)) AND isnotnull(day#8L)) AND isnotnull(cents#7L))
+               :  +- FileScan parquet [bill_id#5L,supplier#6L,cents#7L,day#8L] Batched: true, DataFilters: [isnotnull(supplier#6L), isnotnull(bill_id#5L), isnotnull(day#8L), isnotnull(cents#7L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_bill], PartitionFilters: [], PushedFilters: [IsNotNull(supplier), IsNotNull(bill_id), IsNotNull(day), IsNotNull(cents)], ReadSchema: struct<bill_id:bigint,supplier:bigint,cents:bigint,day:bigint>
+               +- BroadcastExchange HashedRelationBroadcastMode(List(input[1, bigint, false]),false), [plan_id=704]
+                  +- Filter (((isnotnull(supplier#96L) AND isnotnull(bill_id#95L)) AND isnotnull(day#98L)) AND isnotnull(cents#97L))
+                     +- FileScan parquet [bill_id#95L,supplier#96L,cents#97L,day#98L] Batched: true, DataFilters: [isnotnull(supplier#96L), isnotnull(bill_id#95L), isnotnull(day#98L), isnotnull(cents#97L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_bill], PartitionFilters: [], PushedFilters: [IsNotNull(supplier), IsNotNull(bill_id), IsNotNull(day), IsNotNull(cents)], ReadSchema: struct<bill_id:bigint,supplier:bigint,cents:bigint,day:bigint>
+

@@ -1,0 +1,33 @@
+== Parsed Logical Plan ==
+'Aggregate ['flight], ['flight, 'count(1) AS legs#191, 'sum((('cents * 'km) div 'total)) AS cents#192]
++- 'SubqueryAlias __auto_generated_subquery_name
+   +- 'Project ['cents, 'aggregate('legs, 0, lambdafunction((lambda 'a + lambda 'l.km), lambda 'a, lambda 'l, false)) AS total#190, unresolvedalias('inline('legs))]
+      +- 'UnresolvedRelation [trip], [], false
+
+== Analyzed Logical Plan ==
+flight: int, legs: bigint, cents: bigint
+Aggregate [flight#197], [flight#197, count(1) AS legs#191L, sum(((cents#6L * km#198L) div total#190L)) AS cents#192L]
++- SubqueryAlias __auto_generated_subquery_name
+   +- Project [cents#6L, aggregate(legs#7, 0, lambdafunction((lambda a#194L + lambda l#195.km), lambda a#194L, lambda l#195, false), lambdafunction(lambda id#196L, lambda id#196L, false)) AS total#190L, flight#197, km#198L]
+      +- Generate inline(legs#7), false, [flight#197, km#198L]
+         +- SubqueryAlias trip
+            +- View (`trip`, [booking_id#5L, cents#6L, legs#7])
+               +- Relation [booking_id#5L,cents#6L,legs#7] parquet
+
+== Optimized Logical Plan ==
+Aggregate [flight#197], [flight#197, count(1) AS legs#191L, sum(((cents#6L * km#198L) div total#190L)) AS cents#192L]
++- Project [cents#6L, aggregate(legs#7, 0, lambdafunction((lambda a#194L + lambda l#195.km), lambda a#194L, lambda l#195, false), lambdafunction(lambda id#196L, lambda id#196L, false)) AS total#190L, flight#197, km#198L]
+   +- Generate inline(legs#7), false, [flight#197, km#198L]
+      +- Project [cents#6L, legs#7]
+         +- Filter ((size(legs#7, false) > 0) AND isnotnull(legs#7))
+            +- Relation [booking_id#5L,cents#6L,legs#7] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[flight#197], functions=[count(1), sum(((cents#6L * km#198L) div total#190L))], output=[flight#197, legs#191L, cents#192L])
+   +- Exchange hashpartitioning(flight#197, 8), ENSURE_REQUIREMENTS, [plan_id=1066]
+      +- HashAggregate(keys=[flight#197], functions=[partial_count(1), partial_sum(((cents#6L * km#198L) div total#190L))], output=[flight#197, count#202L, sum#203L])
+         +- Project [cents#6L, aggregate(legs#7, 0, lambdafunction((lambda a#194L + lambda l#195.km), lambda a#194L, lambda l#195, false), lambdafunction(lambda id#196L, lambda id#196L, false)) AS total#190L, flight#197, km#198L]
+            +- Generate inline(legs#7), [cents#6L, legs#7], false, [flight#197, km#198L]
+               +- Filter ((size(legs#7, false) > 0) AND isnotnull(legs#7))
+                  +- FileScan parquet [cents#6L,legs#7] Batched: true, DataFilters: [(size(legs#7, false) > 0), isnotnull(legs#7)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_trip], PartitionFilters: [], PushedFilters: [IsNotNull(legs)], ReadSchema: struct<cents:bigint,legs:array<struct<flight:int,km:bigint>>>

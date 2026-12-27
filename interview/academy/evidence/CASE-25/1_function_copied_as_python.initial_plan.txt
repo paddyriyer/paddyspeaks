@@ -1,0 +1,51 @@
+== Physical Plan ==
+AdaptiveSparkPlan (8)
++- HashAggregate (7)
+   +- Exchange (6)
+      +- HashAggregate (5)
+         +- Project (4)
+            +- BatchEvalPython (3)
+               +- Project (2)
+                  +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [2]: [cents#4L, country#5]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_legacy]
+ReadSchema: struct<cents:bigint,country:string>
+
+(2) Project
+Output [3]: [cents#4L, country#5, upper(trim(country#5, None)) AS _groupingexpression#68]
+Input [2]: [cents#4L, country#5]
+
+(3) BatchEvalPython
+Input [3]: [cents#4L, country#5, _groupingexpression#68]
+Arguments: [legacy_fee(cents#4L, country#5)#66L], [pythonUDF0#69L]
+
+(4) Project
+Output [2]: [_groupingexpression#68, pythonUDF0#69L]
+Input [4]: [cents#4L, country#5, _groupingexpression#68, pythonUDF0#69L]
+
+(5) HashAggregate
+Input [2]: [_groupingexpression#68, pythonUDF0#69L]
+Keys [1]: [_groupingexpression#68]
+Functions [2]: [partial_count(1), partial_sum(pythonUDF0#69L)]
+Aggregate Attributes [2]: [count#70L, sum#71L]
+Results [3]: [_groupingexpression#68, count#72L, sum#73L]
+
+(6) Exchange
+Input [3]: [_groupingexpression#68, count#72L, sum#73L]
+Arguments: hashpartitioning(_groupingexpression#68, 8), ENSURE_REQUIREMENTS, [plan_id=350]
+
+(7) HashAggregate
+Input [3]: [_groupingexpression#68, count#72L, sum#73L]
+Keys [1]: [_groupingexpression#68]
+Functions [2]: [count(1), sum(pythonUDF0#69L)]
+Aggregate Attributes [2]: [count(1)#65L, sum(pythonUDF0#69L)#67L]
+Results [3]: [_groupingexpression#68 AS c#62, count(1)#65L AS n#63L, sum(pythonUDF0#69L)#67L AS fee#64L]
+
+(8) AdaptiveSparkPlan
+Output [3]: [c#62, n#63L, fee#64L]
+Arguments: isFinalPlan=false
+

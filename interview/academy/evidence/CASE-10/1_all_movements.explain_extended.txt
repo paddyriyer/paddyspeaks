@@ -1,0 +1,31 @@
+== Parsed Logical Plan ==
+'Project ['count(1) AS items#141, 'sum('qty) AS units#142, 'count_if(('qty <= 0)) AS empty#143]
++- 'SubqueryAlias __auto_generated_subquery_name
+   +- 'Aggregate ['item], ['item, 'sum('qty) AS qty#140]
+      +- 'UnresolvedRelation [stock_move], [], false
+
+== Analyzed Logical Plan ==
+items: bigint, units: bigint, empty: bigint
+Aggregate [count(1) AS items#141L, sum(qty#140L) AS units#142L, count_if((qty#140L <= cast(0 as bigint))) AS empty#143L]
++- SubqueryAlias __auto_generated_subquery_name
+   +- Aggregate [item#4L], [item#4L, sum(qty#5L) AS qty#140L]
+      +- SubqueryAlias stock_move
+         +- View (`stock_move`, [item#4L, qty#5L, month#6])
+            +- Relation [item#4L,qty#5L,month#6] parquet
+
+== Optimized Logical Plan ==
+Aggregate [count(1) AS items#141L, sum(qty#140L) AS units#142L, count(if (NOT _common_expr_11#148) null else _common_expr_11#148) AS empty#143L]
++- Aggregate [item#4L], [sum(qty#5L) AS qty#140L, (sum(qty#5L) <= 0) AS _common_expr_11#148]
+   +- Project [item#4L, qty#5L]
+      +- Relation [item#4L,qty#5L,month#6] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[count(1), sum(qty#140L), count(if (NOT _common_expr_11#148) null else _common_expr_11#148)], output=[items#141L, units#142L, empty#143L])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=606]
+      +- HashAggregate(keys=[], functions=[partial_count(1), partial_sum(qty#140L), partial_count(if (NOT _common_expr_11#148) null else _common_expr_11#148)], output=[count#152L, sum#153L, count#154L])
+         +- HashAggregate(keys=[item#4L], functions=[sum(qty#5L)], output=[qty#140L, _common_expr_11#148])
+            +- Exchange hashpartitioning(item#4L, 8), ENSURE_REQUIREMENTS, [plan_id=602]
+               +- HashAggregate(keys=[item#4L], functions=[partial_sum(qty#5L)], output=[item#4L, sum#156L])
+                  +- Project [item#4L, qty#5L]
+                     +- FileScan parquet [item#4L,qty#5L,month#6] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_stock_move], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<item:bigint,qty:bigint>

@@ -1,0 +1,19 @@
+== Optimized Logical Plan ==
+Aggregate [month#9L], [month#9L, sum(items#502L) AS items#504L, count(1) AS orders#505L, count(distinct buyer_id#8L) AS buyers#506L, sum(cents#503L) AS gmv#507L], Statistics(sizeInBytes=70.5 MiB)
++- Aggregate [month#9L, order_id#7L, buyer_id#8L], [month#9L, buyer_id#8L, count(1) AS items#502L, sum(cents#10L) AS cents#503L], Statistics(sizeInBytes=58.7 MiB)
+   +- Project [order_id#7L, buyer_id#8L, month#9L, cents#10L], Statistics(sizeInBytes=58.7 MiB)
+      +- Relation [item_id#6L,order_id#7L,buyer_id#8L,month#9L,cents#10L] parquet, Statistics(sizeInBytes=70.5 MiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[month#9L], functions=[sum(items#502L), count(1), sum(cents#503L), count(distinct buyer_id#8L)], output=[month#9L, items#504L, orders#505L, buyers#506L, gmv#507L])
+   +- Exchange hashpartitioning(month#9L, 8), ENSURE_REQUIREMENTS, [plan_id=1207]
+      +- HashAggregate(keys=[month#9L], functions=[merge_sum(items#502L), merge_count(1), merge_sum(cents#503L), partial_count(distinct buyer_id#8L)], output=[month#9L, sum#515L, count#517L, sum#519L, count#522L])
+         +- HashAggregate(keys=[month#9L, buyer_id#8L], functions=[merge_sum(items#502L), merge_count(1), merge_sum(cents#503L)], output=[month#9L, buyer_id#8L, sum#515L, count#517L, sum#519L])
+            +- Exchange hashpartitioning(month#9L, buyer_id#8L, 8), ENSURE_REQUIREMENTS, [plan_id=1203]
+               +- HashAggregate(keys=[month#9L, buyer_id#8L], functions=[partial_sum(items#502L), partial_count(1), partial_sum(cents#503L)], output=[month#9L, buyer_id#8L, sum#515L, count#517L, sum#519L])
+                  +- HashAggregate(keys=[month#9L, order_id#7L, buyer_id#8L], functions=[count(1), sum(cents#10L)], output=[month#9L, buyer_id#8L, items#502L, cents#503L])
+                     +- Exchange hashpartitioning(month#9L, order_id#7L, buyer_id#8L, 8), ENSURE_REQUIREMENTS, [plan_id=1199]
+                        +- HashAggregate(keys=[month#9L, order_id#7L, buyer_id#8L], functions=[partial_count(1), partial_sum(cents#10L)], output=[month#9L, order_id#7L, buyer_id#8L, count#526L, sum#527L])
+                           +- FileScan parquet [order_id#7L,buyer_id#8L,month#9L,cents#10L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_market_item], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<order_id:bigint,buyer_id:bigint,month:bigint,cents:bigint>
+

@@ -1,0 +1,55 @@
+== Parsed Logical Plan ==
+'Project ['count(1) AS records#513, 'count(distinct 'root) AS people#514, 'sum('root) AS check_sum#515]
++- 'SubqueryAlias __auto_generated_subquery_name
+   +- 'Project ['rec, 'root]
+      +- 'Join UsingJoin(Inner, [email])
+         :- 'UnresolvedRelation [identity], [], false
+         +- 'SubqueryAlias __auto_generated_subquery_name
+            +- 'Aggregate ['email], ['email, 'min('rec) AS root#512]
+               +- 'UnresolvedRelation [identity], [], false
+
+== Analyzed Logical Plan ==
+records: bigint, people: bigint, check_sum: bigint
+Aggregate [count(1) AS records#513L, count(distinct root#512L) AS people#514L, sum(root#512L) AS check_sum#515L]
++- SubqueryAlias __auto_generated_subquery_name
+   +- Project [rec#3L, root#512L]
+      +- Project [email#4, rec#3L, root#512L]
+         +- Join Inner, (email#4 = email#517)
+            :- SubqueryAlias identity
+            :  +- View (`identity`, [rec#3L, email#4])
+            :     +- Relation [rec#3L,email#4] parquet
+            +- SubqueryAlias __auto_generated_subquery_name
+               +- Aggregate [email#517], [email#517, min(rec#516L) AS root#512L]
+                  +- SubqueryAlias identity
+                     +- View (`identity`, [rec#516L, email#517])
+                        +- Relation [rec#516L,email#517] parquet
+
+== Optimized Logical Plan ==
+Aggregate [count(1) AS records#513L, count(distinct root#512L) AS people#514L, sum(root#512L) AS check_sum#515L]
++- Project [root#512L]
+   +- Join Inner, (email#4 = email#517)
+      :- Project [email#4]
+      :  +- Filter isnotnull(email#4)
+      :     +- Relation [rec#3L,email#4] parquet
+      +- Aggregate [email#517], [email#517, min(rec#516L) AS root#512L]
+         +- Filter isnotnull(email#517)
+            +- Relation [rec#516L,email#517] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[count(1), sum(root#512L), count(distinct root#512L)], output=[records#513L, people#514L, check_sum#515L])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=2718]
+      +- HashAggregate(keys=[], functions=[merge_count(1), merge_sum(root#512L), partial_count(distinct root#512L)], output=[count#523L, sum#525L, count#528L])
+         +- HashAggregate(keys=[root#512L], functions=[merge_count(1), merge_sum(root#512L)], output=[root#512L, count#523L, sum#525L])
+            +- Exchange hashpartitioning(root#512L, 8), ENSURE_REQUIREMENTS, [plan_id=2714]
+               +- HashAggregate(keys=[root#512L], functions=[partial_count(1), partial_sum(root#512L)], output=[root#512L, count#523L, sum#525L])
+                  +- Project [root#512L]
+                     +- BroadcastHashJoin [email#4], [email#517], Inner, BuildLeft, false, false
+                        :- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=2709]
+                        :  +- Filter isnotnull(email#4)
+                        :     +- FileScan parquet [email#4] Batched: true, DataFilters: [isnotnull(email#4)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_identity], PartitionFilters: [], PushedFilters: [IsNotNull(email)], ReadSchema: struct<email:string>
+                        +- HashAggregate(keys=[email#517], functions=[min(rec#516L)], output=[email#517, root#512L])
+                           +- Exchange hashpartitioning(email#517, 8), ENSURE_REQUIREMENTS, [plan_id=2706]
+                              +- HashAggregate(keys=[email#517], functions=[partial_min(rec#516L)], output=[email#517, min#531L])
+                                 +- Filter isnotnull(email#517)
+                                    +- FileScan parquet [rec#516L,email#517] Batched: true, DataFilters: [isnotnull(email#517)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_identity], PartitionFilters: [], PushedFilters: [IsNotNull(email)], ReadSchema: struct<rec:bigint,email:string>

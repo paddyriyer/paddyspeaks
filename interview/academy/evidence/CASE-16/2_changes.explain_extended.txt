@@ -1,0 +1,39 @@
+== Parsed Logical Plan ==
+'Aggregate ['prev, 'stage], ['prev, 'stage, 'count(1) AS n#145, 'sum('amount) AS amount#146]
++- 'Filter NOT ('prev = 'stage)
+   +- 'SubqueryAlias __auto_generated_subquery_name
+      +- 'Project ['stage, 'amount, 'lag('stage) windowspecdefinition('opp, 'day ASC NULLS FIRST, unspecifiedframe$()) AS prev#144]
+         +- 'UnresolvedRelation [opp_change], [], false
+
+== Analyzed Logical Plan ==
+prev: bigint, stage: bigint, n: bigint, amount: bigint
+Aggregate [prev#144L, stage#7L], [prev#144L, stage#7L, count(1) AS n#145L, sum(amount#8L) AS amount#146L]
++- Filter NOT (prev#144L = stage#7L)
+   +- SubqueryAlias __auto_generated_subquery_name
+      +- Project [stage#7L, amount#8L, prev#144L]
+         +- Project [stage#7L, amount#8L, opp#5L, day#6L, prev#144L, prev#144L]
+            +- Window [lag(stage#7L, -1, null) windowspecdefinition(opp#5L, day#6L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS prev#144L], [opp#5L], [day#6L ASC NULLS FIRST]
+               +- Project [stage#7L, amount#8L, opp#5L, day#6L]
+                  +- SubqueryAlias opp_change
+                     +- View (`opp_change`, [opp#5L, day#6L, stage#7L, amount#8L])
+                        +- Relation [opp#5L,day#6L,stage#7L,amount#8L] parquet
+
+== Optimized Logical Plan ==
+Aggregate [prev#144L, stage#7L], [prev#144L, stage#7L, count(1) AS n#145L, sum(amount#8L) AS amount#146L]
++- Project [stage#7L, amount#8L, prev#144L]
+   +- Filter ((isnotnull(prev#144L) AND isnotnull(stage#7L)) AND NOT (prev#144L = stage#7L))
+      +- Window [lag(stage#7L, -1, null) windowspecdefinition(opp#5L, day#6L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS prev#144L], [opp#5L], [day#6L ASC NULLS FIRST]
+         +- Project [stage#7L, amount#8L, opp#5L, day#6L]
+            +- Relation [opp#5L,day#6L,stage#7L,amount#8L] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[prev#144L, stage#7L], functions=[count(1), sum(amount#8L)], output=[prev#144L, stage#7L, n#145L, amount#146L])
+   +- Exchange hashpartitioning(prev#144L, stage#7L, 8), ENSURE_REQUIREMENTS, [plan_id=1445]
+      +- HashAggregate(keys=[prev#144L, stage#7L], functions=[partial_count(1), partial_sum(amount#8L)], output=[prev#144L, stage#7L, count#151L, sum#152L])
+         +- Project [stage#7L, amount#8L, prev#144L]
+            +- Filter ((isnotnull(prev#144L) AND isnotnull(stage#7L)) AND NOT (prev#144L = stage#7L))
+               +- Window [lag(stage#7L, -1, null) windowspecdefinition(opp#5L, day#6L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS prev#144L], [opp#5L], [day#6L ASC NULLS FIRST]
+                  +- Sort [opp#5L ASC NULLS FIRST, day#6L ASC NULLS FIRST], false, 0
+                     +- Exchange hashpartitioning(opp#5L, 8), ENSURE_REQUIREMENTS, [plan_id=1438]
+                        +- FileScan parquet [opp#5L,day#6L,stage#7L,amount#8L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_opp_change], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<opp:bigint,day:bigint,stage:bigint,amount:bigint>

@@ -1,0 +1,77 @@
+== Physical Plan ==
+AdaptiveSparkPlan (12)
++- HashAggregate (11)
+   +- Exchange (10)
+      +- HashAggregate (9)
+         +- HashAggregate (8)
+            +- Exchange (7)
+               +- HashAggregate (6)
+                  +- Project (5)
+                     +- Window (4)
+                        +- Sort (3)
+                           +- Exchange (2)
+                              +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [3]: [device#5L, ts#6L, member#7L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_app_event]
+ReadSchema: struct<device:bigint,ts:bigint,member:bigint>
+
+(2) Exchange
+Input [3]: [device#5L, ts#6L, member#7L]
+Arguments: hashpartitioning(device#5L, 8), ENSURE_REQUIREMENTS, [plan_id=2693]
+
+(3) Sort
+Input [3]: [device#5L, ts#6L, member#7L]
+Arguments: [device#5L ASC NULLS FIRST, ts#6L ASC NULLS FIRST], false, 0
+
+(4) Window
+Input [3]: [device#5L, ts#6L, member#7L]
+Arguments: [last_value(member#7L, true) windowspecdefinition(device#5L, ts#6L ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS person#635L], [device#5L], [ts#6L ASC NULLS FIRST]
+
+(5) Project
+Output [1]: [person#635L]
+Input [4]: [device#5L, ts#6L, member#7L, person#635L]
+
+(6) HashAggregate
+Input [1]: [person#635L]
+Keys [1]: [person#635L]
+Functions [2]: [partial_count(1), partial_count(person#635L)]
+Aggregate Attributes [2]: [count(1)#640L, count(person#635L)#641L]
+Results [3]: [person#635L, count#644L, count#646L]
+
+(7) Exchange
+Input [3]: [person#635L, count#644L, count#646L]
+Arguments: hashpartitioning(person#635L, 8), ENSURE_REQUIREMENTS, [plan_id=2699]
+
+(8) HashAggregate
+Input [3]: [person#635L, count#644L, count#646L]
+Keys [1]: [person#635L]
+Functions [2]: [merge_count(1), merge_count(person#635L)]
+Aggregate Attributes [2]: [count(1)#640L, count(person#635L)#641L]
+Results [3]: [person#635L, count#644L, count#646L]
+
+(9) HashAggregate
+Input [3]: [person#635L, count#644L, count#646L]
+Keys: []
+Functions [3]: [merge_count(1), merge_count(person#635L), partial_count(distinct person#635L)]
+Aggregate Attributes [3]: [count(1)#640L, count(person#635L)#641L, count(person#635L)#642L]
+Results [3]: [count#644L, count#646L, count#649L]
+
+(10) Exchange
+Input [3]: [count#644L, count#646L, count#649L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=2703]
+
+(11) HashAggregate
+Input [3]: [count#644L, count#646L, count#649L]
+Keys: []
+Functions [3]: [count(1), count(person#635L), count(distinct person#635L)]
+Aggregate Attributes [3]: [count(1)#640L, count(person#635L)#641L, count(person#635L)#642L]
+Results [3]: [count(1)#640L AS events#636L, count(person#635L)#641L AS assigned#637L, count(person#635L)#642L AS people#638L]
+
+(12) AdaptiveSparkPlan
+Output [3]: [events#636L, assigned#637L, people#638L]
+Arguments: isFinalPlan=false
+

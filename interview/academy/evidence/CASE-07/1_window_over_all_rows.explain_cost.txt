@@ -1,0 +1,24 @@
+== Optimized Logical Plan ==
+Aggregate [count(1) AS patients#192L, count(distinct zip#7L) AS zips#193L, max(detail#10) AS last#194], Statistics(sizeInBytes=44.0 B, rowCount=1)
++- Project [zip#7L, detail#10], Statistics(sizeInBytes=124.7 MiB)
+   +- Filter (n#191L < 5), Statistics(sizeInBytes=207.9 MiB)
+      +- Window [count(1) windowspecdefinition(zip#7L, age#8L, sex#9L, specifiedwindowframe(RowFrame, unboundedpreceding$(), unboundedfollowing$())) AS n#191L], [zip#7L, age#8L, sex#9L], Statistics(sizeInBytes=207.9 MiB)
+         +- Project [zip#7L, age#8L, sex#9L, detail#10], Statistics(sizeInBytes=180.2 MiB)
+            +- Relation [patient_id#6L,zip#7L,age#8L,sex#9L,detail#10] parquet, Statistics(sizeInBytes=207.9 MiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- SortAggregate(key=[], functions=[count(1), max(detail#10), count(distinct zip#7L)], output=[patients#192L, zips#193L, last#194])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=996]
+      +- SortAggregate(key=[], functions=[merge_count(1), merge_max(detail#10), partial_count(distinct zip#7L)], output=[count#200L, max#202, count#205L])
+         +- SortAggregate(key=[zip#7L], functions=[merge_count(1), merge_max(detail#10)], output=[zip#7L, count#200L, max#202])
+            +- Sort [zip#7L ASC NULLS FIRST], false, 0
+               +- Exchange hashpartitioning(zip#7L, 8), ENSURE_REQUIREMENTS, [plan_id=991]
+                  +- SortAggregate(key=[zip#7L], functions=[partial_count(1), partial_max(detail#10)], output=[zip#7L, count#200L, max#202])
+                     +- Project [zip#7L, detail#10]
+                        +- Filter (n#191L < 5)
+                           +- Window [count(1) windowspecdefinition(zip#7L, age#8L, sex#9L, specifiedwindowframe(RowFrame, unboundedpreceding$(), unboundedfollowing$())) AS n#191L], [zip#7L, age#8L, sex#9L]
+                              +- Sort [zip#7L ASC NULLS FIRST, age#8L ASC NULLS FIRST, sex#9L ASC NULLS FIRST], false, 0
+                                 +- Exchange hashpartitioning(zip#7L, age#8L, sex#9L, 8), ENSURE_REQUIREMENTS, [plan_id=984]
+                                    +- FileScan parquet [zip#7L,age#8L,sex#9L,detail#10] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_patient], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<zip:bigint,age:bigint,sex:bigint,detail:string>
+

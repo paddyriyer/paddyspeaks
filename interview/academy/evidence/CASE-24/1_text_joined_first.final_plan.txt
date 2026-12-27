@@ -1,0 +1,232 @@
+== Physical Plan ==
+AdaptiveSparkPlan (41)
++- == Final Plan ==
+   ResultQueryStage (24)
+   +- * HashAggregate (23)
+      +- ShuffleQueryStage (22), Statistics(sizeInBytes=256.0 B, rowCount=8)
+         +- Exchange (21)
+            +- * HashAggregate (20)
+               +- * Project (19)
+                  +- * Filter (18)
+                     +- Window (17)
+                        +- WindowGroupLimit (16)
+                           +- * Sort (15)
+                              +- ShuffleQueryStage (14), Statistics(sizeInBytes=454.1 MiB, rowCount=2.40E+5)
+                                 +- Exchange (13)
+                                    +- WindowGroupLimit (12)
+                                       +- * Sort (11)
+                                          +- * Project (10)
+                                             +- * BroadcastHashJoin Inner BuildLeft (9)
+                                                :- BroadcastQueryStage (5), Statistics(sizeInBytes=64.4 MiB, rowCount=1.00E+6)
+                                                :  +- BroadcastExchange (4)
+                                                :     +- * Filter (3)
+                                                :        +- * ColumnarToRow (2)
+                                                :           +- Scan parquet  (1)
+                                                +- * Filter (8)
+                                                   +- * ColumnarToRow (7)
+                                                      +- Scan parquet  (6)
++- == Initial Plan ==
+   HashAggregate (40)
+   +- Exchange (39)
+      +- HashAggregate (38)
+         +- Project (37)
+            +- Filter (36)
+               +- Window (35)
+                  +- WindowGroupLimit (34)
+                     +- Sort (33)
+                        +- Exchange (32)
+                           +- WindowGroupLimit (31)
+                              +- Sort (30)
+                                 +- Project (29)
+                                    +- BroadcastHashJoin Inner BuildLeft (28)
+                                       :- BroadcastExchange (26)
+                                       :  +- Filter (25)
+                                       :     +- Scan parquet  (1)
+                                       +- Filter (27)
+                                          +- Scan parquet  (6)
+
+
+(1) Scan parquet 
+Output [3]: [q#10L, chunk_id#11L, score#12L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_search_hit]
+PushedFilters: [IsNotNull(chunk_id)]
+ReadSchema: struct<q:bigint,chunk_id:bigint,score:bigint>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [3]: [q#10L, chunk_id#11L, score#12L]
+
+(3) Filter [codegen id : 1]
+Input [3]: [q#10L, chunk_id#11L, score#12L]
+Condition : isnotnull(chunk_id#11L)
+
+(4) BroadcastExchange
+Input [3]: [q#10L, chunk_id#11L, score#12L]
+Arguments: HashedRelationBroadcastMode(List(input[1, bigint, false]),false), [plan_id=1106]
+
+(5) BroadcastQueryStage
+Output [3]: [q#10L, chunk_id#11L, score#12L]
+Arguments: 0
+
+(6) Scan parquet 
+Output [2]: [chunk_id#4L, body#5]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_chunk]
+PushedFilters: [IsNotNull(chunk_id)]
+ReadSchema: struct<chunk_id:bigint,body:string>
+
+(7) ColumnarToRow
+Input [2]: [chunk_id#4L, body#5]
+
+(8) Filter
+Input [2]: [chunk_id#4L, body#5]
+Condition : isnotnull(chunk_id#4L)
+
+(9) BroadcastHashJoin [codegen id : 2]
+Left keys [1]: [chunk_id#11L]
+Right keys [1]: [chunk_id#4L]
+Join type: Inner
+Join condition: None
+
+(10) Project [codegen id : 2]
+Output [3]: [body#5, q#10L, score#12L]
+Input [5]: [q#10L, chunk_id#11L, score#12L, chunk_id#4L, body#5]
+
+(11) Sort [codegen id : 2]
+Input [3]: [body#5, q#10L, score#12L]
+Arguments: [q#10L ASC NULLS FIRST, score#12L DESC NULLS LAST], false, 0
+
+(12) WindowGroupLimit
+Input [3]: [body#5, q#10L, score#12L]
+Arguments: [q#10L], [score#12L DESC NULLS LAST], row_number(), 3, Partial
+
+(13) Exchange
+Input [3]: [body#5, q#10L, score#12L]
+Arguments: hashpartitioning(q#10L, 8), ENSURE_REQUIREMENTS, [plan_id=1219]
+
+(14) ShuffleQueryStage
+Output [3]: [body#5, q#10L, score#12L]
+Arguments: 1
+
+(15) Sort [codegen id : 3]
+Input [3]: [body#5, q#10L, score#12L]
+Arguments: [q#10L ASC NULLS FIRST, score#12L DESC NULLS LAST], false, 0
+
+(16) WindowGroupLimit
+Input [3]: [body#5, q#10L, score#12L]
+Arguments: [q#10L], [score#12L DESC NULLS LAST], row_number(), 3, Final
+
+(17) Window
+Input [3]: [body#5, q#10L, score#12L]
+Arguments: [row_number() windowspecdefinition(q#10L, score#12L DESC NULLS LAST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#79], [q#10L], [score#12L DESC NULLS LAST]
+
+(18) Filter [codegen id : 4]
+Input [4]: [body#5, q#10L, score#12L, rn#79]
+Condition : (rn#79 <= 3)
+
+(19) Project [codegen id : 4]
+Output [1]: [body#5]
+Input [4]: [body#5, q#10L, score#12L, rn#79]
+
+(20) HashAggregate [codegen id : 4]
+Input [1]: [body#5]
+Keys: []
+Functions [3]: [partial_count(1), partial_sum(length(body#5)), partial_sum(crc32(cast(body#5 as binary)))]
+Aggregate Attributes [3]: [count#87L, sum#88L, sum#89L]
+Results [3]: [count#90L, sum#91L, sum#92L]
+
+(21) Exchange
+Input [3]: [count#90L, sum#91L, sum#92L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1285]
+
+(22) ShuffleQueryStage
+Output [3]: [count#90L, sum#91L, sum#92L]
+Arguments: 2
+
+(23) HashAggregate [codegen id : 5]
+Input [3]: [count#90L, sum#91L, sum#92L]
+Keys: []
+Functions [3]: [count(1), sum(length(body#5)), sum(crc32(cast(body#5 as binary)))]
+Aggregate Attributes [3]: [count(1)#84L, sum(length(body#5))#85L, sum(crc32(cast(body#5 as binary)))#86L]
+Results [3]: [count(1)#84L AS n#80L, sum(length(body#5))#85L AS chars#81L, sum(crc32(cast(body#5 as binary)))#86L AS crc#82L]
+
+(24) ResultQueryStage
+Output [3]: [n#80L, chars#81L, crc#82L]
+Arguments: 3
+
+(25) Filter
+Input [3]: [q#10L, chunk_id#11L, score#12L]
+Condition : isnotnull(chunk_id#11L)
+
+(26) BroadcastExchange
+Input [3]: [q#10L, chunk_id#11L, score#12L]
+Arguments: HashedRelationBroadcastMode(List(input[1, bigint, false]),false), [plan_id=1052]
+
+(27) Filter
+Input [2]: [chunk_id#4L, body#5]
+Condition : isnotnull(chunk_id#4L)
+
+(28) BroadcastHashJoin
+Left keys [1]: [chunk_id#11L]
+Right keys [1]: [chunk_id#4L]
+Join type: Inner
+Join condition: None
+
+(29) Project
+Output [3]: [body#5, q#10L, score#12L]
+Input [5]: [q#10L, chunk_id#11L, score#12L, chunk_id#4L, body#5]
+
+(30) Sort
+Input [3]: [body#5, q#10L, score#12L]
+Arguments: [q#10L ASC NULLS FIRST, score#12L DESC NULLS LAST], false, 0
+
+(31) WindowGroupLimit
+Input [3]: [body#5, q#10L, score#12L]
+Arguments: [q#10L], [score#12L DESC NULLS LAST], row_number(), 3, Partial
+
+(32) Exchange
+Input [3]: [body#5, q#10L, score#12L]
+Arguments: hashpartitioning(q#10L, 8), ENSURE_REQUIREMENTS, [plan_id=1059]
+
+(33) Sort
+Input [3]: [body#5, q#10L, score#12L]
+Arguments: [q#10L ASC NULLS FIRST, score#12L DESC NULLS LAST], false, 0
+
+(34) WindowGroupLimit
+Input [3]: [body#5, q#10L, score#12L]
+Arguments: [q#10L], [score#12L DESC NULLS LAST], row_number(), 3, Final
+
+(35) Window
+Input [3]: [body#5, q#10L, score#12L]
+Arguments: [row_number() windowspecdefinition(q#10L, score#12L DESC NULLS LAST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#79], [q#10L], [score#12L DESC NULLS LAST]
+
+(36) Filter
+Input [4]: [body#5, q#10L, score#12L, rn#79]
+Condition : (rn#79 <= 3)
+
+(37) Project
+Output [1]: [body#5]
+Input [4]: [body#5, q#10L, score#12L, rn#79]
+
+(38) HashAggregate
+Input [1]: [body#5]
+Keys: []
+Functions [3]: [partial_count(1), partial_sum(length(body#5)), partial_sum(crc32(cast(body#5 as binary)))]
+Aggregate Attributes [3]: [count#87L, sum#88L, sum#89L]
+Results [3]: [count#90L, sum#91L, sum#92L]
+
+(39) Exchange
+Input [3]: [count#90L, sum#91L, sum#92L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1067]
+
+(40) HashAggregate
+Input [3]: [count#90L, sum#91L, sum#92L]
+Keys: []
+Functions [3]: [count(1), sum(length(body#5)), sum(crc32(cast(body#5 as binary)))]
+Aggregate Attributes [3]: [count(1)#84L, sum(length(body#5))#85L, sum(crc32(cast(body#5 as binary)))#86L]
+Results [3]: [count(1)#84L AS n#80L, sum(length(body#5))#85L AS chars#81L, sum(crc32(cast(body#5 as binary)))#86L AS crc#82L]
+
+(41) AdaptiveSparkPlan
+Output [3]: [n#80L, chars#81L, crc#82L]
+Arguments: isFinalPlan=true
+

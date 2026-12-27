@@ -1,0 +1,32 @@
+== Optimized Logical Plan ==
+Aggregate [_groupingexpression#182L], [_groupingexpression#182L AS grp#169L, sum(v#168L) AS area#170L, count(v#168L) AS known#171L], Statistics(sizeInBytes=1407.0 GiB)
++- Project [CASE WHEN ((cast(m#175 as bigint) - _we0#178L) < 60) THEN _we1#179L END AS v#168L, (sensor#4L % 10) AS _groupingexpression#182L], Statistics(sizeInBytes=1055.3 GiB)
+   +- Window [last_value(m#173L, true) windowspecdefinition(sensor#4L, m#175 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS _we0#178L, last_value(temp#174L, true) windowspecdefinition(sensor#4L, m#175 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS _we1#179L], [sensor#4L], [m#175 ASC NULLS FIRST], Statistics(sizeInBytes=2.2 TiB)
+      +- Project [sensor#4L, m#175, m#173L, temp#174L], Statistics(sizeInBytes=1582.9 GiB)
+         +- Join LeftOuter, ((sensor#172L = sensor#4L) AND (m#173L = cast(m#175 as bigint))), Statistics(sizeInBytes=1934.6 GiB)
+            :- Generate explode(org.apache.spark.sql.catalyst.expressions.UnsafeArrayData@9eb37223), false, [m#175], Statistics(sizeInBytes=995.3 KiB)
+            :  +- Aggregate [sensor#4L], [sensor#4L], Statistics(sizeInBytes=995.3 KiB)
+            :     +- Project [sensor#4L], Statistics(sizeInBytes=995.3 KiB)
+            :        +- Relation [sensor#4L,m#5L,temp#6L] parquet, Statistics(sizeInBytes=1990.5 KiB)
+            +- Filter (isnotnull(sensor#172L) AND isnotnull(m#173L)), Statistics(sizeInBytes=1990.5 KiB)
+               +- Relation [sensor#172L,m#173L,temp#174L] parquet, Statistics(sizeInBytes=1990.5 KiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[_groupingexpression#182L], functions=[sum(v#168L), count(v#168L)], output=[grp#169L, area#170L, known#171L])
+   +- Exchange hashpartitioning(_groupingexpression#182L, 8), ENSURE_REQUIREMENTS, [plan_id=1387]
+      +- HashAggregate(keys=[_groupingexpression#182L], functions=[partial_sum(v#168L), partial_count(v#168L)], output=[_groupingexpression#182L, sum#185L, count#186L])
+         +- Project [CASE WHEN ((cast(m#175 as bigint) - _we0#178L) < 60) THEN _we1#179L END AS v#168L, (sensor#4L % 10) AS _groupingexpression#182L]
+            +- Window [last_value(m#173L, true) windowspecdefinition(sensor#4L, m#175 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS _we0#178L, last_value(temp#174L, true) windowspecdefinition(sensor#4L, m#175 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS _we1#179L], [sensor#4L], [m#175 ASC NULLS FIRST]
+               +- Sort [sensor#4L ASC NULLS FIRST, m#175 ASC NULLS FIRST], false, 0
+                  +- Project [sensor#4L, m#175, m#173L, temp#174L]
+                     +- BroadcastHashJoin [sensor#4L, cast(m#175 as bigint)], [sensor#172L, m#173L], LeftOuter, BuildRight, false, false
+                        :- Generate explode(org.apache.spark.sql.catalyst.expressions.UnsafeArrayData@9eb37223), [sensor#4L], false, [m#175]
+                        :  +- HashAggregate(keys=[sensor#4L], functions=[], output=[sensor#4L])
+                        :     +- Exchange hashpartitioning(sensor#4L, 8), ENSURE_REQUIREMENTS, [plan_id=1374]
+                        :        +- HashAggregate(keys=[sensor#4L], functions=[], output=[sensor#4L])
+                        :           +- FileScan parquet [sensor#4L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_sensor_read], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<sensor:bigint>
+                        +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, bigint, false], input[1, bigint, false]),false), [plan_id=1378]
+                           +- Filter (isnotnull(sensor#172L) AND isnotnull(m#173L))
+                              +- FileScan parquet [sensor#172L,m#173L,temp#174L] Batched: true, DataFilters: [isnotnull(sensor#172L), isnotnull(m#173L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_sensor_read], PartitionFilters: [], PushedFilters: [IsNotNull(sensor), IsNotNull(m)], ReadSchema: struct<sensor:bigint,m:bigint,temp:bigint>
+

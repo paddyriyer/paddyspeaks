@@ -1,0 +1,52 @@
+== Physical Plan ==
+AdaptiveSparkPlan (8)
++- HashAggregate (7)
+   +- Exchange (6)
+      +- HashAggregate (5)
+         +- Project (4)
+            +- Generate (3)
+               +- Filter (2)
+                  +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [2]: [cents#6L, legs#7]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_trip]
+PushedFilters: [IsNotNull(legs)]
+ReadSchema: struct<cents:bigint,legs:array<struct<flight:int,km:bigint>>>
+
+(2) Filter
+Input [2]: [cents#6L, legs#7]
+Condition : ((size(legs#7, false) > 0) AND isnotnull(legs#7))
+
+(3) Generate
+Input [2]: [cents#6L, legs#7]
+Arguments: inline(legs#7), [cents#6L, legs#7], false, [flight#183, km#184L]
+
+(4) Project
+Output [4]: [cents#6L, aggregate(legs#7, 0, lambdafunction((lambda a#180L + lambda l#181.km), lambda a#180L, lambda l#181, false), lambdafunction(lambda id#182L, lambda id#182L, false)) AS total#176L, flight#183, km#184L]
+Input [4]: [cents#6L, legs#7, flight#183, km#184L]
+
+(5) HashAggregate
+Input [4]: [cents#6L, total#176L, flight#183, km#184L]
+Keys [1]: [flight#183]
+Functions [2]: [partial_count(1), partial_sum(((cents#6L * km#184L) div total#176L))]
+Aggregate Attributes [2]: [count#186L, sum#187L]
+Results [3]: [flight#183, count#188L, sum#189L]
+
+(6) Exchange
+Input [3]: [flight#183, count#188L, sum#189L]
+Arguments: hashpartitioning(flight#183, 8), ENSURE_REQUIREMENTS, [plan_id=1035]
+
+(7) HashAggregate
+Input [3]: [flight#183, count#188L, sum#189L]
+Keys [1]: [flight#183]
+Functions [2]: [count(1), sum(((cents#6L * km#184L) div total#176L))]
+Aggregate Attributes [2]: [count(1)#179L, sum(((cents#6L * km#184L) div total#176L))#185L]
+Results [3]: [flight#183, count(1)#179L AS legs#177L, sum(((cents#6L * km#184L) div total#176L))#185L AS cents#178L]
+
+(8) AdaptiveSparkPlan
+Output [3]: [flight#183, legs#177L, cents#178L]
+Arguments: isFinalPlan=false
+

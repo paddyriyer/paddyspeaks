@@ -1,0 +1,25 @@
+== Optimized Logical Plan ==
+Aggregate [_groupingexpression#102L], [_groupingexpression#102L AS team#97L, sum(cents#1L) AS cents#98L, min(detail#2) AS d#99], Statistics(sizeInBytes=529.1 TiB)
++- Project [cents#1L, detail#2, coalesce(team#4L, -1) AS _groupingexpression#102L], Statistics(sizeInBytes=529.1 TiB)
+   +- Join LeftOuter, (resource#0L = resource#3L), Statistics(sizeInBytes=721.4 TiB)
+      :- Relation [resource#0L,cents#1L,detail#2] parquet, Statistics(sizeInBytes=396.5 MiB)
+      +- Filter isnotnull(resource#3L), Statistics(sizeInBytes=1863.3 KiB)
+         +- Relation [resource#3L,team#4L] parquet, Statistics(sizeInBytes=1863.3 KiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- SortAggregate(key=[_groupingexpression#102L], functions=[sum(cents#1L), min(detail#2)], output=[team#97L, cents#98L, d#99])
+   +- Sort [_groupingexpression#102L ASC NULLS FIRST], false, 0
+      +- Exchange hashpartitioning(_groupingexpression#102L, 8), ENSURE_REQUIREMENTS, [plan_id=1202]
+         +- SortAggregate(key=[_groupingexpression#102L], functions=[partial_sum(cents#1L), partial_min(detail#2)], output=[_groupingexpression#102L, sum#105L, min#106])
+            +- Sort [_groupingexpression#102L ASC NULLS FIRST], false, 0
+               +- Project [cents#1L, detail#2, coalesce(team#4L, -1) AS _groupingexpression#102L]
+                  +- SortMergeJoin [resource#0L], [resource#3L], LeftOuter
+                     :- Sort [resource#0L ASC NULLS FIRST], false, 0
+                     :  +- Exchange hashpartitioning(resource#0L, 8), ENSURE_REQUIREMENTS, [plan_id=1192]
+                     :     +- FileScan parquet [resource#0L,cents#1L,detail#2] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_bill_line], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<resource:bigint,cents:bigint,detail:string>
+                     +- Sort [resource#3L ASC NULLS FIRST], false, 0
+                        +- Exchange hashpartitioning(resource#3L, 8), ENSURE_REQUIREMENTS, [plan_id=1193]
+                           +- Filter isnotnull(resource#3L)
+                              +- FileScan parquet [resource#3L,team#4L] Batched: true, DataFilters: [isnotnull(resource#3L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_owner], PartitionFilters: [], PushedFilters: [IsNotNull(resource)], ReadSchema: struct<resource:bigint,team:bigint>
+

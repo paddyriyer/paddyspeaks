@@ -1,0 +1,150 @@
+== Physical Plan ==
+AdaptiveSparkPlan (26)
++- == Final Plan ==
+   ResultQueryStage (16)
+   +- * HashAggregate (15)
+      +- AQEShuffleRead (14), coalesced
+         +- ShuffleQueryStage (13), Statistics(sizeInBytes=93.8 KiB, rowCount=3.00E+3)
+            +- Exchange (12)
+               +- * HashAggregate (11)
+                  +- * Project (10)
+                     +- Window (9)
+                        +- * Sort (8)
+                           +- AQEShuffleRead (7), coalesced
+                              +- ShuffleQueryStage (6), Statistics(sizeInBytes=95.4 MiB, rowCount=2.50E+6)
+                                 +- Exchange (5)
+                                    +- * Generate (4)
+                                       +- * Filter (3)
+                                          +- * ColumnarToRow (2)
+                                             +- Scan parquet  (1)
++- == Initial Plan ==
+   HashAggregate (25)
+   +- Exchange (24)
+      +- HashAggregate (23)
+         +- Project (22)
+            +- Window (21)
+               +- Sort (20)
+                  +- Exchange (19)
+                     +- Generate (18)
+                        +- Filter (17)
+                           +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [3]: [booking_id#5L, cents#6L, legs#7]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_trip]
+PushedFilters: [IsNotNull(legs)]
+ReadSchema: struct<booking_id:bigint,cents:bigint,legs:array<struct<flight:int,km:bigint>>>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [3]: [booking_id#5L, cents#6L, legs#7]
+
+(3) Filter [codegen id : 1]
+Input [3]: [booking_id#5L, cents#6L, legs#7]
+Condition : ((size(legs#7, false) > 0) AND isnotnull(legs#7))
+
+(4) Generate [codegen id : 1]
+Input [3]: [booking_id#5L, cents#6L, legs#7]
+Arguments: inline(legs#7), [booking_id#5L, cents#6L], false, [flight#75, km#76L]
+
+(5) Exchange
+Input [4]: [booking_id#5L, cents#6L, flight#75, km#76L]
+Arguments: hashpartitioning(booking_id#5L, 8), ENSURE_REQUIREMENTS, [plan_id=557]
+
+(6) ShuffleQueryStage
+Output [4]: [booking_id#5L, cents#6L, flight#75, km#76L]
+Arguments: 0
+
+(7) AQEShuffleRead
+Input [4]: [booking_id#5L, cents#6L, flight#75, km#76L]
+Arguments: coalesced
+
+(8) Sort [codegen id : 2]
+Input [4]: [booking_id#5L, cents#6L, flight#75, km#76L]
+Arguments: [booking_id#5L ASC NULLS FIRST], false, 0
+
+(9) Window
+Input [4]: [booking_id#5L, cents#6L, flight#75, km#76L]
+Arguments: [sum(km#76L) windowspecdefinition(booking_id#5L, specifiedwindowframe(RowFrame, unboundedpreceding$(), unboundedfollowing$())) AS total#71L], [booking_id#5L]
+
+(10) Project [codegen id : 3]
+Output [4]: [cents#6L, flight#75, km#76L, total#71L]
+Input [5]: [booking_id#5L, cents#6L, flight#75, km#76L, total#71L]
+
+(11) HashAggregate [codegen id : 3]
+Input [4]: [cents#6L, flight#75, km#76L, total#71L]
+Keys [1]: [flight#75]
+Functions [2]: [partial_count(1), partial_sum(((cents#6L * km#76L) div total#71L))]
+Aggregate Attributes [2]: [count#79L, sum#80L]
+Results [3]: [flight#75, count#81L, sum#82L]
+
+(12) Exchange
+Input [3]: [flight#75, count#81L, sum#82L]
+Arguments: hashpartitioning(flight#75, 8), ENSURE_REQUIREMENTS, [plan_id=619]
+
+(13) ShuffleQueryStage
+Output [3]: [flight#75, count#81L, sum#82L]
+Arguments: 1
+
+(14) AQEShuffleRead
+Input [3]: [flight#75, count#81L, sum#82L]
+Arguments: coalesced
+
+(15) HashAggregate [codegen id : 4]
+Input [3]: [flight#75, count#81L, sum#82L]
+Keys [1]: [flight#75]
+Functions [2]: [count(1), sum(((cents#6L * km#76L) div total#71L))]
+Aggregate Attributes [2]: [count(1)#74L, sum(((cents#6L * km#76L) div total#71L))#78L]
+Results [3]: [flight#75, count(1)#74L AS legs#72L, sum(((cents#6L * km#76L) div total#71L))#78L AS cents#73L]
+
+(16) ResultQueryStage
+Output [3]: [flight#75, legs#72L, cents#73L]
+Arguments: 2
+
+(17) Filter
+Input [3]: [booking_id#5L, cents#6L, legs#7]
+Condition : ((size(legs#7, false) > 0) AND isnotnull(legs#7))
+
+(18) Generate
+Input [3]: [booking_id#5L, cents#6L, legs#7]
+Arguments: inline(legs#7), [booking_id#5L, cents#6L], false, [flight#75, km#76L]
+
+(19) Exchange
+Input [4]: [booking_id#5L, cents#6L, flight#75, km#76L]
+Arguments: hashpartitioning(booking_id#5L, 8), ENSURE_REQUIREMENTS, [plan_id=521]
+
+(20) Sort
+Input [4]: [booking_id#5L, cents#6L, flight#75, km#76L]
+Arguments: [booking_id#5L ASC NULLS FIRST], false, 0
+
+(21) Window
+Input [4]: [booking_id#5L, cents#6L, flight#75, km#76L]
+Arguments: [sum(km#76L) windowspecdefinition(booking_id#5L, specifiedwindowframe(RowFrame, unboundedpreceding$(), unboundedfollowing$())) AS total#71L], [booking_id#5L]
+
+(22) Project
+Output [4]: [cents#6L, flight#75, km#76L, total#71L]
+Input [5]: [booking_id#5L, cents#6L, flight#75, km#76L, total#71L]
+
+(23) HashAggregate
+Input [4]: [cents#6L, flight#75, km#76L, total#71L]
+Keys [1]: [flight#75]
+Functions [2]: [partial_count(1), partial_sum(((cents#6L * km#76L) div total#71L))]
+Aggregate Attributes [2]: [count#79L, sum#80L]
+Results [3]: [flight#75, count#81L, sum#82L]
+
+(24) Exchange
+Input [3]: [flight#75, count#81L, sum#82L]
+Arguments: hashpartitioning(flight#75, 8), ENSURE_REQUIREMENTS, [plan_id=527]
+
+(25) HashAggregate
+Input [3]: [flight#75, count#81L, sum#82L]
+Keys [1]: [flight#75]
+Functions [2]: [count(1), sum(((cents#6L * km#76L) div total#71L))]
+Aggregate Attributes [2]: [count(1)#74L, sum(((cents#6L * km#76L) div total#71L))#78L]
+Results [3]: [flight#75, count(1)#74L AS legs#72L, sum(((cents#6L * km#76L) div total#71L))#78L AS cents#73L]
+
+(26) AdaptiveSparkPlan
+Output [3]: [flight#75, legs#72L, cents#73L]
+Arguments: isFinalPlan=true
+

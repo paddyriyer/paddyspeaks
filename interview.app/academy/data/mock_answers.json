@@ -504,6 +504,1928 @@
     "hard": "<p>Your own manager wants the report to say \"human error\". Do you sign it?</p>",
     "hard_answer": "<p>No. It isn't false, but it prevents learning. I'd write that a change to a revenue calculation could reach production without any check on the total, and that this was a gap in our system, for which I'm responsible. I'd explain privately why this protects the company better.</p>"
    }
+  ],
+  "MOCK-06": [
+   {
+    "checks": [
+     "<p>A person may enter without leaving, for example by following somebody</p>",
+     "<p>Entries and exits can be missing or repeated</p>",
+     "<p>Asked for the time zone and which building</p>",
+     "<p>Asked what happens at midnight and with night shifts</p>",
+     "<p>Stated how a missing exit is treated</p>"
+    ],
+    "strong": "<p>\"The number is entries minus exits only in a perfect world. I'd pair each entry with the next exit of the same badge, end visits without an exit after an agreed time, and count visits that contain 14:00. Beside the result I'd show how many visits were closed by the rule, because that tells you how far you can trust it. For a fire alarm I wouldn't use this number at all without that share.\"</p>",
+    "revise": [
+     "SQL-08",
+     "SQL-04"
+    ],
+    "probe": "<p>Somebody has an entry on Monday and no exit. Are they still inside on Thursday?</p>",
+    "probe_answer": "<p>Probably not. Agree on a rule, for example \"after 16 hours the visit counts as ended\", and report how many visits needed it.</p>",
+    "hard": "<p>Somebody has two entries in a row. Is one of them wrong?</p>",
+    "hard_answer": "<p>You can't know. An exit may be missing, or the badge was read twice. Two reads within a minute are a repeat. Otherwise, close the first visit at the second entry at the latest, and flag it.</p>"
+   },
+   {
+    "checks": [
+     "<p><code>lead(event_time)</code> and <code>lead(direction)</code> per badge, ordered by time</p>",
+     "<p>A stable second sort key for equal times</p>",
+     "<p>Interval test with a half-open end: start &lt;= t and end &gt; t</p>",
+     "<p>Counted distinct badges, not rows</p>",
+     "<p>Limited open visits</p>"
+    ],
+    "strong": "<p>\"First a CTE with the next event per badge. I keep rows where the direction is 'in'. The end is the next event's time if there is one, limited to start plus 16 hours. Then I count distinct badges with start &lt;= 14:00 and end &gt; 14:00. For all hours, I join the same intervals to a table of hours. That's 24 rows, so a nested loop join is fine.\"</p>",
+    "revise": [
+     "SQL-04",
+     "SQL-08",
+     "CASE-23"
+    ],
+    "probe": "<p>Why <code>&gt;</code> and not <code>&gt;=</code> at the end of the visit?</p>",
+    "probe_answer": "<p>Somebody who leaves at exactly 14:00 isn't inside any more. Half-open intervals also ensure that two visits which touch are never both counted.</p>",
+    "hard": "<p>Now for every hour of the day, not only 14:00.</p>",
+    "hard_answer": "<p>Join the visits to a small table of 24 hours with the same interval test. Or turn visits into +1 and −1 events and add them up over time. The second is better for every minute or many days.</p>"
+   },
+   {
+    "checks": [
+     "<p>As-of join or window to find the last price at or before the sale</p>",
+     "<p>Exactly one price per sale, also with equal times</p>",
+     "<p>Kept sales without a price and reported them</p>",
+     "<p>Didn't multiply sales by all earlier prices</p>",
+     "<p>Named a rule for equal times, such as the higher id</p>"
+    ],
+    "strong": "<p>\"I'd first ask if the sale has the price that was actually paid, since that's the truth. If not: an as-of join, with the price table made unique per product and time beforehand. A left join, so that sales without a price stay visible, with their own count. And I check that the row count and sum of quantity are unchanged.\"</p>",
+    "revise": [
+     "SQL-10",
+     "SQL-05"
+    ],
+    "probe": "<p>Your join finds two prices for one sale. How would you notice, without knowing the data?</p>",
+    "probe_answer": "<p>Compare the number of rows and the quantity before and after the join. Both must be the same.</p>",
+    "hard": "<p>A price is corrected afterwards: from yesterday, 9.90 was really 8.90. Does your revenue change?</p>",
+    "hard_answer": "<p>With this table, yes, for all days since. If the receipt was printed with 9.90, that's wrong. Store the price paid in the sale. The price table then only explains it.</p>"
+   },
+   {
+    "checks": [
+     "<p>Late events arrive after the day was calculated</p>",
+     "<p>Selects by arrival time and recalculates the affected event days</p>",
+     "<p>Overwrites whole days, so a repeat changes nothing</p>",
+     "<p>Measured how late events are, with a distribution</p>",
+     "<p>Published when a day counts as final</p>"
+    ],
+    "strong": "<p>\"The event's day and the day it arrived are different things. I select what arrived since the last run, collect the event days it touches, and calculate those days completely again. For each day I store when it was last calculated. The dashboard shows the last days as provisional, for as long as the measured delay suggests.\"</p>",
+    "revise": [
+     "SQL-19",
+     "DE-16"
+    ],
+    "probe": "<p>Why not simply calculate the last seven days again, each night?</p>",
+    "probe_answer": "<p>That's often a good solution: simple and robust. It costs more, and misses what arrives after eight days. Combine it with a monthly comparison.</p>",
+    "hard": "<p>An event arrives 40 days late, for a month that's closed. Now?</p>",
+    "hard_answer": "<p>The closed month stays. The event is booked in the current month, or listed as a correction. That's a decision for finance, and the pipeline must make such cases visible.</p>"
+   },
+   {
+    "checks": [
+     "<p>The function on the column can prevent partition pruning</p>",
+     "<p>Looks at partitions and bytes read in the plan</p>",
+     "<p>Rewrites it as a range on the plain column</p>",
+     "<p>Remembers visits that began the day before</p>",
+     "<p>Doesn't start with a larger cluster</p>"
+    ],
+    "strong": "<p>\"I look at how many partitions were read. If it's 60 and not 1, the function in the filter is the cause. I write <code>event_time &gt;= day − 16 hours and event_time &lt; day + 1</code>, with the 16 hours from our rule, so that the result stays the same. I prove it with bytes read before and after, and by comparing the results.\"</p>",
+    "revise": [
+     "SP-03",
+     "SQL-12",
+     "DE-01"
+    ],
+    "probe": "<p>You rewrite the filter to that one day. The result changes. Why?</p>",
+    "probe_answer": "<p>Somebody who came at 22:00 the evening before is missing now. Their entry lies outside the range. Read back by the longest allowed visit and filter on 14:00 afterwards.</p>",
+    "hard": "<p>The plan now shows one partition, and it's still slow. What next?</p>",
+    "hard_answer": "<p>A month has 100 million rows and all are read. If the files are sorted by time, statistics can skip most of them. Then look at the window: the sort is per badge, and one test badge may have millions of rows.</p>"
+   }
+  ],
+  "MOCK-07": [
+   {
+    "checks": [
+     "<p><code>row_number()</code> per question, by score descending</p>",
+     "<p>A second sort key for equal scores</p>",
+     "<p>Filter on the rank outside the window</p>",
+     "<p>Joined the text, without losing hits</p>",
+     "<p>Said what happens with fewer than three hits</p>"
+    ],
+    "strong": "<p>\"I number hits per question by score descending, then by doc, so that the same run gives the same result. I keep numbers 1 to 3, and only then join the text. The result is the same as joining first, and the wide column is carried by 60,000 rows and not by a million.\"</p>",
+    "revise": [
+     "SQL-05",
+     "PY-07",
+     "CASE-24"
+    ],
+    "probe": "<p>Would <code>rank()</code> be right as well?</p>",
+    "probe_answer": "<p>Only if you want all hits with an equal score. With <code>rank()</code>, ties can give four or more rows. With <code>row_number()</code>, there are at most three.</p>",
+    "hard": "<p>Where do you join the text: before ranking or after?</p>",
+    "hard_answer": "<p>After. Before, the text travels through the shuffle and the sort for every hit, though nearly all are thrown away.</p>"
+   },
+   {
+    "checks": [
+     "<p>The wide text column went through the shuffle for all hits</p>",
+     "<p>Late: only ids and scores are shuffled</p>",
+     "<p>The document table is read completely in both cases</p>",
+     "<p>Said that the optimiser doesn't make this change by itself</p>",
+     "<p>Mentioned when reading could shrink too</p>"
+    ],
+    "strong": "<p>\"The window needs all hits of a question in one place, so everything that's attached to a hit moves with it. If I attach 2,000 characters first, that's what I pay for. The read volume stays, because I scan the document table for the final join in both cases. If it could be looked up by key, that would shrink too.\"</p>",
+    "revise": [
+     "DE-04",
+     "CASE-24",
+     "DE-02"
+    ],
+    "probe": "<p>Spark removes unused columns by itself. Why not here?</p>",
+    "probe_answer": "<p>The text <em>is</em> used, at the end. Dropping it before the window and fetching it again would mean changing the order of join and window, and Spark doesn't do that.</p>",
+    "hard": "<p>Would a broadcast of the document table solve it?</p>",
+    "hard_answer": "<p>It saves the shuffle of the join and not that of the window. The text would still be attached to a million rows before they're sorted. The order of the steps matters more here than the join strategy.</p>"
+   },
+   {
+    "checks": [
+     "<p>Knows that UNION removes duplicates over all columns</p>",
+     "<p>Proposes UNION ALL</p>",
+     "<p>Checks whether duplicates exist before changing it</p>",
+     "<p>Distinguishes duplicates within a channel and between channels</p>",
+     "<p>Says that UNION may already have lost real sales</p>"
+    ],
+    "strong": "<p>\"I count both versions first. If they're equal, I switch to <code>UNION ALL</code> and add a test on the key. If they aren't, the difference is a finding: either repeats that belong removed at the source, or real sales that the view has been deleting. I show it to the owner before I change the number.\"</p>",
+    "revise": [
+     "CASE-01",
+     "SQL-22",
+     "SQL-03"
+    ],
+    "probe": "<p>The row count is 14 lower with <code>UNION</code> than with <code>UNION ALL</code>. Which is right?</p>",
+    "probe_answer": "<p>Unknown until you look at the 14. If they have a receipt number and it's the same, they're repeats. If there's no number, they may be real sales of equal goods.</p>",
+    "hard": "<p>They're real repeats from the source. Do you keep <code>UNION</code>?</p>",
+    "hard_answer": "<p>No. Remove them where they arise, with a key and a rule. Then <code>UNION ALL</code>. Otherwise the view pays for a comparison of all columns forever, and hides the source's problem.</p>"
+   },
+   {
+    "checks": [
+     "<p>UNION has to compare every column, so every column is read</p>",
+     "<p>UNION ALL lets the optimiser drop unused columns</p>",
+     "<p>Knows columnar storage</p>",
+     "<p>Knows that the final aggregation happens partly before the shuffle</p>",
+     "<p>Can say where it's visible in the plan</p>"
+    ],
+    "strong": "<p>\"To find duplicates, Spark needs all columns, including a long receipt text that nobody uses afterwards. With <code>UNION ALL</code>, only channel, day and amount matter, so only these are read from Parquet. The amounts are then added up within each task, and only a few hundred rows per task are shuffled.\"</p>",
+    "revise": [
+     "DE-10",
+     "DE-02",
+     "CASE-01"
+    ],
+    "probe": "<p>Where in the plan do you see it?</p>",
+    "probe_answer": "<p>In the scan's <code>ReadSchema</code>: all columns in one, only the needed ones in the other. And a <code>HashAggregate</code> with all columns as keys in the first.</p>",
+    "hard": "<p>Someone adds <code>select *</code> around the view. What changes?</p>",
+    "hard_answer": "<p>If all columns are really returned, both have to read them. The gain in reading disappears. The one in the shuffle stays.</p>"
+   },
+   {
+    "checks": [
+     "<p>Takes readability seriously</p>",
+     "<p>Asks how often it runs and how the data will grow</p>",
+     "<p>Separates speed from correctness</p>",
+     "<p>Proposes a compromise, such as a named CTE and a comment</p>",
+     "<p>Doesn't make it a matter of pride</p>"
+    ],
+    "strong": "<p>\"I'd ask two questions: how often does it run, and what happens at ten times the data? If the answer is 'monthly' and 'nothing', I take the readable one. If it runs every five minutes, 2 seconds matter. And if a silent assumption is in there, I want it as a test. I'd rather have a simple query with a test than a clever one with a comment.\"</p>",
+    "revise": [
+     "SQL-06",
+     "PY-05",
+     "SQL-25"
+    ],
+    "probe": "<p>It runs once a month. Do you still insist?</p>",
+    "probe_answer": "<p>No. If both are right, readability wins for a monthly query of 2 seconds. I'd note at which size it should be reconsidered.</p>",
+    "hard": "<p>Their version is only right as long as a column has no NULLs. They say: \"It never has any.\"</p>",
+    "hard_answer": "<p>Then it's about correctness and not taste. I'd ask for a test or a constraint that guarantees it. With that, their version is fine.</p>"
+   }
+  ],
+  "MOCK-08": [
+   {
+    "checks": [
+     "<p>Asked what counts as a member: contract, or visits as well</p>",
+     "<p>Asked about pauses, family contracts and trial memberships</p>",
+     "<p>Named the grain in one sentence per fact</p>",
+     "<p>Separated contracts, visits and bookings</p>",
+     "<p>Asked what \"worth it\" means</p>"
+    ],
+    "strong": "<p>\"I'd have three facts: one row per contract and month end, one row per visit, one row per booking of a course place. A member is a person with a valid contract on that day; paused is a status of its own. 'Worth it' I'd first translate: cost of the course against bookings, attendance, and whether participants stay longer.\"</p>",
+    "revise": [
+     "DM-02",
+     "DM-04",
+     "CASE-02"
+    ],
+    "probe": "<p>A family contract covers four people. One member or four?</p>",
+    "probe_answer": "<p>Both numbers are needed: one contract, four people. So a contract and a person are different things in the model, with a bridge between them.</p>",
+    "hard": "<p>Somebody pauses for three months and pays nothing. Are they a member?</p>",
+    "hard_answer": "<p>That's a business rule. I'd store the pause as a status with dates and report \"active\", \"paused\" and \"total\" separately. Then nobody has to argue about one hidden definition.</p>"
+   },
+   {
+    "checks": [
+     "<p>Type 2 history of the contract with half-open dates</p>",
+     "<p>Periodic snapshot per month end</p>",
+     "<p>Members can't be added over months</p>",
+     "<p>New, cancelled and changed as movements</p>",
+     "<p>Conformed dimensions for gym, person and date</p>"
+    ],
+    "strong": "<p>\"The history of contracts is the truth: one row per version, from and to. From this I derive the monthly snapshot for reports, and the movements: new, cancelled, upgraded, moved. The snapshot plus movements must equal the next snapshot, and that's my test.\"</p>",
+    "revise": [
+     "DM-12",
+     "DM-07",
+     "CASE-16",
+     "CASE-23"
+    ],
+    "probe": "<p>Management wants \"average number of members in 2026\". How do you calculate it?</p>",
+    "probe_answer": "<p>The average of the month ends (or days), first added over gyms for each date and then averaged over dates. Never the sum over months.</p>",
+    "hard": "<p>Someone switches from gym A to gym B with the same contract. Did A lose a member?</p>",
+    "hard_answer": "<p>For gym A yes, for the chain no. Movements between gyms need their own type, \"moved\", which adds up to 0 for the chain.</p>"
+   },
+   {
+    "checks": [
+     "<p>Recognises that a fact only contains events</p>",
+     "<p>Starts from members with a valid contract, then an anti join</p>",
+     "<p>Factless fact for courses offered with capacity</p>",
+     "<p><code>not exists</code> and not <code>not in</code> with NULLs</p>",
+     "<p>Thought about members who joined less than 30 days ago</p>"
+    ],
+    "strong": "<p>\"What didn't happen needs a list of what <em>could</em> have happened. For members, it's the contracts valid in these 30 days. For courses, a fact of its own with one row per scheduled course and its capacity. Then I compare it with visits and bookings through an anti join. New members are left out until they've had 30 days.\"</p>",
+    "revise": [
+     "DM-04",
+     "SQL-02",
+     "SQL-22"
+    ],
+    "probe": "<p>Why is <code>count(visits) = 0</code> with an inner join always empty?</p>",
+    "probe_answer": "<p>The inner join only leaves members with at least one visit. You need a left join from the members, or <code>not exists</code>.</p>",
+    "hard": "<p>A course was cancelled. Does it count as a course without bookings?</p>",
+    "hard_answer": "<p>No. The offer needs a status and time. Utilisation divides by places in courses that took place. Cancelled ones are a number of their own.</p>"
+   },
+   {
+    "checks": [
+     "<p>Aggregates bookings to the course first</p>",
+     "<p>Doesn't add up capacity once per booking</p>",
+     "<p>Left join, so that empty courses count</p>",
+     "<p>Ratio of the sums and not the average of the ratios</p>",
+     "<p>Excludes cancelled bookings</p>"
+    ],
+    "strong": "<p>\"First bookings per course, only confirmed ones. Then a left join from the courses, with coalesce to 0. Then per type: sum of bookings by sum of capacity. If capacity can be 0, <code>nullif</code> prevents an error. I check that the sum of capacity equals the sum in the course table.\"</p>",
+    "revise": [
+     "SQL-03",
+     "DM-12",
+     "DM-15"
+    ],
+    "probe": "<p>You join and calculate <code>count(*) / sum(capacity)</code>. What comes out?</p>",
+    "probe_answer": "<p>Capacity is repeated for each booking. With 10 of 20 places booked, it's 10 / 200, so 5% instead of 50%.</p>",
+    "hard": "<p>Average of the utilisation per course, or total bookings by total places. Which do you show?</p>",
+    "hard_answer": "<p>For \"how full are our rooms\", total by total. The average treats a course with 5 places like one with 50. State which it is.</p>"
+   },
+   {
+    "checks": [
+     "<p>Distinguishes correlation from cause</p>",
+     "<p>Names another explanation: motivated people book courses</p>",
+     "<p>Notices that those who stay longer have more time to book</p>",
+     "<p>Proposes a test with two groups</p>",
+     "<p>Stays constructive and polite</p>"
+    ],
+    "strong": "<p>\"The number is right, and the conclusion isn't yet. Whoever stays for two years has had more chances to book a course, and motivated people do both. I'd suggest offering it in 100 randomly chosen gyms. If you're right, we'll have proof and an amount for the other 100. If not, we've saved half of the money.\"</p>",
+    "revise": [
+     "SQL-09",
+     "BI-01",
+     "CASE-11"
+    ],
+    "probe": "<p>How would you do the comparison better with existing data only?</p>",
+    "probe_answer": "<p>Compare people who booked a course in their <em>first month</em> with those who didn't, from the same gym, age group and start month. That removes the time effect, but not motivation.</p>",
+    "hard": "<p>They want to start tomorrow and not wait for a test.</p>",
+    "hard_answer": "<p>Then start in half of the gyms, chosen by chance. It costs nothing more, starts tomorrow, and gives an answer in three months.</p>"
+   }
+  ],
+  "MOCK-09": [
+   {
+    "checks": [
+     "<p>One row per car and day as a periodic snapshot</p>",
+     "<p>Rental, car assignment and invoice kept apart</p>",
+     "<p>Explained how a rental's price is spread over days</p>",
+     "<p>Asked if cars in repair belong in the denominator</p>",
+     "<p>Named states of a car: rented, free, in repair, being moved</p>"
+    ],
+    "strong": "<p>\"The grain is one car on one calendar day, with exactly one main state. Revenue is spread over the rental days in whole cents and the remainder goes to the first days. Rental, car assignment and invoice line are their own facts. The rule for a day with two states, such as returned in the morning and rented in the afternoon, is agreed and written down.\"</p>",
+    "revise": [
+     "DM-02",
+     "DM-12",
+     "CASE-19"
+    ],
+    "probe": "<p>Why not one row per rental with start and end?</p>",
+    "probe_answer": "<p>That stays as the source. But utilisation asks about days on which a car was <em>not</em> rented, and those are in no rental. The car-day table has them.</p>",
+    "hard": "<p>30,000 cars × 365 days × 10 years are 110 million rows. Is that too much?</p>",
+    "hard_answer": "<p>No, that's small. And it compresses well, because the state seldom changes. If it were a problem, I'd store intervals and create days only for the report.</p>"
+   },
+   {
+    "checks": [
+     "<p>Own key for the car, not the number plate</p>",
+     "<p>Type 2 for station and category</p>",
+     "<p>Type 1 or its own history for the plate, with a reason</p>",
+     "<p>Half-open dates</p>",
+     "<p>Facts carry the version valid on the day</p>"
+    ],
+    "strong": "<p>\"Each car has a durable key that never changes, and each version has its own. The fact stores both. Station and category are Type 2, because reports by station need the past. Number plates have a small history of their own, since fines arrive with a plate and a date, and must find the right car.\"</p>",
+    "revise": [
+     "DM-07",
+     "DM-08",
+     "SQL-11"
+    ],
+    "probe": "<p>The number plate was given to another car later. What happens if it was your key?</p>",
+    "probe_answer": "<p>Two cars become one. Fines, repairs and revenue get mixed up. Business keys that are reused need a period, or a key of your own.</p>",
+    "hard": "<p>Management wants to see 2025 by <em>today's</em> categories.</p>",
+    "hard_answer": "<p>Keep the durable car key in the fact as well. Then join by version for \"as it was\", or by the durable key with the current row for \"today's view\". No recalculation is needed.</p>"
+   },
+   {
+    "checks": [
+     "<p>Events of their own with two dates</p>",
+     "<p>Doesn't change the closed month's revenue</p>",
+     "<p>Links them to rental and driver through the plate and time</p>",
+     "<p>Distinguishes estimate and final cost</p>",
+     "<p>Explains reports \"as known then\" and \"as known now\"</p>"
+    ],
+    "strong": "<p>\"Each cost has the date it belongs to and the date we learned of it. Accounting uses the second, so a closed month stays closed. Analysis of a rental uses the first. For damages I post an estimate at once and the difference later. So both questions, 'what did we report?' and 'what did it cost?', can be answered from the same table.\"</p>",
+    "revise": [
+     "DM-14",
+     "DM-09",
+     "CASE-06"
+    ],
+    "probe": "<p>Two people drove the car on the day of the fine. How do you find the right one?</p>",
+    "probe_answer": "<p>The assignment has times and not only days. Join the fine's time to the interval. If the time is missing, it isn't assigned automatically.</p>",
+    "hard": "<p>The controller wants profit per rental. When is it final?</p>",
+    "hard_answer": "<p>Never entirely, but nearly after some time. Show profit by <em>age</em> of the rental, and mark those under 90 days as provisional.</p>"
+   },
+   {
+    "checks": [
+     "<p>Car-days rented divided by car-days available</p>",
+     "<p>Grouped by the station of the day, not today's</p>",
+     "<p>Denominator excludes or includes repair, as agreed</p>",
+     "<p>Test: cars × days equals the number of rows</p>",
+     "<p>Doesn't average percentages over stations</p>"
+    ],
+    "strong": "<p>\"<code>sum(rented) / sum(available)</code>, grouped by station and month of the day. The table already has one row per car and day, so there's no join that could multiply. Tests: each car exactly once per day between purchase and sale; the states add up to 1; and monthly revenue equals the invoices, except for a list of explained differences.\"</p>",
+    "revise": [
+     "DM-15",
+     "SQL-07",
+     "DM-12"
+    ],
+    "probe": "<p>A station closed on 10 March. What does your query show for March?</p>",
+    "probe_answer": "<p>Only its days until the 10th are in the numerator and denominator, so the percentage is fair. The number of car-days shows that it's a short month.</p>",
+    "hard": "<p>Two cars are missing on one day in the table. Who notices?</p>",
+    "hard_answer": "<p>The test does: for each day, the number of rows must equal the number of cars owned on that day, according to the purchase and sale dates. Without it, utilisation would look a little better.</p>"
+   },
+   {
+    "checks": [
+     "<p>Same name and type, so no schema check fails</p>",
+     "<p>Checks the content: share of ends in the future, or distribution</p>",
+     "<p>Stops publishing and keeps the last good state</p>",
+     "<p>Repairs from the raw data</p>",
+     "<p>A contract with the source and a person responsible</p>"
+    ],
+    "strong": "<p>\"A schema test doesn't see this, because the meaning changed and not the form. So I have a few checks on content: ends in the future, durations of 0, share of missing values against last week. When one of them fails, the new day isn't published. Then I restore from raw data as far as possible, name the period affected, and agree on a contract: changes of meaning get a new field name.\"</p>",
+    "revise": [
+     "PY-20",
+     "DE-19",
+     "DE-20"
+    ],
+    "probe": "<p>Which simple rule would have raised the alarm on the first day?</p>",
+    "probe_answer": "<p>\"Returned\" rentals with an end in the future: normally 0. Or: share of ends on full hours, which rises suddenly.</p>",
+    "hard": "<p>The source team says they can't restore the old field. Now?</p>",
+    "hard_answer": "<p>Look for another witness: mileage at the return, parking barrier, the next rental of the car. Mark affected days as estimated. And write down since when.</p>"
+   }
+  ],
+  "MOCK-10": [
+   {
+    "checks": [
+     "<p>Reads line by line with <code>csv</code> and doesn't load it all</p>",
+     "<p>Uses a dict with totals per customer</p>",
+     "<p>Converts amounts to integer cents or Decimal</p>",
+     "<p>Separates reading, checking and adding</p>",
+     "<p>Named the number of customers as the memory limit</p>"
+    ],
+    "strong": "<p>\"A generator yields one checked row at a time. A second function adds up in a dict. So I can test both without a file. Memory depends on the number of customers and not on the number of rows. Amounts become integer cents immediately, because 0.1 + 0.2 as a float isn't 0.3.\"</p>",
+    "revise": [
+     "PY-04",
+     "PY-06",
+     "PY-09"
+    ],
+    "probe": "<p>Why not <code>line.split(\",\")</code>?</p>",
+    "probe_answer": "<p>A name such as \"Smith, Ann\" contains a comma in quotes. And a quoted field can contain a line break. The <code>csv</code> module knows both.</p>",
+    "hard": "<p>There are 500 million different customers. The dict no longer fits.</p>",
+    "hard_answer": "<p>Divide by a hash of the customer into, say, 64 files, then process each alone. Or give the job to a database or DuckDB, which can write to disk. I'd do the second at work.</p>"
+   },
+   {
+    "checks": [
+     "<p>Doesn't stop at the first bad row and doesn't skip silently</p>",
+     "<p>Collects rejected rows with line number and reason</p>",
+     "<p>Decides on \"12,50\" by an agreed format and doesn't guess</p>",
+     "<p>Limit on the share of rejected rows</p>",
+     "<p>Uses the total line as a check</p>"
+    ],
+    "strong": "<p>\"Each row is either accepted or lands in a list with number and reason. At the end I compare accepted plus rejected with the number of lines read, and the sum with the control line. Above the limit, the function fails and nothing is written. An unknown number format is a rejection and never an attempt.\"</p>",
+    "revise": [
+     "PY-06",
+     "PY-12",
+     "DE-19"
+    ],
+    "probe": "<p>Is \"1,234\" one thousand two hundred, or one point two three four?</p>",
+    "probe_answer": "<p>You can't know from the value. The format is agreed for each source. A function that tries both will at some point be wrong by a factor of 1,000.</p>",
+    "hard": "<p>0.5% of the rows are rejected. Do you publish the result?</p>",
+    "hard_answer": "<p>It depends on the agreed limit, and on <em>which</em> rows. 0.5% of the rows can be 30% of the amount. So measure both, and also compare the sum with the total line.</p>"
+   },
+   {
+    "checks": [
+     "<p>Half a file can be read as if it were complete</p>",
+     "<p>Writes to a temporary file on the same disk, then renames</p>",
+     "<p>Flushes to disk before renaming</p>",
+     "<p>Knows that rename replaces the old one in one step</p>",
+     "<p>Mentions a marker or manifest for several files</p>"
+    ],
+    "strong": "<p>\"I write to <code>result.tmp</code> in the same folder, flush, and <code>os.replace</code> it onto the final name. A reader sees either the old complete file or the new complete one. If the job is started again after the crash, it writes the temporary file from the beginning. With several files, I add a manifest as the last step.\"</p>",
+    "revise": [
+     "PY-10",
+     "PY-18"
+    ],
+    "probe": "<p>Why on the same disk?</p>",
+    "probe_answer": "<p><code>os.replace</code> is only a single step within one file system. Between two, it would be a copy, and that can be interrupted.</p>",
+    "hard": "<p>The target is object storage, which has no rename. Now?</p>",
+    "hard_answer": "<p>A single object appears only when the upload is complete. With several files, write all under a new path, and then a small manifest or a table commit that points to them. Readers follow only the pointer.</p>"
+   },
+   {
+    "checks": [
+     "<p>Lets the database add up</p>",
+     "<p>Parameters, no text put together</p>",
+     "<p>Mentions cursor memory when fetching all rows</p>",
+     "<p>Equal treatment of NULL in both versions</p>",
+     "<p>Compares both results as a test</p>"
+    ],
+    "strong": "<p>\"<code>select customer, sum(amount_cents) from payment where paid_at &gt;= %s and paid_at &lt; %s group by customer</code>. The database reads the rows anyway, so only a few results travel. The Python version stays as a test with 50 rows, where I know the answer by heart.\"</p>",
+    "revise": [
+     "PY-22",
+     "SQL-02",
+     "PY-23"
+    ],
+    "probe": "<p>When would you still fetch the rows?</p>",
+    "probe_answer": "<p>When the logic can't be expressed sensibly in SQL, such as a model or a complicated text rule. Then in blocks, with a server-side cursor.</p>",
+    "hard": "<p>The database is the shop's live system. Your query runs for ten minutes at noon.</p>",
+    "hard_answer": "<p>Don't. Use a copy, a read replica, or run it at night in portions by key. Long queries on a live system also hold old row versions and slow down cleaning up.</p>"
+   },
+   {
+    "checks": [
+     "<p>Tests behaviour and not implementation</p>",
+     "<p>Chooses the dangerous cases: bad row, repeat, crash, empty file</p>",
+     "<p>Injects clock and paths</p>",
+     "<p>One example calculated by hand</p>",
+     "<p>Knows what coverage doesn't say</p>"
+    ],
+    "strong": "<p>\"Five tests. A small file with a sum I calculated by hand. One with each kind of broken row, and I check the reasons. An empty file. The same file twice, with the same result. And an interruption in the middle, after which the old result is still there. I'd rather have these five than thirty that check getters.\"</p>",
+    "revise": [
+     "PY-15",
+     "PY-14",
+     "PY-25"
+    ],
+    "probe": "<p>Your tests cover 100% of the lines. What may still be wrong?</p>",
+    "probe_answer": "<p>Everything you didn't think of: an input type that never appears, a check that's missing, a wrong expected value. Coverage shows what was run and not what was checked.</p>",
+    "hard": "<p>How do you test \"pulling the plug\"?</p>",
+    "hard_answer": "<p>Pass in a write function that raises an error after n rows. Then check that the target still has its old content, and that a second run gives the right result.</p>"
+   }
+  ],
+  "MOCK-11": [
+   {
+    "checks": [
+     "<p>Default values are created once, when the function is defined</p>",
+     "<p><code>seen</code> keeps growing and remembers across calls</p>",
+     "<p><code>run_date</code> stays at the time of the start</p>",
+     "<p>Suggests None and creating inside, or passing it in</p>",
+     "<p>Explains why tests didn't notice</p>"
+    ],
+    "strong": "<p>\"Both defaults are evaluated once at import. The process will have Monday's date for three weeks, and skip rows it saw days ago. I'd ask for <code>seen=None</code> with a new set inside, and for <code>run_date</code> as a required argument from the caller. And one test that calls the function twice.\"</p>",
+    "revise": [
+     "PY-02",
+     "PY-14"
+    ],
+    "probe": "<p>Why are all tests green?</p>",
+    "probe_answer": "<p>Each test process is new and calls the function once. The error needs a second call in the same process.</p>",
+    "hard": "<p>The author says: \"<code>seen</code> was meant to remember.\" What do you suggest?</p>",
+    "hard_answer": "<p>Then make it visible: a class or an object passed in, with a limit on its size, and stored so that it survives a restart. Hidden memory in a default value is neither visible nor safe.</p>"
+   },
+   {
+    "checks": [
+     "<p>Catches everything, also programming errors and a lost connection</p>",
+     "<p>The number of lost rows isn't visible</p>",
+     "<p>The run ends with exit code 0</p>",
+     "<p>Separates expected data errors from system errors</p>",
+     "<p>Rejected rows are stored with a reason</p>"
+    ],
+    "strong": "<p>\"I'd catch only the specific parsing error, around the parsing only, and store the row with its reason. Errors of the database go up: a retry, and then an exit code other than 0. At the end, read = written + rejected is checked. Then a green job means something.\"</p>",
+    "revise": [
+     "PY-24",
+     "PY-06",
+     "PY-11"
+    ],
+    "probe": "<p>The database is down for an hour. What happens to 2 million rows?</p>",
+    "probe_answer": "<p>Each fails, each gives a warning, and the job ends \"successfully\". All rows are lost, and the scheduler is green.</p>",
+    "hard": "<p>The author wants the job to \"never fail at night\". Isn't that reasonable?</p>",
+    "hard_answer": "<p>The aim is: nobody gets up for one broken row. That's solved by quarantine with a limit. But a job that can't write <em>must</em> fail, so that it's repeated.</p>"
+   },
+   {
+    "checks": [
+     "<p>Which steps may be repeated without damage</p>",
+     "<p>The three tables can be in different states</p>",
+     "<p>Suggests one transaction, or keys and versions</p>",
+     "<p>The e-mail goes last, and once</p>",
+     "<p>Distinguishes errors that a retry can heal</p>"
+    ],
+    "strong": "<p>\"A retry is only as good as the step it repeats. I'd ask for: writing by key, so a repeat changes nothing; all three tables visible in one step; the e-mail as a separate step at the end, with a fixed id. And no retry for errors that never go away, such as a missing column.\"</p>",
+    "revise": [
+     "PY-18",
+     "DE-17",
+     "DE-18"
+    ],
+    "probe": "<p>It fails after the second table. What does a dashboard show in the meantime?</p>",
+    "probe_answer": "<p>New orders with old customers, for example. Totals don't fit together until the next attempt is finished. That's why the three are published together.</p>",
+    "hard": "<p>The e-mail was sent, then the process crashed before noting it. How do you prevent a second one?</p>",
+    "hard_answer": "<p>Not with certainty. Either write \"will be sent\" first, with a fixed id that the mail service recognises, or accept that one may arrive twice, and choose the harmless order.</p>"
+   },
+   {
+    "checks": [
+     "<p>Asks for a profile before and after</p>",
+     "<p>Threads don't help with pure Python calculation</p>",
+     "<p>Threads help with waiting for the network or disk</p>",
+     "<p>Checks whether the cache is hit at all</p>",
+     "<p>Suggests moving the work: vectorised or into the database</p>"
+    ],
+    "strong": "<p>\"I'd ask for one number: seconds before and after, on the same file. For converting text, I expect no gain from threads, since only one calculates at a time in the usual build. If it's worth it, I'd use processes or let Arrow or DuckDB do the parsing. And if there's no measured gain, both the cache and threads go out again; they cost readability.\"</p>",
+    "revise": [
+     "PY-01",
+     "PY-16",
+     "PY-19"
+    ],
+    "probe": "<p>How do you find out in five minutes where the time goes?</p>",
+    "probe_answer": "<p>Run it with a tenth of the data under a profiler and look at cumulative time. And compare processor time with elapsed time: if both are nearly equal, it isn't waiting.</p>",
+    "hard": "<p>It would run on a free-threaded Python build. Would you accept the threads then?</p>",
+    "hard_answer": "<p>Perhaps. Then they can calculate in parallel, but shared dictionaries and libraries must be safe for it. I'd still ask for a measurement, and check if one vectorised call isn't simpler.</p>"
+   },
+   {
+    "checks": [
+     "<p>Separates what must change from suggestions</p>",
+     "<p>Explains the consequence and not only the rule</p>",
+     "<p>Offers to look at it together</p>",
+     "<p>Says something true about what's good</p>",
+     "<p>Clear statement on whether it can be merged</p>"
+    ],
+    "strong": "<p>\"First: 'The structure is easy to follow, and the parser is well separated.' Then: 'Three things must change before merging, because rows can be lost without anybody noticing', each with an example that shows it. I offer half an hour together today. The rest is marked 'suggestion, your decision'. My aim is that the next pull request doesn't have these three.\"</p>",
+    "revise": [
+     "PY-15",
+     "PY-05",
+     "DE-20"
+    ],
+    "probe": "<p>Do you list all eleven?</p>",
+    "probe_answer": "<p>The three serious ones first, marked as blocking. Of the other eight, two or three as suggestions. What a formatter can find belongs in a tool and not in a review.</p>",
+    "hard": "<p>The manager says: \"Merge it now, repair it later.\" The bug can lose rows.</p>",
+    "hard_answer": "<p>I'd say clearly what can happen and how likely it is, and offer the smallest change: re-raise the database error, ten minutes. If they still decide to merge, it's in writing, with an alarm and a date.</p>"
+   }
+  ],
+  "MOCK-12": [
+   {
+    "checks": [
+     "<p>Asked how fast the decision has to be</p>",
+     "<p>Different needs: quick and approximate, or complete and correct</p>",
+     "<p>Calculated the volume: 3,000 events a second</p>",
+     "<p>Shared raw data for both</p>",
+     "<p>Asked what happens without a network</p>"
+    ],
+    "strong": "<p>\"One stream of raw events, and two consumers. For operations, the last state per scooter, a minute old at most, may be wrong in a few cases. For finance, a daily calculation from stored raw data that also includes late events. Both use the same definition of a trip. The numbers don't have to agree during the day; the next morning they do.\"</p>",
+    "revise": [
+     "DE-25",
+     "DE-24",
+     "CASE-22"
+    ],
+    "probe": "<p>How many gigabytes a day, roughly?</p>",
+    "probe_answer": "<p>3,000 × 86,400 = 260 million events. With 200 bytes each it's about 50 GB raw, and perhaps a tenth of that in columns with compression.</p>",
+    "hard": "<p>The operations team says \"real time\". They drive around with a van. What do you do with this?</p>",
+    "hard_answer": "<p>Ask what they do with it. If the van plans its route every 30 minutes, a refresh every 5 minutes is enough, and that's much cheaper and simpler than seconds.</p>"
+   },
+   {
+    "checks": [
+     "<p>Scooter id as the key, for order per scooter</p>",
+     "<p>Partitions limit the number of consumers</p>",
+     "<p>Calculated the number from throughput with a reserve</p>",
+     "<p>More partitions change the assignment of keys</p>",
+     "<p>Recognised a hot key as a risk</p>"
+    ],
+    "strong": "<p>\"The key is the scooter id: order is only needed per scooter, and 30,000 keys spread well. 3,000 events a second are little for Kafka, so the number depends on the slowest consumer. If one handles 500 a second, I need 6, and I take 24, because later changes mix up the order.\"</p>",
+    "revise": [
+     "DE-15",
+     "DE-14"
+    ],
+    "probe": "<p>What if you used the city as the key?</p>",
+    "probe_answer": "<p>Then all events of a large city are in one partition. One consumer is overloaded, and others have nothing to do. And the order you need is only per scooter.</p>",
+    "hard": "<p>You double from 12 to 24. What happens to the order for one scooter?</p>",
+    "hard_answer": "<p>New events may go to another partition while old ones are still waiting in the first. For a time, order isn't guaranteed. So choose enough from the beginning, or move to a new topic in a controlled way.</p>"
+   },
+   {
+    "checks": [
+     "<p>Corrects it: at least once, with an effect that's harmless</p>",
+     "<p>Names the gap between writing and saving the position</p>",
+     "<p>Key per alarm, so a repeat doesn't create a second one</p>",
+     "<p>Or position and result in one transaction in the database</p>",
+     "<p>Says where the guarantee ends</p>"
+    ],
+    "strong": "<p>\"Between the write and saving the position, there's always a moment in which a crash repeats the work. So I make the repeat harmless: the alarm's key is scooter plus the time at which the threshold was crossed. The second write finds it already there. I'd call it 'at least once, with an effect of once in this database'. Outside of it, I promise nothing.\"</p>",
+    "revise": [
+     "DE-17",
+     "PY-18"
+    ],
+    "probe": "<p>You send a text message to the driver with each alarm. Is that exactly once too?</p>",
+    "probe_answer": "<p>No. A message can't be taken back or recognised as a repeat. Save the alarm first, and let a separate sender send with the alarm's id. A rare double message is acceptable.</p>",
+    "hard": "<p>Kafka offers transactions. Why not simply use those?</p>",
+    "hard_answer": "<p>They cover reading from Kafka and writing <em>to Kafka</em>. The database isn't part of it. As soon as the result leaves Kafka, I need a key or a shared transaction again.</p>"
+   },
+   {
+    "checks": [
+     "<p>Distance between consecutive points in order of event time</p>",
+     "<p>A late point changes two distances</p>",
+     "<p>Implausible speed is filtered and counted</p>",
+     "<p>Daily calculation from stored raw data</p>",
+     "<p>Watermark and state explained for the live version</p>"
+    ],
+    "strong": "<p>\"By scooter, sorted by event time, the distance to the previous point, without those that would need more than 40 km/h. That's a window function over the raw data, once a day, again for days with late events. In the stream I only keep the last point per scooter. The live number is an estimate, and I'd write that next to it.\"</p>",
+    "revise": [
+     "DE-16",
+     "SQL-04",
+     "SQL-19"
+    ],
+    "probe": "<p>Why is adding up in the order of <em>arrival</em> wrong?</p>",
+    "probe_answer": "<p>If point 5 arrives after point 6, the path goes from 4 to 6, back to 5. The distance gets longer. It has to be ordered by the time of the event.</p>",
+    "hard": "<p>In the stream, you set a watermark of 10 minutes. A scooter was in a garage for 2 hours. What happens to its data?</p>",
+    "hard_answer": "<p>The stream may drop it, depending on the operation. For the live view that's fine. The raw data are stored <em>before</em> the watermark, so the daily calculation has them.</p>"
+   },
+   {
+    "checks": [
+     "<p>Calculated: 1,000 a second to spare, about three hours</p>",
+     "<p>Recognises that reserve matters and not the total speed</p>",
+     "<p>Names the limit: partitions, database or calculation</p>",
+     "<p>Writes in blocks</p>",
+     "<p>Decides what's needed first: the current state</p>"
+    ],
+    "strong": "<p>\"11 million by 1,000 a second to spare are around three hours. So first I look at what limits it. If it's single writes to the database, blocks of 1,000 bring more than any new machine. For the driver, I start a second reader at the end of the topic. And afterwards I plan with enough reserve that an hour's outage is caught up within an hour.\"</p>",
+    "revise": [
+     "DE-24",
+     "DE-15",
+     "PY-22"
+    ],
+    "probe": "<p>You double the consumers. How long now?</p>",
+    "probe_answer": "<p>If the consumer was the limit and there are enough partitions: 8,000 − 3,000 = 5,000 to spare, about 37 minutes. If the database is the limit: just as long as before.</p>",
+    "hard": "<p>Operations need the <em>current</em> state now, not in three hours.</p>",
+    "hard_answer": "<p>A second consumer group starts at the end and provides current states. The first works through the old ones for the history. With the last state per scooter, a time comparison ensures that old events don't overwrite new ones.</p>"
+   }
+  ],
+  "MOCK-13": [
+   {
+    "checks": [
+     "<p>Thousands of small files from writing each minute</p>",
+     "<p>Regular compaction as part of the design</p>",
+     "<p>Partition by day and not by minute or customer</p>",
+     "<p>Snapshots and old files need an expiry</p>",
+     "<p>Separates the raw table from the table for queries</p>"
+    ],
+    "strong": "<p>\"Raw data come in small files, and that's fine as long as I compact finished days each night to a few hundred megabytes per file. Partitioned by day. The table for analysts is a separate one, updated every 15 minutes. Snapshots are kept for a week and then removed, or the storage bill will show it.\"</p>",
+    "revise": [
+     "DE-12",
+     "DE-11",
+     "DE-13"
+    ],
+    "probe": "<p>How many files, if 20 tasks write each minute?</p>",
+    "probe_answer": "<p>20 × 1,440 = 28,800 a day, over 860,000 in a month. Even listing and opening them takes longer than reading the content.</p>",
+    "hard": "<p>Can compaction get in the way of the stream?</p>",
+    "hard_answer": "<p>Appending and rewriting <em>different</em> files usually works. It conflicts with jobs that change the same files. So compact days that are finished, and not the current hour.</p>"
+   },
+   {
+    "checks": [
+     "<p>The conflict protects from a lost update</p>",
+     "<p>Has to read again and calculate again, not only write again</p>",
+     "<p>A limit on attempts and random waiting</p>",
+     "<p>Avoids the conflict by separate partitions or one writer</p>",
+     "<p>Knows that formats differ in what they check</p>"
+    ],
+    "strong": "<p>\"The error is a gift, since without it a change would be lost silently. A retry must start again with <em>reading</em>. I'd limit it to a few attempts with random waits. If it happens every day, the design is wrong: one writer per table, or partitions that don't overlap. And a test on duplicate keys after each run, because not every collision is reported.\"</p>",
+    "revise": [
+     "SQL-16",
+     "SQL-18",
+     "DE-11"
+    ],
+    "probe": "<p>Why isn't it enough to write the finished data again?</p>",
+    "probe_answer": "<p>It was calculated from an old state. The other job has changed rows in the meantime. Writing the old result would overwrite that.</p>",
+    "hard": "<p>Both only <em>insert</em>, each after checking that the key doesn't exist yet. Is there a conflict?</p>",
+    "hard_answer": "<p>Depending on the format and isolation level, perhaps not. Both see \"doesn't exist\" and both insert. Then the key is there twice. In our lab, that was the case that slipped through for one setting. So test it with your own format.</p>"
+   },
+   {
+    "checks": [
+     "<p>Old files remain for older snapshots</p>",
+     "<p>Deletion markers may only hide rows</p>",
+     "<p>Rewriting, then removing old files</p>",
+     "<p>Also raw data, copies, exports and backups</p>",
+     "<p>Proof: reads an old version and searches the files</p>"
+    ],
+    "strong": "<p>\"DELETE writes a new version. I'd then rewrite the affected files and remove files that no longer belong to a valid snapshot, taking running queries into account. The proof is an attempt to read the old version, which must fail. And I have a list of all places where customer data are stored; without it, deletion in one table is only a gesture.\"</p>",
+    "revise": [
+     "DE-22",
+     "DE-11"
+    ],
+    "probe": "<p>The query returns 0 rows. Why isn't that proof?</p>",
+    "probe_answer": "<p>It reads the current version. With time travel to yesterday, the rows are back. They're in files that still exist.</p>",
+    "hard": "<p>Backups are kept for 90 days and can't be changed. What do you tell the customer?</p>",
+    "hard_answer": "<p>The truth: deleted in all live systems, and in backups at the latest after 90 days. With a list, so that the deletion is repeated after a restore. Whether the period is acceptable is decided by data protection.</p>"
+   },
+   {
+    "checks": [
+     "<p>3 million partitions would be far too many small files</p>",
+     "<p>Sort or cluster by customer within the days</p>",
+     "<p>Statistics per file show the smallest and largest value</p>",
+     "<p>Checks the effect with files read before and after</p>",
+     "<p>Asks what the most frequent queries are</p>"
+    ],
+    "strong": "<p>\"Not by customer. I'd keep the day and cluster files by customer when compacting. Then a customer is in a few files, and the statistics exclude the others. I take ten real queries and compare files opened before and after. If the filter on customers is rare, I do nothing. Clustering costs money each night too.\"</p>",
+    "revise": [
+     "DE-12",
+     "DE-01",
+     "SQL-13"
+    ],
+    "probe": "<p>Why do the statistics not help today?</p>",
+    "probe_answer": "<p>Rows arrive in random order. In each file, the smallest customer is near 1 and the largest near 3 million. So no file can be excluded.</p>",
+    "hard": "<p>Another team filters by product. You can't sort by both.</p>",
+    "hard_answer": "<p>Several columns can be combined in one clustering, and each becomes somewhat less effective. Or a second, smaller table for the other question. Measure which queries cost the most, and decide by that.</p>"
+   },
+   {
+    "checks": [
+     "<p>Asks for a concrete example before defending</p>",
+     "<p>Takes both complaints seriously and separates them</p>",
+     "<p>Repairs one thing quickly</p>",
+     "<p>Names the risk of a second truth</p>",
+     "<p>Offers a good way: a small finished table</p>"
+    ],
+    "strong": "<p>\"'Show me the last query that annoyed you.' Usually there's a table that's missing, or one that nobody knows. I build this within a week and do it with them. Then I explain the one thing that worries me about the copy: in three months both have different numbers, and nobody knows which is right. That convinces better than a rule.\"</p>",
+    "revise": [
+     "DE-13",
+     "DM-15",
+     "DE-21"
+    ],
+    "probe": "<p>The example shows that they query the raw table. Is it their fault?</p>",
+    "probe_answer": "<p>Hardly. If the raw table is the easiest one to find, it's a problem of ours: names, catalogue, rights. Good tables have to be easier to reach than bad ones.</p>",
+    "hard": "<p>They've already built it, and twelve people use it.</p>",
+    "hard_answer": "<p>Then it's proof of a need. I look at what it does better, bring it into the platform with them as co-owner, and turn the copy off afterwards. A ban would only move it to somewhere I can't see.</p>"
+   }
+  ],
+  "MOCK-14": [
+   {
+    "checks": [
+     "<p>Asks for decisions that fail today for lack of data</p>",
+     "<p>Measures use: what's really opened</p>",
+     "<p>Costs, incidents and waiting times as a starting point</p>",
+     "<p>Talks to those who left the central team</p>",
+     "<p>Names what must not be changed</p>"
+    ],
+    "strong": "<p>\"I'd speak with ten teams and ask each: 'What was the last thing you couldn't decide?' In parallel, I count use and cost from logs. After two weeks I have three problems with names, and a list of what nobody would miss. I only propose an architecture when I can say which of the three it solves.\"</p>",
+    "revise": [
+     "DE-25",
+     "DE-21",
+     "CASE-25"
+    ],
+    "probe": "<p>Which three numbers do you want in the first week?</p>",
+    "probe_answer": "<p>How long does a new question take to answer? How many of the 2,000 dashboards were opened in the last 90 days? How much does it cost, by team?</p>",
+    "hard": "<p>The CTO has already promised a product by name. What now?</p>",
+    "hard_answer": "<p>I ask which problem it's meant to solve, and take this as the first test case. If it fits, good. If not, I show it with the case and not with an opinion on the product.</p>"
+   },
+   {
+    "checks": [
+     "<p>Divides: platform and rules central, content with those who know it</p>",
+     "<p>Shared dimensions have one owner</p>",
+     "<p>Names conditions: domains need people for it</p>",
+     "<p>Names the risk of each side</p>",
+     "<p>Starts small and not with all 40</p>"
+    ],
+    "strong": "<p>\"Content belongs to those who understand it; tools, security, catalogue and shared dimensions are central. What goes wrong is nearly always the middle: customer, product, calendar. So I'd appoint owners for these <em>first</em>. I'd begin with three domains that want to do it. If they aren't faster after six months, I've been wrong and it has only cost three.\"</p>",
+    "revise": [
+     "DM-05",
+     "DE-19",
+     "DE-22"
+    ],
+    "probe": "<p>Who owns \"customer\"? Everybody uses it.</p>",
+    "probe_answer": "<p>One team, by name, with a right to say no. Usually the one that creates customers. The platform team supports it and doesn't own it, or it becomes a bottleneck again.</p>",
+    "hard": "<p>Six teams have no engineer at all. What becomes of their data?</p>",
+    "hard_answer": "<p>For them, a central team does it, openly and as a service with a queue. To demand ownership from people who can't take it only creates abandoned tables.</p>"
+   },
+   {
+    "checks": [
+     "<p>Contract per published table: meaning, freshness, owner, notice for changes</p>",
+     "<p>Checks in the pipeline and not in documents</p>",
+     "<p>Few levels: not every table is critical</p>",
+     "<p>Visible reliability per table</p>",
+     "<p>Consequence if a contract isn't met</p>"
+    ],
+    "strong": "<p>\"Three levels. 'Critical' has an owner on call, tests and a guarantee of notice: perhaps 50 tables. 'Reliable' has an owner and tests. 'Free' has nothing and says so. The contract is a file next to the code, and the build checks it. I'd show reliability per table publicly. That works better than any committee.\"</p>",
+    "revise": [
+     "DE-19",
+     "DE-20",
+     "PY-12"
+    ],
+    "probe": "<p>A team changes a column without notice, and the annual accounts fail. Who's to blame?</p>",
+    "probe_answer": "<p>The process. The change should have failed in <em>their</em> build, because the contract is tested there. I'd build this check, and not write a reminder.</p>",
+    "hard": "<p>A team says: \"We don't have time for contracts.\"</p>",
+    "hard_answer": "<p>Then their table isn't marked as reliable, and nobody may build critical reports on it. This is stated openly. Usually time is found when the first important consumer asks.</p>"
+   },
+   {
+    "checks": [
+     "<p>Breaks costs down by user and purpose first</p>",
+     "<p>Finds what nobody uses</p>",
+     "<p>Knows what's typically expensive: idle time, full reloads, too much freshness</p>",
+     "<p>Calculates cost per use</p>",
+     "<p>Protects reliability of critical data</p>"
+    ],
+    "strong": "<p>\"In two weeks I have costs by team and use. I expect that about a fifth can go without anybody noticing. I'd do this at once. Then each team sees its costs, monthly. What I won't do is a flat cut of 30%: it would hit the annual accounts as hard as the forgotten experiments.\"</p>",
+    "revise": [
+     "DE-21",
+     "CASE-21",
+     "DE-24"
+    ],
+    "probe": "<p>Where would you look first?</p>",
+    "probe_answer": "<p>Machines that run without work, tables that are rebuilt daily and never read, and jobs that run every 5 minutes for a report opened once a day.</p>",
+    "hard": "<p>You find 20%, not 30%. What do you say?</p>",
+    "hard_answer": "<p>Exactly that. Then I offer the next 10% as a choice with a price: which freshness, which history, which service do we give up? That decision belongs to the business and not to me.</p>"
+   },
+   {
+    "checks": [
+     "<p>Listens and asks for the concrete case</p>",
+     "<p>Admits what's true</p>",
+     "<p>Names costs that they haven't seen: security, on-call, shared numbers</p>",
+     "<p>Makes an offer with a date</p>",
+     "<p>Accepts an own solution if it's reasonable</p>"
+    ],
+    "strong": "<p>\"First: 'Five weeks is too long, you're right.' Then I ask which three things they need first. I say what will come to them in their own solution: rights, nights on call, and one meeting a month on why the numbers differ. And I offer: this table by Friday, and self-service in six weeks. If they still go, then with shared keys. I'd rather have a neighbour than an enemy.\"</p>",
+    "revise": [
+     "DE-13",
+     "DM-05",
+     "BI-01"
+    ],
+    "probe": "<p>They're right: they waited five weeks for a table. What do you offer?</p>",
+    "probe_answer": "<p>This table by Friday. And a way in which they can do it themselves in future, with our checks. The second is more important, because otherwise it'll happen again.</p>",
+    "hard": "<p>After the talk they still want to build it. Do you escalate?</p>",
+    "hard_answer": "<p>Only if the company would be harmed, for example with customer data without protection. Otherwise I agree on the interfaces: same customer key, contracts for what others use, costs on their budget. In a year we compare.</p>"
+   }
+  ],
+  "MOCK-15": [
+   {
+    "checks": [
+     "<p>Asked what a wrong \"available\" costs, and a wrong \"sold out\"</p>",
+     "<p>Asked for causes: theft, picking errors, late bookings</p>",
+     "<p>Calculated the size: 375,000 combinations</p>",
+     "<p>Distinguished the live system from analysis</p>",
+     "<p>Set a target such as \"missing at picking in under 1%\"</p>"
+    ],
+    "strong": "<p>\"375,000 combinations of warehouse and product is small. The reservation belongs in the transactional system: one step that reduces the stock or fails. My part is the second question: where does the system's stock differ from reality, and why? For this I need movements, picking errors and counts. The target is missing items at picking, by warehouse.\"</p>",
+    "revise": [
+     "CASE-10",
+     "DE-25",
+     "DM-12"
+    ],
+    "probe": "<p>Which of the two mistakes is worse?</p>",
+    "probe_answer": "<p>Usually \"available\", but not there: the customer is disappointed after paying. A wrong \"sold out\" is a lost sale that nobody sees. So measure both, or you'll only improve the visible one.</p>",
+    "hard": "<p>Is a data platform even right for this promise?</p>",
+    "hard_answer": "<p>Not for the promise itself. That's a reservation in the live database, with a transaction. The platform finds out <em>where</em> stock is unreliable, and gives rules back, such as \"show from 3 pieces on only\".</p>"
+   },
+   {
+    "checks": [
+     "<p>Movements as events: delivery, sale, count, write-off</p>",
+     "<p>A picking error is an event of its own</p>",
+     "<p>Current stock is derived or kept with a version</p>",
+     "<p>Snapshot for analysis per day or hour</p>",
+     "<p>Reserved and physical stock are separate</p>"
+    ],
+    "strong": "<p>\"One table of movements with a signed quantity and a reason. Physical stock is their sum; available is physical minus open reservations. Each picking error is a movement, and that gives me the error rate per product and warehouse. Once an hour I store a snapshot, so that I can answer 'since when was it empty?' later.\"</p>",
+    "revise": [
+     "CASE-10",
+     "DM-12",
+     "PY-18"
+    ],
+    "probe": "<p>The system says 3, the picker finds 2. What do you write?</p>",
+    "probe_answer": "<p>A correction of −1 with the reason \"not found at picking\", linked to the order. Not simply setting the stock to 0, since the reason is what we want to learn from.</p>",
+    "hard": "<p>An order is reserved and never picked, because the customer cancels. What happens to the stock?</p>",
+    "hard_answer": "<p>The reservation is released, as an event of its own. If this gets lost, stock seems lower and lower. So reservations have an expiry time, and a comparison looks for old ones.</p>"
+   },
+   {
+    "checks": [
+     "<p>Without events it looks like nothing was sold</p>",
+     "<p>Heartbeat, or expected number of events per warehouse</p>",
+     "<p>Age of the data is shown and used</p>",
+     "<p>The app becomes more careful with old data</p>",
+     "<p>Catching up afterwards doesn't double anything</p>"
+    ],
+    "strong": "<p>\"No event is also information, but only if I know that the line is alive. So each warehouse sends a heartbeat. Without one for 3 minutes, its data count as old: the app shows only products with plenty of stock, and the analysis marks the period as a gap. When it catches up, keys prevent double bookings.\"</p>",
+    "revise": [
+     "DE-20",
+     "DE-16",
+     "CASE-22"
+    ],
+    "probe": "<p>At night there are no orders anyway. How do you tell quiet from broken?</p>",
+    "probe_answer": "<p>With a heartbeat every minute, even without sales. If it's missing, the connection is broken. If it's there without sales, it's night.</p>",
+    "hard": "<p>After the outage all events come at once. What can go wrong?</p>",
+    "hard_answer": "<p>Alarms for \"sold out\" from 20 minutes ago are sent now. Each event has its own time, and alarms check if they're still true. And old states mustn't overwrite newer ones.</p>"
+   },
+   {
+    "checks": [
+     "<p>375,000 combinations × 24 hours = 9 million values per run</p>",
+     "<p>Sees that most products sell less than one an hour</p>",
+     "<p>Suggests a coarser level: per day, or groups</p>",
+     "<p>Asks which decision is made hourly</p>",
+     "<p>Names a simple method as a comparison</p>"
+    ],
+    "strong": "<p>\"Goods are ordered twice a day. A forecast per hour can't change more than two decisions. I'd forecast per product and half day for the 300 fastest, and per week for the rest. As a baseline, the average of the last four same weekdays, <em>only with days that had stock</em>. That's an SQL query and runs in a minute.\"</p>",
+    "revise": [
+     "DE-24",
+     "CASE-10",
+     "DE-21"
+    ],
+    "probe": "<p>Why is the number of values not the real problem?</p>",
+    "probe_answer": "<p>9 million simple calculations are quick. The problem is that they're worthless: from three sales a week, nobody can predict Tuesday, 14:00.</p>",
+    "hard": "<p>They insist: \"The competition does it.\"</p>",
+    "hard_answer": "<p>I'd do a test for two weeks: hourly forecast against \"same weekday average, per day\", measured by missing items and waste. If it's better, we build it. I'd bet that ordering twice a day matters more.</p>"
+   },
+   {
+    "checks": [
+     "<p>Speaks of customers and money and not of technology</p>",
+     "<p>Explains what the remaining 3% are</p>",
+     "<p>Names the cost of further improvement</p>",
+     "<p>Gives a recommendation</p>",
+     "<p>Admits uncertainty</p>"
+    ],
+    "strong": "<p>\"Half of the rest comes from ten warehouses, and there mostly from products that are counted wrongly at delivery. With a second count there, I expect 2%, for about one more person per warehouse. The last percent is theft and breakage; it would cost more than it brings. I recommend the ten warehouses, now. In orders, by the way, it's still nearly one in three with something missing, so it's worth it.\"</p>",
+    "revise": [
+     "BI-01",
+     "DE-25",
+     "DM-15"
+    ],
+    "probe": "<p>\"3% is still one order in ten, isn't it?\" Is that right?</p>",
+    "probe_answer": "<p>Possibly. 3% of the <em>items</em>. With an order of 12 items, about 30% of the orders have at least one missing, if it's spread evenly. That's the more honest number, and I should have brought it myself.</p>",
+    "hard": "<p>The CEO wants to announce 1% publicly by summer. Do you agree?</p>",
+    "hard_answer": "<p>Not to the number, before I know the causes. I can agree to a date on which I'll say what 1% costs. A public promise with an unknown way is a risk for them and for me.</p>"
+   }
+  ],
+  "MOCK-16": [
+   {
+    "checks": [
+     "<p>The tests check the wrong things</p>",
+     "<p>Takes the three incidents and asks which test would have found them</p>",
+     "<p>Compares with the source instead of only checking form</p>",
+     "<p>Removes tests that can't fail or that nobody reads</p>",
+     "<p>Asks who gets an alarm and what they do</p>"
+    ],
+    "strong": "<p>\"400 green tests and three wrong reports: they check what's easy and not what goes wrong. For each of the three I write the test that would have found it. Then the five that every important table needs. After that I'd delete: a test which nobody can explain costs trust when it fails.\"</p>",
+    "revise": [
+     "DE-19",
+     "SQL-24",
+     "PY-15"
+    ],
+    "probe": "<p>300 of them are \"column isn't NULL\". Are they worthless?</p>",
+    "probe_answer": "<p>Not worthless, but cheap. They find a broken export. They don't find a doubled join or half of the data missing. A few that compare sums with the source are worth more.</p>",
+    "hard": "<p>You can only have five tests for a sales table. Which?</p>",
+    "hard_answer": "<p>Key is unique. Row count and amount equal the source. Newest record is at most x hours old. Number of rows within the usual range for this weekday. Share of rows without a matching product below a limit.</p>"
+   },
+   {
+    "checks": [
+     "<p>Depends on the damage: wrong is usually worse than late</p>",
+     "<p>Stop before publishing, so the old state remains visible</p>",
+     "<p>Warnings need a person and a deadline</p>",
+     "<p>Separates single bad rows from a bad batch</p>",
+     "<p>Different for critical and other tables</p>"
+    ],
+    "strong": "<p>\"Three questions. Would somebody make a wrong decision with it? Then stop. Are only single rows affected, below the agreed limit? Quarantine and continue. Does nobody have to do anything? Then it isn't an alarm but a chart. And stopping always means: the last good state stays visible, with its date.\"</p>",
+    "revise": [
+     "DE-19",
+     "DE-20",
+     "SQL-18"
+    ],
+    "probe": "<p>It stops at 04:00, and the report is empty at 08:00. Was that right?</p>",
+    "probe_answer": "<p>It shouldn't be empty. It should show yesterday's data with its date. \"Write, check, then publish\" ensures that the last good state remains.</p>",
+    "hard": "<p>The CFO needs <em>a</em> number at 08:00, and the test is red. What do you do?</p>",
+    "hard_answer": "<p>Show what the test says: \"312 of 90,000 orders have no product, 0.2% of the amount.\" They decide if it's enough, and it's written beside the number. I don't decide this for them, and I don't hide it.</p>"
+   },
+   {
+    "checks": [
+     "<p>Equal totals can hide differences that cancel out</p>",
+     "<p>Compares by key, not only by totals</p>",
+     "<p>First buckets with count, sum and checksum</p>",
+     "<p>Full join only for buckets that differ</p>",
+     "<p>Same point in time for both sides</p>"
+    ],
+    "strong": "<p>\"I divide keys into 20,000 buckets and compare count, sum and checksum per bucket on both sides. Only 20,000 rows travel. Where they differ, I compare single rows and classify: missing, additional, different. And both sides are cut at the same time, or I'll be chasing orders that are only on their way.\"</p>",
+    "revise": [
+     "SQL-24",
+     "CASE-14",
+     "CASE-25"
+    ],
+    "probe": "<p>Why a checksum if you already have count and sum?</p>",
+    "probe_answer": "<p>+5 in one row and −5 in another in the same bucket leave count and sum the same. The checksum over key <em>and</em> amount changes.</p>",
+    "hard": "<p>In our lab, this clever method was <em>slower</em> than a full join, until a hint was added. How can that be?</p>",
+    "hard_answer": "<p>Both tables were in the same Spark. The planner didn't know that the list of bad buckets was tiny, and shuffled both large tables for the filter. With a broadcast, it paid off. The method shines above all when the two sides are in different systems.</p>"
+   },
+   {
+    "checks": [
+     "<p>Knows that a schema check doesn't notice</p>",
+     "<p>Compares the distribution with previous days</p>",
+     "<p>A limit that depends on the weekday, or a robust range</p>",
+     "<p>Stops before publishing</p>",
+     "<p>Describes the way with the source: a new field name</p>"
+    ],
+    "strong": "<p>\"I'd calculate the median of the amount per source and day, and compare it with the median of the last 28 days. More than a factor of 3 stops it. The median isn't moved by a few large orders. By country, because a change nearly never hits all at once. And the source gets a rule: a new meaning gets a new name.\"</p>",
+    "revise": [
+     "PY-20",
+     "DE-19",
+     "PY-12"
+    ],
+    "probe": "<p>Your check compares the average with yesterday's. Black Friday comes. What happens?</p>",
+    "probe_answer": "<p>Possibly a false alarm. A factor of 100 is far from any Friday. So set limits for \"impossible\", such as 5 times the median order value, and not for \"unusual\".</p>",
+    "hard": "<p>Only one of 40 countries changed. The average rises by 3%.</p>",
+    "hard_answer": "<p>Not visible in the total. The check has to run per country and per source. Checks need the grain at which errors occur.</p>"
+   },
+   {
+    "checks": [
+     "<p>Every alarm needs an owner and an action</p>",
+     "<p>Counts which alarms led to something</p>",
+     "<p>Deletes or combines the rest</p>",
+     "<p>Different ways for \"now\" and \"tomorrow\"</p>",
+     "<p>Checks a month later</p>"
+    ],
+    "strong": "<p>\"I take the last 30 days: 750 alarms. For each rule: how often did somebody do something? What never led to an action goes or becomes a chart. The rest get a name and a sentence, 'if this comes, do that'. 'Now' goes to the person on call, 'tomorrow' into a list. Target: fewer than two a day, and each is real.\"</p>",
+    "revise": [
+     "DE-20",
+     "DE-18"
+    ],
+    "probe": "<p>Somebody says: \"We'd rather have too many than miss one.\" Your answer?</p>",
+    "probe_answer": "<p>At 25 a day, you've already missed them all. The important one looks like the 24 others. Fewer alarms is what makes sure that one is noticed.</p>",
+    "hard": "<p>You delete 20 of 25 rules, and two weeks later something goes wrong that one of them would have reported. Was it a mistake?</p>",
+    "hard_answer": "<p>Ask if anybody would have reacted. The rule fired 80 times without a reaction. If it matters, it comes back, with an owner and a better limit. That's learning and not a failure.</p>"
+   }
+  ],
+  "MOCK-17": [
+   {
+    "checks": [
+     "<p>All three runs calculate Sunday</p>",
+     "<p>Friday and Saturday are missing</p>",
+     "<p>The date comes from the scheduler as a parameter</p>",
+     "<p>Each run writes exactly its own day, replacing it</p>",
+     "<p>Tests with a fixed date</p>"
+    ],
+    "strong": "<p>\"The run gets its day as an input and never asks the clock. Run for the 6th calculates the 6th, whether it's executed on the 7th or in a year. It replaces this day completely, so a repeat changes nothing. Then a backfill is the same code with other dates.\"</p>",
+    "revise": [
+     "DE-18",
+     "PY-14",
+     "SQL-18"
+    ],
+    "probe": "<p>How would you have noticed the missing days?</p>",
+    "probe_answer": "<p>With a check on completeness: each day in the last 30 has a row and a count within the usual range. The scheduler was green, so it can't tell you.</p>",
+    "hard": "<p>The source only delivers the <em>current</em> state, not the one from Friday.</p>",
+    "hard_answer": "<p>Then Friday can't be recovered. That's an argument for storing a raw copy each day, independent of the calculation. The gap is marked and not filled with invented data.</p>"
+   },
+   {
+    "checks": [
+     "<p>Tests on a few days first and compares old and new</p>",
+     "<p>Limits parallel runs</p>",
+     "<p>Writes to a separate table, then switches</p>",
+     "<p>Order when days depend on each other</p>",
+     "<p>Informs users of what will change and when</p>"
+    ],
+    "strong": "<p>\"Three days first, among them a month end, and I show the differences to the business. Then into a second table, with four runs at a time and lower priority. At the end I compare day by day, and switch in one step. The old table stays for a month. The message goes out <em>before</em>: these numbers will change, by about this much, for this reason.\"</p>",
+    "revise": [
+     "DE-18",
+     "SQL-19",
+     "DE-13"
+    ],
+    "probe": "<p>Why not simply start 400 runs?</p>",
+    "probe_answer": "<p>They compete with the daily job for machines, connections and the source. And users see a mixture of old and new days for hours.</p>",
+    "hard": "<p>Each day builds on the closing balance of the day before. Now?</p>",
+    "hard_answer": "<p>Then it can't run in parallel. Either in order, or change the calculation: closing balance from all movements in one query. For a backfill, one large query is often better than 400 small ones.</p>"
+   },
+   {
+    "checks": [
+     "<p>B calculates with old or partial data and is green</p>",
+     "<p>B depends on A's data and not on the clock</p>",
+     "<p>Checks that the needed day is complete</p>",
+     "<p>A timeout with an alarm if it doesn't come</p>",
+     "<p>Decides what B does without new data</p>"
+    ],
+    "strong": "<p>\"A time is a guess. I'd let B wait for the <em>day</em>: a marker that A sets as the last step, after its own checks. If it isn't there by 07:00, there's an alarm, and B doesn't run with old data. A successful task only says that no error was thrown.\"</p>",
+    "revise": [
+     "DE-18",
+     "DE-19",
+     "DE-20"
+    ],
+    "probe": "<p>A was successful, but wrote 0 rows, because the source was empty. Does B start?</p>",
+    "probe_answer": "<p>With a dependency on A's <em>status</em>: yes. With a dependency on the <em>data</em>: no. So A checks at its end whether the number of rows is plausible, and fails otherwise.</p>",
+    "hard": "<p>A belongs to another team, in another scheduler.</p>",
+    "hard_answer": "<p>Then agree on a signal in the data: a row in a status table, \"day X complete, with 90,000 rows\". B waits for it. That works across all tools.</p>"
+   },
+   {
+    "checks": [
+     "<p>The critical path, not the sum</p>",
+     "<p>Waiting times between jobs, caused by fixed start times</p>",
+     "<p>Jobs that nobody needs</p>",
+     "<p>The longest job on the path, then its plan</p>",
+     "<p>Shows the gain before buying</p>"
+    ],
+    "strong": "<p>\"I draw the longest chain with start and end times. Usually a good part of it is waiting: start times with a reserve. I replace those with dependencies. Then I take the longest job on <em>this</em> chain and look at its plan. And I ask for each job if anyone reads the result. The cheapest job is the one that doesn't run.\"</p>",
+    "revise": [
+     "DE-18",
+     "DE-24",
+     "SP-05"
+    ],
+    "probe": "<p>You make one job three times as fast, and the chain ends at the same time. Why?</p>",
+    "probe_answer": "<p>It wasn't on the critical path. Something else determines the end. Only what lies on the longest chain counts.</p>",
+    "hard": "<p>You find that 2 of the 6 hours are pure waiting. How does that happen?</p>",
+    "hard_answer": "<p>Fixed start times with a safety margin, too few slots, or jobs that wait for a slot which another waiting job holds. Starting by dependency removes most of it, without any new hardware.</p>"
+   },
+   {
+    "checks": [
+     "<p>Answers within minutes, with a time for the next message</p>",
+     "<p>Says what's missing and what's still usable</p>",
+     "<p>No technical details and no blame</p>",
+     "<p>Then repairs and checks</p>",
+     "<p>Afterwards: why did a customer find it before us?</p>"
+    ],
+    "strong": "<p>\"'You're right, yesterday is missing, sorry. All days until Monday are correct. We're working on it, and I'll write again by 09:45.' Then I repair, check the total against the source and only then say 'done'. In the afternoon: this table is important, and its alarm went nowhere. From now on, it calls somebody at 02:15.\"</p>",
+    "revise": [
+     "DE-20",
+     "BI-01"
+    ],
+    "probe": "<p>You don't know the cause yet. Do you wait with the answer?</p>",
+    "probe_answer": "<p>No. \"We see it, and will report by 09:45\" is an answer. Silence is what makes people angry.</p>",
+    "hard": "<p>At 09:45 you still don't know. What do you write?</p>",
+    "hard_answer": "<p>Exactly that, with progress: \"The cause isn't clear yet. Monday's numbers are right and can be used. Next message at 10:30.\" A broken promise about a <em>message</em> is worse than a late repair.</p>"
+   }
+  ],
+  "MOCK-18": [
+   {
+    "checks": [
+     "<p>Splits by consumer: team, job, dashboard, person</p>",
+     "<p>Looks at when the increase began</p>",
+     "<p>Number of queries times cost per query</p>",
+     "<p>Checks idle time and size of machines</p>",
+     "<p>Knows the billing model: by time or by bytes read</p>"
+    ],
+    "strong": "<p>\"First a table: cost by consumer and month. Then I look for the jump, not for the largest. Mostly three or four things explain most of it. I then separate: more often, more expensive, or just switched on. These are three different repairs. And I need the billing model, because 'faster' isn't always 'cheaper'.\"</p>",
+    "revise": [
+     "DE-21",
+     "CASE-21",
+     "DE-24"
+    ],
+    "probe": "<p>The number of queries has doubled, and the cost per query is the same. What does that suggest?</p>",
+    "probe_answer": "<p>Something runs more often: a new dashboard with automatic refresh, a job every 5 minutes in place of hourly, or a tool that asks permanently. It isn't a tuning problem.</p>",
+    "hard": "<p>Billing is by the second of running machine. A query that takes half as long: does it cost half?</p>",
+    "hard_answer": "<p>Only if the machine then really stops. If it stays on for ten minutes after each query, the bill hardly changes. First fix the pauses and combine work, then tune.</p>"
+   },
+   {
+    "checks": [
+     "<p>Calculates once after the load and stores a small table</p>",
+     "<p>Turns off the refresh, or sets it to the load</p>",
+     "<p>Checks whether a result cache would work and why it doesn't</p>",
+     "<p>Reads fewer columns and days</p>",
+     "<p>Doesn't buy a larger machine</p>"
+    ],
+    "strong": "<p>\"200 GB × 1,440 is 288 TB a day for one number. I create a table with the 500 rows that the dashboard needs, once after the nightly load. The dashboard then reads kilobytes. It takes an hour. I'd use the example in the talk with the CTO, since everybody understands it.\"</p>",
+    "revise": [
+     "DE-21",
+     "SQL-17",
+     "DM-16"
+    ],
+    "probe": "<p>There's a cache for repeated queries. Why doesn't it help here?</p>",
+    "probe_answer": "<p>Often because of <code>now()</code> in the query, or a changing filter. Then each query is a new one. A fixed date makes the cache possible.</p>",
+    "hard": "<p>The owner says: \"But we need it live.\"</p>",
+    "hard_answer": "<p>The data is from last night. Refreshing 1,440 times shows the same number 1,440 times. If they really need live data, it's a different pipeline, and I'd show what it costs.</p>"
+   },
+   {
+    "checks": [
+     "<p>Selects what changed, by arrival or change time</p>",
+     "<p>Recalculates affected days or keys completely</p>",
+     "<p>Considers late data and deletions</p>",
+     "<p>Compares regularly with a full rebuild</p>",
+     "<p>Says when full is the better choice</p>"
+    ],
+    "strong": "<p>\"I collect the keys or days touched by records that arrived since the last run, and calculate those from scratch, then replace them. Once a week a full calculation runs beside it, and the difference has to be 0. Without this comparison, small errors would add up, and nobody would notice for months.\"</p>",
+    "revise": [
+     "SQL-19",
+     "SQL-17",
+     "CASE-10"
+    ],
+    "probe": "<p>You only process yesterday. What goes wrong?</p>",
+    "probe_answer": "<p>A return from last week changes a day last week. It's missing. \"What's new\" and \"what needs to be calculated again\" aren't the same.</p>",
+    "hard": "<p>The full rebuild costs 40 a day. Is the change worth it?</p>",
+    "hard_answer": "<p>That's about 15,000 a year (invented). Two days of work and a more complicated job that can go wrong. Yes, but only just. For 4 a day, I'd leave it as it is.</p>"
+   },
+   {
+    "checks": [
+     "<p>The sum of the shares must equal the bill</p>",
+     "<p>Idle time is shown as its own line</p>",
+     "<p>Divides by usage or reservation, with a reason</p>",
+     "<p>Show first, charge later</p>",
+     "<p>What can't be assigned stays visible</p>"
+    ],
+    "strong": "<p>\"Direct costs go to the team. Shared ones by hours used, measured against <em>capacity</em>. What's left is idle, and belongs to the platform team, that is, to me. That gives me a reason to make it smaller. Resources without an owner are a line that should shrink every month. For the first half year we only show it, and nobody pays.\"</p>",
+    "revise": [
+     "CASE-21",
+     "DE-21"
+    ],
+    "probe": "<p>You divide everything by usage. One team leaves the cluster. What happens to the others?</p>",
+    "probe_answer": "<p>They pay more, though they did nothing. The idle part has been spread over fewer. That's how you get unfair arguments. So idle belongs to whoever decides on the size.</p>",
+    "hard": "<p>One team reserves half of the cluster and uses a tenth of it.</p>",
+    "hard_answer": "<p>Then it pays for the reservation, because nobody else could use it. If you divide by usage, blocking is free.</p>"
+   },
+   {
+    "checks": [
+     "<p>The answer first: amount, causes, proposal</p>",
+     "<p>Three measures with amount and effort</p>",
+     "<p>What you need from them</p>",
+     "<p>Honest about the missing alarm</p>",
+     "<p>No list of 40 details</p>"
+    ],
+    "strong": "<p>\"'The bill has doubled. Three things are responsible for 70%: a dashboard, a job and a cluster that never sleeps. We can stop all three in two weeks, for ten days of work. I need your backing with one team.' To the question: 'Yes. There was no alarm per team. It's been running since yesterday, and I'd rather have had it in spring.'\"</p>",
+    "revise": [
+     "DE-21",
+     "BI-01",
+     "DE-20"
+    ],
+    "probe": "<p>They ask what it will cost next year.</p>",
+    "probe_answer": "<p>Two numbers: if nothing happens, and with the three measures. With assumptions. A single exact number would be a pretence.</p>",
+    "hard": "<p>They want to stop all new projects until costs fall.</p>",
+    "hard_answer": "<p>I'd show that three things explain 70% of the increase. A stop hits the others who caused nothing. My counter-proposal: these three in two weeks, a budget alarm per team, and then we look again.</p>"
+   }
+  ],
+  "MOCK-19": [
+   {
+    "checks": [
+     "<p>Purpose and legal basis</p>",
+     "<p>Which data is needed for it, and which isn't</p>",
+     "<p>What people were told when they gave the data</p>",
+     "<p>Who sees it, for how long</p>",
+     "<p>Involves data protection early</p>"
+    ],
+    "strong": "<p>\"I'd ask which recommendation gets better with it. Usually purchases and clicks are enough, and then the chats don't need to be touched. If they're really needed: data protection first, then a pilot with aggregated topics, a period of 90 days, and no access to the text for people. The least data that serves the purpose is also the least to protect.\"</p>",
+    "revise": [
+     "DE-22",
+     "CASE-07"
+    ],
+    "probe": "<p>\"But we already have the data.\" Isn't that enough?</p>",
+    "probe_answer": "<p>No. It was collected for another purpose: to help with a problem. A new purpose needs its own basis. And customers would hardly expect it.</p>",
+    "hard": "<p>They only want to use <em>topics</em> from the chats, not the text. Is it all right then?</p>",
+    "hard_answer": "<p>Better, but not automatically. \"Asked about cancelling\" or \"mentioned illness\" is still personal, possibly sensitive. Have it checked, exclude certain topics, and test whether it helps at all.</p>"
+   },
+   {
+    "checks": [
+     "<p>Personal data in few places, facts with a random key</p>",
+     "<p>A register of all locations</p>",
+     "<p>Deletion as an event that each system confirms</p>",
+     "<p>Backups and exports considered</p>",
+     "<p>Facts may stay if they can no longer be linked</p>"
+    ],
+    "strong": "<p>\"One table links the person and a random key. All others only know the key. Deletion removes this link, and personal fields in the few places where they're kept. Each system confirms with a date, and a job looks for keys that should be gone. Exports have an owner and an expiry date. That's worth more than any later clean-up.\"</p>",
+    "revise": [
+     "DE-22",
+     "DE-11",
+     "PY-13"
+    ],
+    "probe": "<p>You delete the row that links name and key. Are the 60 tables anonymous now?</p>",
+    "probe_answer": "<p>Perhaps not. Free text, rare combinations or an exact location can still identify a person. The more precise the facts, the more has to go or be made coarser.</p>",
+    "hard": "<p>And the trained model?</p>",
+    "hard_answer": "<p>As a rule, a single person can't be taken out. Train again regularly without the deleted data, and check that it can't reproduce individual records. How strict this has to be is for the lawyers.</p>"
+   },
+   {
+    "checks": [
+     "<p>The combination identifies many people</p>",
+     "<p>A hash of a short number can be tried out</p>",
+     "<p>Counts how many rows are in groups below a limit</p>",
+     "<p>Coarser values: age groups, two-digit postcode</p>",
+     "<p>Random keys and not hashes</p>"
+    ],
+    "strong": "<p>\"<code>select count(*) from (select … count(*) over (partition by postcode, birth_date, sex) n) where n &lt; 5</code>. If the result isn't 0, it isn't anonymous. I'd replace the date with ten-year groups, shorten the postcode, use a random number per project, and count again. And the table stays under access control anyway.\"</p>",
+    "revise": [
+     "CASE-07",
+     "DE-22",
+     "SQL-04"
+    ],
+    "probe": "<p>How do you show it to the colleague within a minute?</p>",
+    "probe_answer": "<p>Count the rows whose combination of postcode, birth date and sex occurs only once. It's often the majority. Then ask how many people know one of these three about a neighbour.</p>",
+    "hard": "<p>They add a secret salt to the hash. Safe now?</p>",
+    "hard_answer": "<p>Better, as long as the salt stays secret. But the same person has the same hash in all tables, so they can be linked. And the three other columns are still there.</p>"
+   },
+   {
+    "checks": [
+     "<p>Measures who really reads what</p>",
+     "<p>Starts with the most sensitive</p>",
+     "<p>Roles by task and not per person</p>",
+     "<p>Quick way to request, with an expiry</p>",
+     "<p>Announces it, and watches after the change</p>"
+    ],
+    "strong": "<p>\"From the log I know who uses what. I begin with ten sensitive tables, and take away what's been unused for 90 days. For the rest, there are roles: 'support reads contact data', 'analysis reads keys without names'. Rights expire. And each quarter, owners get a list of who reads their data. It must be easier to do it right than to go around it.\"</p>",
+    "revise": [
+     "DE-22",
+     "PY-13",
+     "DM-15"
+    ],
+    "probe": "<p>From the log, 240 people have never opened the sensitive table. What do you do on Monday?</p>",
+    "probe_answer": "<p>Take their right away, with an announcement. Nobody will notice. That's 80% less risk in one day. The other 60 are asked what they need it for.</p>",
+    "hard": "<p>The head of a team demands full access \"in case\".</p>",
+    "hard_answer": "<p>Friendly, but no. \"In case\" is what the quick request is for: an hour in working time, limited to 30 days, with a reason. If this works well, nobody needs a stock of rights.</p>"
+   },
+   {
+    "checks": [
+     "<p>Takes it offline immediately</p>",
+     "<p>Informs data protection the same day</p>",
+     "<p>Secures logs: who saw it</p>",
+     "<p>Doesn't hide it and doesn't judge alone whether it must be reported</p>",
+     "<p>Looks for similar cases</p>"
+    ],
+    "strong": "<p>\"16:00 offline. 16:05 call to data protection, with what I know: which data, since when, who had access. I save the access log before it's overwritten. Then I check other dashboards from the same source. I leave open whether it's a case that has to be reported. That isn't my decision, but providing the facts is.\"</p>",
+    "revise": [
+     "DE-22",
+     "CASE-07",
+     "CASE-23"
+    ],
+    "probe": "<p>Your manager says: \"Let's do it on Monday, nobody has complained.\"</p>",
+    "probe_answer": "<p>The dashboard goes offline now; that's one click. And the deadline for reporting may already be running, because we know about it. I'd call data protection now and tell my manager so.</p>",
+    "hard": "<p>You built it yourself. Does that change anything?</p>",
+    "hard_answer": "<p>Nothing about the steps. I'd say it right away, because it'll come out, and because it helps the search. Whoever is punished for reporting reports nothing next time.</p>"
+   }
+  ],
+  "MOCK-20": [
+   {
+    "checks": [
+     "<p>Which questions, with real examples</p>",
+     "<p>What a wrong answer costs, for example a wrong price</p>",
+     "<p>Which source is the truth for prices and stock</p>",
+     "<p>What it should do if it doesn't know</p>",
+     "<p>How success is measured</p>"
+    ],
+    "strong": "<p>\"I'd start with 200 real questions, sorted into three groups: facts from a system (price, stock, order), explanations from documents, and questions that belong to a person. Only the second group is a search. For each, I agree on the right answer. That's the test, and it exists before the first line of code.\"</p>",
+    "revise": [
+     "DE-23",
+     "CASE-24"
+    ],
+    "probe": "<p>\"Which questions?\" They say: \"All of them.\" What now?</p>",
+    "probe_answer": "<p>Take 200 real questions from support and sort them. Often a third is \"where's my order?\", and that's a database query and not a document search.</p>",
+    "hard": "<p>Should the assistant state prices at all?</p>",
+    "hard_answer": "<p>If so, never from documents. The price comes from the system at the moment of the question, by a function call. The model only phrases it. A price in an old PDF would otherwise become an offer.</p>"
+   },
+   {
+    "checks": [
+     "<p>Passage with document, version, language, validity and access group</p>",
+     "<p>A fixed id from document and position</p>",
+     "<p>Changed documents replace all their old passages</p>",
+     "<p>Version of the embedding model stored</p>",
+     "<p>Rights are filtered during the search</p>"
+    ],
+    "strong": "<p>\"One row per passage, with document id, version, position, language, from–to, group and a hash of the text. If the hash is unchanged, I don't calculate the embedding again. An update replaces a document completely. The search always has two filters: valid today and permitted for this user. The version of the embedding model is a column, because two versions must never be mixed.\"</p>",
+    "revise": [
+     "DE-23",
+     "CASE-24",
+     "PY-18"
+    ],
+    "probe": "<p>Document 7 is shortened from ten passages to six. What happens to the other four?</p>",
+    "probe_answer": "<p>If you only write the new ones, four old passages remain and are still found. So replace by document: delete all of the old version and insert the new ones, in one step.</p>",
+    "hard": "<p>Why not filter rights <em>after</em> the search?</p>",
+    "hard_answer": "<p>If the ten best hits are all for dealers, nothing remains for a customer, although suitable ones exist further down. And every step after the search has already seen secret text. So filter in the search.</p>"
+   },
+   {
+    "checks": [
+     "<p>3 questions of difference are within chance</p>",
+     "<p>Same questions with both versions, compared in pairs</p>",
+     "<p>Repeats, because answers vary</p>",
+     "<p>Looks at what got worse</p>",
+     "<p>A larger or more targeted test set</p>"
+    ],
+    "strong": "<p>\"I wouldn't say so. 84 instead of 82% is three questions. I look at the pairs, run each question three times, and read all that changed. If five questions on returns are now wrong, that's more important than the average. And I'd say: 'No proven difference, but duration has halved, so let's take it.'\"</p>",
+    "revise": [
+     "CASE-24",
+     "SQL-09",
+     "DE-23"
+    ],
+    "probe": "<p>How would you compare it better with the same 150 questions?</p>",
+    "probe_answer": "<p>In pairs: how many went from wrong to right, and how many the other way? 12 better and 9 worse is nothing. 4 better and 0 worse would be more convincing than the total suggests.</p>",
+    "hard": "<p>Who decides what's \"correct\" for 2,000 answers a week?</p>",
+    "hard_answer": "<p>A second model as a judge, whose agreement with people was measured on a sample of 200. And people for the cases in which it's unsure. Without this check, the judge is just another opinion.</p>"
+   },
+   {
+    "checks": [
+     "<p>Results are saved in blocks and not at the end</p>",
+     "<p>Restart only does what's missing, by key and hash</p>",
+     "<p>Limit on parallel requests, and waiting with 429</p>",
+     "<p>Costs estimated beforehand</p>",
+     "<p>Version of the model in the key</p>"
+    ],
+    "strong": "<p>\"The key is hash of the text plus model version. I send blocks of 100, with at most 8 at the same time, and save each block at once. After a crash, an anti join finds what's missing. Before starting: 5 million × average length × price, and a limit that stops the job. A second run costs nothing, as everything's already there.\"</p>",
+    "revise": [
+     "PY-17",
+     "PY-11",
+     "PY-18"
+    ],
+    "probe": "<p>You store results under the passage's id. Then the text changes. What happens?</p>",
+    "probe_answer": "<p>The id exists, so it's skipped, and the vector belongs to the old text. The key must contain the hash of the text and the model's version.</p>",
+    "hard": "<p>Halfway through, the provider releases a new model version under the same name.</p>",
+    "hard_answer": "<p>Then half of the vectors aren't comparable with the other half. Use a fixed version name. If there isn't one, a control passage is calculated again every hour and compared with its first vector.</p>"
+   },
+   {
+    "checks": [
+     "<p>Translates 7% into consequences</p>",
+     "<p>Separates harmless and dangerous mistakes</p>",
+     "<p>Proposes a smaller, safe start</p>",
+     "<p>Names conditions for more</p>",
+     "<p>Doesn't only say no</p>"
+    ],
+    "strong": "<p>\"With 10,000 questions a day, 7% are 700 wrong answers daily. 600 of them are harmless, 100 aren't. I suggest: in two weeks for our own support staff, who check each answer. That already helps, and we collect real mistakes. For customers in eight weeks, first for product explanations, without prices. I'll show the number of dangerous mistakes every week.\"</p>",
+    "revise": [
+     "BI-01",
+     "CASE-24",
+     "DE-25"
+    ],
+    "probe": "<p>\"People make mistakes too.\" What do you answer?</p>",
+    "probe_answer": "<p>True, and we should compare: how many wrong answers does support give today? But a person makes one mistake once. The assistant makes the same one 10,000 times, in writing.</p>",
+    "hard": "<p>Which 7% would you accept?</p>",
+    "hard_answer": "<p>\"I didn't find it\" for a question that's in the manual: acceptable. A wrong price, wrong safety advice or somebody else's order: 0, and secured by technology and not by hope.</p>"
+   }
+  ],
+  "MOCK-21": [
+   {
+    "checks": [
+     "<p>Doesn't choose one before knowing the definitions</p>",
+     "<p>Asks for the query or source of each</p>",
+     "<p>Looks for date, status, tax, returns, currency</p>",
+     "<p>Builds a bridge between the numbers</p>",
+     "<p>Names who decides</p>"
+    ],
+    "strong": "<p>\"I'd draw a bridge: 13.0 ordered, minus not yet shipped, equals 12.4, minus returns and tax effects, equals 11.1. Each step with an amount. Then the CEO sees one story and not three truths. From now on they're called 'ordered', 'shipped' and 'net revenue', and only one of them is simply 'revenue'. Finance decides which.\"</p>",
+    "revise": [
+     "CASE-01",
+     "SQL-24",
+     "DM-15"
+    ],
+    "probe": "<p>You find: marketing counts orders, sales counts shipped goods, finance subtracts returns. Who's wrong?</p>",
+    "probe_answer": "<p>Nobody. They're three measures with the same name. What's wrong is the name.</p>",
+    "hard": "<p>After these three explanations, 80,000 are left over. Do you stop?</p>",
+    "hard_answer": "<p>No. Unexplained is unexplained. 80,000 may be two errors of half a million that nearly cancel out. I'd look for it by day and by country until it's explained or a very small amount remains that finance accepts.</p>"
+   },
+   {
+    "checks": [
+     "<p>Stores numerator and denominator, and not the ratio</p>",
+     "<p>Defines the measure as a ratio of sums</p>",
+     "<p>Marks measures that can't be added</p>",
+     "<p>Explains balances and distinct counts as further cases</p>",
+     "<p>A test with a case where the wrong method would show</p>"
+    ],
+    "strong": "<p>\"The layer knows revenue and cost as sums, and margin only as a formula over both, calculated at the level of the question. Then it's right for a month, a year and a country. Stock and customers have their own rules: last value, and distinct. For each measure there's a small test in which adding up would give a visibly wrong result.\"</p>",
+    "revise": [
+     "DM-12",
+     "DM-15",
+     "CASE-20"
+    ],
+    "probe": "<p>What about \"number of customers per month\"? May that be added up?</p>",
+    "probe_answer": "<p>No. Whoever buys in three months counts three times. For the quarter, count distinctly again, or use sketches that can be combined.</p>",
+    "hard": "<p>The analyst exports to a spreadsheet and does it there. Now?</p>",
+    "hard_answer": "<p>Then the layer's protection ends. The export contains sums of revenue and cost beside the percentage, and the total row already calculated. Most people take what's there.</p>"
+   },
+   {
+    "checks": [
+     "<p>Many-to-many: revenue counts once per category</p>",
+     "<p>Total must not be the sum of the bars</p>",
+     "<p>Options: main category, weights, or a clear note</p>",
+     "<p>Shows how the total is calculated separately</p>",
+     "<p>Asks which question is to be answered</p>"
+    ],
+    "strong": "<p>\"It isn't a calculation error; it's an unexplained rule. A product in two categories counts in both. I'd calculate the total from the sales alone, and write below the chart: 'Products can be in several categories.' If the bars must add up, we need a main category. I'd ask the manager which question they have.\"</p>",
+    "revise": [
+     "DM-10",
+     "SQL-03",
+     "DM-15"
+    ],
+    "probe": "<p>Which of the options do you choose?</p>",
+    "probe_answer": "<p>For \"how strong is this category?\", full revenue in each category with a note. For \"how is revenue divided?\", a main category or weights that add up to 1. Two questions, two charts.</p>",
+    "hard": "<p>Somebody proposes <code>sum(distinct amount)</code> for the total.</p>",
+    "hard_answer": "<p>That removes equal <em>amounts</em>, so two real sales at 20 euros become one. It's wrong in a way that's hardly noticed. Calculate the total without joining the categories.</p>"
+   },
+   {
+    "checks": [
+     "<p>Asks who decides what with it</p>",
+     "<p>Red and green alone are a problem for some people</p>",
+     "<p>Pie with 11 parts can't be compared</p>",
+     "<p>The cut axis exaggerates</p>",
+     "<p>Proposes a replacement with fewer elements</p>"
+    ],
+    "strong": "<p>\"What would you decide differently after looking at it? Those two or three things go to the top, with target, last year and trend. The 11 slices become a sorted bar chart. The line gets an honest axis. Colour only for what's outside the limits, together with a sign. The other ten tiles go to a second page, and I look at whether anyone opens it.\"</p>",
+    "revise": [
+     "BI-01",
+     "DM-15"
+    ],
+    "probe": "<p>Is an axis that doesn't start at 0 always wrong?</p>",
+    "probe_answer": "<p>No. For bars yes, because their length is the message. For a line, a section can be right, for example with a temperature. It must be clear, and it mustn't suggest a crisis.</p>",
+    "hard": "<p>The head of the department loves the gauge. They pay for the project.</p>",
+    "hard_answer": "<p>Then one gauge may stay, and beside it there's the number with target and trend. After four weeks I'd ask which one they looked at. I save my energy for the axis, since that one leads to wrong decisions.</p>"
+   },
+   {
+    "checks": [
+     "<p>0 and \"no data\" are different things</p>",
+     "<p>Freshness per source and country</p>",
+     "<p>Last known value with its date</p>",
+     "<p>Uses a check before publishing</p>",
+     "<p>Doesn't draw a missing day as a fall</p>"
+    ],
+    "strong": "<p>\"'France: no data since 06:00, last value yesterday 1.2 million.' Technically: a row per source with 'complete until', and measures that return empty and not 0 if this is too old. The total says what's missing in it. An honest gap costs one question. A false 0 costs a morning and trust for months.\"</p>",
+    "revise": [
+     "BI-01",
+     "DE-19",
+     "DE-20"
+    ],
+    "probe": "<p>How does the dashboard know that France is missing?</p>",
+    "probe_answer": "<p>From a table with the last complete delivery per source. If it's older than expected, the value is empty and the tile says since when.</p>",
+    "hard": "<p>The total for Europe contains France. What do you show there?</p>",
+    "hard_answer": "<p>Either the total without France, with the note \"without France\", for today <em>and</em> for comparison. Or yesterday's total. Never a total in which a country silently counts as 0.</p>"
+   }
+  ],
+  "MOCK-22": [
+   {
+    "checks": [
+     "<p>Defines progress as \"old thing turned off\"</p>",
+     "<p>Finds out which reports are used</p>",
+     "<p>Examines why nothing has been switched</p>",
+     "<p>Chooses one complete area as a test</p>",
+     "<p>Prepares a plan B for the contract</p>"
+    ],
+    "strong": "<p>\"70% copied and 0 switched means that we have two systems and double costs. I'd stop copying. I take one area, bring it to the end in ten weeks, including turning off the old one. This gives me a real speed. In parallel, I count what's used. I expect that a third isn't needed, and that saves more time than anything else.\"</p>",
+    "revise": [
+     "CASE-25",
+     "DE-13",
+     "DE-21"
+    ],
+    "probe": "<p>Why has nothing been switched, do you think?</p>",
+    "probe_answer": "<p>Because nobody could prove that the new numbers are right, or because nobody from the business was responsible for saying so. Rarely because of technology.</p>",
+    "hard": "<p>After three weeks you believe that 14 months isn't enough. When do you say it?</p>",
+    "hard_answer": "<p>Now, with the calculation and three options: reduce the scope, extend the contract for part of it, or more people, with the effect of each. In ten months only the most expensive of them is left.</p>"
+   },
+   {
+    "checks": [
+     "<p>Separates \"same result\" from \"better model\"</p>",
+     "<p>First compatible, so that users can switch</p>",
+     "<p>Behind it a clean model</p>",
+     "<p>Finds out which columns are used</p>",
+     "<p>Names an end date for the compatible view</p>"
+    ],
+    "strong": "<p>\"Both. The new model is a star with clean definitions. On top there's a view with the 90 old names, so that reports can switch without being rewritten. It has an end date and a counter for its use. That separates moving from improving. The team can prove the first and argue about the second.\"</p>",
+    "revise": [
+     "DM-16",
+     "CASE-25",
+     "DM-15"
+    ],
+    "probe": "<p>Of 340 columns, 90 are used. What do you do with the other 250?</p>",
+    "probe_answer": "<p>Leave them out, with an announcement and a list. If somebody needs one, it can be added in a day. To test 250 columns that nobody reads would be weeks.</p>",
+    "hard": "<p>Two of the 90 are calculated wrongly in the old system. Copy the error?</p>",
+    "hard_answer": "<p>First yes, so that the comparison comes to 0. Then correct it as a separate, announced step, with the old column beside the new one for a time. If you do both at once, you can't explain any difference.</p>"
+   },
+   {
+    "checks": [
+     "<p>Automatic comparison by key, not by eye</p>",
+     "<p>Classes for explained differences, approved by the business</p>",
+     "<p>Several weeks in parallel, including a month end</p>",
+     "<p>A criterion for switching, fixed before</p>",
+     "<p>Says that equal to the old one doesn't mean right</p>"
+    ],
+    "strong": "<p>\"Every night, all critical tables are compared by key, and each difference gets a class: rounding, time zone, empty text, corrected error, <em>unexplained</em>. The rule was fixed beforehand: 0 unexplained for ten days, among them a month end. Then the owner in the business signs. 'Looks good' isn't part of it.\"</p>",
+    "revise": [
+     "CASE-25",
+     "SQL-24",
+     "SQL-23"
+    ],
+    "probe": "<p>They looked, and said \"looks good\". What's that worth?</p>",
+    "probe_answer": "<p>Little. People check the numbers they know and only totals. In our lab, two tables had the same total and three wrong rows.</p>",
+    "hard": "<p>After four weeks, 0.02% of the rows are still unexplained. Do you switch?</p>",
+    "hard_answer": "<p>It depends on <em>which</em> ones. If they're spread, small, and the business signs for it: yes, with a list. If all of them are from one contract type, that's an error with a small share, and no.</p>"
+   },
+   {
+    "checks": [
+     "<p>Reads the plan before judging</p>",
+     "<p>Knows typical causes: row-by-row functions, many small updates, loops</p>",
+     "<p>Rewrites the approach and not only the syntax</p>",
+     "<p>Checks whether results are the same</p>",
+     "<p>Doesn't start with a larger cluster</p>"
+    ],
+    "strong": "<p>\"I take the plan and the number of commands. In most cases, it's code that was translated line by line: a function for each row, a loop with updates, a cursor. In our lab, the same small function took 1.22 seconds as Python and 0.33 as SQL. I rewrite the ten most expensive ones, with the old output as the test.\"</p>",
+    "revise": [
+     "CASE-25",
+     "PY-23",
+     "SQL-18"
+    ],
+    "probe": "<p>You find a loop with 30,000 single updates. Why was that fast in the old one?</p>",
+    "probe_answer": "<p>The old database was made for changing single rows, with indexes. In the new one, each update writes files and a new version. 30,000 versions, and each reads the ones before. The same logic as <em>one</em> join is quick.</p>",
+    "hard": "<p>The author says: \"Then I'll copy the loop to Python and use 50 threads.\"</p>",
+    "hard_answer": "<p>Then 50 writers compete for the same table, with conflicts. The problem is the row-by-row approach. I'd sit down with them and write the set-based version together. It's usually shorter.</p>"
+   },
+   {
+    "checks": [
+     "<p>Understands the fear: their knowledge becomes worthless</p>",
+     "<p>Asks for their knowledge and uses it visibly</p>",
+     "<p>Gives them a clear role in the new system</p>",
+     "<p>Honest about what ends</p>",
+     "<p>Doesn't promise what they can't keep</p>"
+    ],
+    "strong": "<p>\"'You've kept this alive for 15 years, and the company earned money with it every day. The system ends, and your knowledge doesn't. I need you for two things: to say what's right, and to help build the new one, with training from this month on. I can't promise that everything stays the same. I promise that you'll hear it from me first.' And then I keep to it.\"</p>",
+    "revise": [
+     "CASE-25",
+     "DE-20"
+    ],
+    "probe": "<p>The most experienced person says in front of everyone: \"This will never work.\"</p>",
+    "probe_answer": "<p>\"You've seen two attempts fail. What was the reason?\" And I write it down. It's probably the best list of risks I'll get. Then I ask which of them they'd solve first.</p>",
+    "hard": "<p>One of them quits in month four, with half of the knowledge.</p>",
+    "hard_answer": "<p>That was a known risk, so knowledge should be distributed from week one: in pairs, with the rules as tests and not in heads. I'd ask for four weeks of transition and extra pay for it. And I'd ask myself what I overlooked.</p>"
+   }
+  ],
+  "MOCK-23": [
+   {
+    "checks": [
+     "<p>Joined the budget to each line and removed copies afterwards</p>",
+     "<p>Recognised row_number() = 1 as a repair</p>",
+     "<p>Aggregate to the shared grain first</p>",
+     "<p>Partial aggregation before the shuffle explains the small number</p>",
+     "<p>Named the risk with later filters</p>"
+    ],
+    "strong": "<p>\"The window numbers the copies which the join created, so that the budget is only counted once. That's a repair of a wrong grain. I add up the ledger per department and month and then join 4,800 rows to 4,800 rows. Less shuffle, but above all nothing left that has to be hidden.\"</p>",
+    "revise": [
+     "CASE-20",
+     "DE-04",
+     "SQL-03"
+    ],
+    "probe": "<p>Why is the second shuffle so small?</p>",
+    "probe_answer": "<p>Each task first adds up its lines per department and month. At most 4,800 rows leave each task, and not more than a million.</p>",
+    "hard": "<p>The author says: \"It's right, and 2 seconds don't matter.\" When does it become wrong?</p>",
+    "hard_answer": "<p>As soon as somebody filters after the numbering. If line 1 is filtered out, the budget is gone. A structure that creates copies and hides them breaks with the next change.</p>"
+   },
+   {
+    "checks": [
+     "<p>Shuffle isn't always the bottleneck</p>",
+     "<p>50 million rows are generated and pass through a window</p>",
+     "<p>Looks at rows per operator and task time</p>",
+     "<p>Explains the duration-based alternative</p>",
+     "<p>Knows where the generated rows appear in the plan</p>"
+    ],
+    "strong": "<p>\"Shuffle is one possible cost. Here it's the number of rows: 500,000 readings become 50 million, and each goes through sort and window. The second version asks for each reading how long it was valid, with <code>lead()</code>. It moves a few megabytes and processes a hundredth of the rows. I look at rows and task time first, and don't follow a rule of thumb.\"</p>",
+    "revise": [
+     "CASE-22",
+     "DE-02",
+     "DE-03"
+    ],
+    "probe": "<p>Where in the plan would you see the 50 million?</p>",
+    "probe_answer": "<p>In <code>Generate</code>: \"number of output rows\". If a small table comes out of the scan and a hundred times as much out of the next node, that's the place.</p>",
+    "hard": "<p>When would you accept the grid of minutes all the same?</p>",
+    "hard_answer": "<p>If several sensors have to be compared minute by minute, or a model needs equal steps. Then as coarse as possible, for a short period, and as the last step.</p>"
+   },
+   {
+    "checks": [
+     "<p>NULLs never find a partner but are shuffled</p>",
+     "<p>All in one partition</p>",
+     "<p>Split: NULLs past the join with UNION ALL</p>",
+     "<p>Why salting is unnecessary here</p>",
+     "<p>What an inner join would do</p>"
+    ],
+    "strong": "<p>\"Before salting, I ask what the hot key <em>is</em>. Here it's NULL, and that never matches. So these rows don't have to be joined at all. I split the query and put both parts together again. Salting would distribute the useless work evenly, and copy the other side. If the owner table is small enough, a broadcast solves it more simply.\"</p>",
+    "revise": [
+     "CASE-21",
+     "DE-06",
+     "SP-01"
+    ],
+    "probe": "<p>Why not simply filter the NULLs out?</p>",
+    "probe_answer": "<p>With a left join they belong in the result. Here they're more than half of the bill. Filtering makes it fast and wrong.</p>",
+    "hard": "<p>The time only fell from 2.75 to 2.06 seconds. Why not more?</p>",
+    "hard_answer": "<p>The table is now read twice, with a wide text column, and that costs. In a cluster, where shuffle crosses the network, I'd expect a larger difference. I'd measure it there before promising anything.</p>"
+   },
+   {
+    "checks": [
+     "<p>The name alone is no reason</p>",
+     "<p>One side has only 24 rows</p>",
+     "<p>The alternative reads the table 24 times</p>",
+     "<p>Rows are aggregated directly afterwards</p>",
+     "<p>Says when it becomes dangerous</p>"
+    ],
+    "strong": "<p>\"I look at the size of the smaller side. With 24 month ends, each row is tested 24 times, in memory, and counted right away. The 'clean' version has 24 scans and is several times slower. A rule such as 'never a nested loop' saves thinking and costs time here. For daily data over ten years, I'd choose a different method.\"</p>",
+    "revise": [
+     "CASE-23",
+     "DE-05",
+     "SQL-14"
+    ],
+    "probe": "<p>When does this node become dangerous?</p>",
+    "probe_answer": "<p>When both sides are large, or grow. A million times 24 is fine; a million times 100,000 isn't. And when it's there because an equality is missing by mistake.</p>",
+    "hard": "<p>Now it's 3,650 days and not 24 months. Still good?</p>",
+    "hard_answer": "<p>3 million × 3,650 are 11 billion comparisons. No. Then turn jobs into changes: +1 at the start, −1 at the end, add per day, running total. No range join at all.</p>"
+   },
+   {
+    "checks": [
+     "<p>The difference is small and not in the bitmap's favour</p>",
+     "<p>Explains why: the join filters while reading</p>",
+     "<p>The bitmap shuffles all events</p>",
+     "<p>Asks for a measurement with production size</p>",
+     "<p>Names the case in which it pays off: stored and reused</p>"
+    ],
+    "strong": "<p>\"As it is, I'd take the simple join: just as fast, and everybody can read it. The table of players is small and is broadcast, so most events drop out while being read. The bitmap has to bring all events together per player first. I'd ask for a measurement on a tenth of production before we believe in 'later'. Clever isn't an argument, and a number is.\"</p>",
+    "revise": [
+     "CASE-11",
+     "DE-08",
+     "DE-02"
+    ],
+    "probe": "<p>What would have to change for the bitmap to win?</p>",
+    "probe_answer": "<p>It's calculated once a day and stored, and then answers many questions. Or there are so many players that their table can't be broadcast any more.</p>",
+    "hard": "<p>They've worked on it for a week. How do you say no?</p>",
+    "hard_answer": "<p>\"The idea is good, the place isn't. Let's store it as a table, then all retention questions become quick.\" If nobody needs that, I'd thank them for the measurement, because it saved us from introducing it.</p>"
+   }
+  ],
+  "MOCK-24": [
+   {
+    "checks": [
+     "<p>Makes the criteria explicit before comparing</p>",
+     "<p>A limited test with a real case</p>",
+     "<p>Names who decides, and by when</p>",
+     "<p>Considers the cost of having two</p>",
+     "<p>Gives the losing side a reasonable way</p>"
+    ],
+    "strong": "<p>\"I'd invite both to write down five criteria <em>before</em> anybody defends a product. Then both solve the same real case within two weeks. The decision date is fixed, and the person deciding too. My experience is that most of the argument is about who's respected. So I make sure that the losing side takes a visible part in introducing it.\"</p>",
+    "revise": [
+     "DE-13",
+     "DE-25"
+    ],
+    "probe": "<p>Both meet the criteria equally well. Now?</p>",
+    "probe_answer": "<p>Then it matters little which one we take, and three months of arguing were more expensive than the difference. Decide by the cost of changing: the one that more people already know.</p>",
+    "hard": "<p>The team that lost simply continues with its tool.</p>",
+    "hard_answer": "<p>I'd ask why. If there's a real need, an exception with an owner and costs. If not, their management has to decide with me. A standard that nobody enforces is a recommendation, and then it should be called one.</p>"
+   },
+   {
+    "checks": [
+     "<p>Asks for the damage and deadline of each</p>",
+     "<p>The wrong table first, because decisions depend on it</p>",
+     "<p>Access is quick: do it at once</p>",
+     "<p>Tells the CEO when and why, and doesn't just postpone</p>",
+     "<p>Says what won't be done</p>"
+    ],
+    "strong": "<p>\"Access takes twenty minutes and unblocks a team: first. Then both people go to the wrong table, because decisions are being made with it every day. Before that, five minutes to put a note on it. The CEO gets a message within the hour: 'By Wednesday, 12:00, because the source for it has an error that we're repairing.' And I say what's postponed because of it.\"</p>",
+    "revise": [
+     "DE-20",
+     "BI-01"
+    ],
+    "probe": "<p>The CEO's assistant says: \"It has to be today.\"</p>",
+    "probe_answer": "<p>I ask what it's needed for. Often it's a meeting on Thursday, or one number out of ten is enough for today. If it's really today: that number, by hand, checked.</p>",
+    "hard": "<p>The CEO bases the report on the table that's wrong. Does that change anything?</p>",
+    "hard_answer": "<p>It makes it easy. Both are now the same task. \"The report would have wrong numbers today. By Wednesday it's right.\" Nobody wants to present the wrong one faster.</p>"
+   },
+   {
+    "checks": [
+     "<p>A real mistake with a consequence for others</p>",
+     "<p>Says what was known at the time, and what was overlooked</p>",
+     "<p>Names their own part without blaming</p>",
+     "<p>What they changed since</p>",
+     "<p>How they'd recognise it earlier</p>"
+    ],
+    "strong": "<p>\"I introduced a data catalogue, because I thought that documentation was missing. After a year, 9 of 200 people used it. I'd asked managers and not those who search for tables. They didn't want texts; they wanted to know whom to ask. Four months for two people. Since then, I test with five users before I build, and write down at the start at which number we stop.\"</p>",
+    "revise": [
+     "DE-13",
+     "DE-20"
+    ],
+    "probe": "<p>When did you first have a doubt?</p>",
+    "probe_answer": "<p>An honest answer usually is: early. The interesting part is why it wasn't said aloud. Good candidates have since fixed a date or number at which they'd stop.</p>",
+    "hard": "<p>What did it cost, and who bore it?</p>",
+    "hard_answer": "<p>An amount or months, and names of roles: a team worked for four months on something that was turned off. Whoever only speaks of \"lessons\" hasn't calculated it.</p>"
+   },
+   {
+    "checks": [
+     "<p>Turns it into numbers: which size, when</p>",
+     "<p>Finds out what's behind it</p>",
+     "<p>Separates decisions that can be reversed from those that can't</p>",
+     "<p>Speaks with the person alone first</p>",
+     "<p>Uses their strength in the right place</p>"
+    ],
+    "strong": "<p>\"I'd ask for numbers: 'At how many users does it break, and how long would the change take then?' Usually the answer is that we have two years. In private, I'd say what I see: 'Your warnings are good, but because there are ten each time, nobody hears the important one.' And I'd give them the decisions that can't be undone. That's where we need them.\"</p>",
+    "revise": [
+     "DE-24",
+     "DE-25",
+     "DM-08"
+    ],
+    "probe": "<p>They say: \"At 100 times the size, it breaks.\" They're right. What do you do?</p>",
+    "probe_answer": "<p>Write it down: \"Up to about 20 times it's fine; from there we need this change, about three weeks.\" With an alarm at 10 times. Then it's a plan and not an argument.</p>",
+    "hard": "<p>When are they right to block it?</p>",
+    "hard_answer": "<p>With decisions that can hardly be undone: a key in all tables, what's stored of personal data, a public interface. There, a week of thinking is cheap. For the rest it isn't.</p>"
+   },
+   {
+    "checks": [
+     "<p>Listens first, with a time limit</p>",
+     "<p>An early, small, visible result</p>",
+     "<p>No big reorganisation before understanding</p>",
+     "<p>Says what they'd want to know from the interviewer</p>",
+     "<p>Checks with their manager what success is</p>"
+    ],
+    "strong": "<p>\"30 days: talks with twenty people, the same three questions each, and I work on call along with the team. 60 days: I repair one thing that annoys everybody and that I can finish. 90 days: a page with the three largest problems, what I'd do first, and what I'd leave. And today I'd ask you: what would have to be different after a year for you to say that hiring me was right?\"</p>",
+    "revise": [
+     "DE-25",
+     "DE-20"
+    ],
+    "probe": "<p>What would you <em>not</em> do in the first month?</p>",
+    "probe_answer": "<p>Announce a new architecture. And criticise what exists before I know why it was built like that. There was usually a reason.</p>",
+    "hard": "<p>After 30 days you see that the job isn't what was promised.</p>",
+    "hard_answer": "<p>I'd say it quickly and concretely to the person who hired me: what was agreed, what I see, what I suggest. After a year of silence, it's nobody's fault any more except mine.</p>"
+   }
+  ],
+  "MOCK-25": [
+   {
+    "checks": [
+     "<p>Until when does a sale count: the exact deadline and whose clock</p>",
+     "<p>What happens to tickets that arrive late from offline shops</p>",
+     "<p>What proof does the regulator want</p>",
+     "<p>How is a cancelled ticket treated</p>",
+     "<p>Who may see who's playing</p>"
+    ],
+    "strong": "<p>\"This is less about analysis than about evidence. So: which moment closes sales, who measures it, and what's handed over <em>before</em> the draw? I'd store each ticket with the time of sale and time of arrival. At the deadline, a file with all tickets and its checksum goes to the regulator. Everything after it's a separate list with a reason.\"</p>",
+    "revise": [
+     "DM-14",
+     "DE-25",
+     "CASE-14"
+    ],
+    "probe": "<p>A shop was offline. 40 tickets sold at 18:55 arrive at 19:20. The draw was at 19:00. Do they count?</p>",
+    "probe_answer": "<p>The rules decide this, not the technology. The data has to have both times and a proof from the terminal, such as a signature. Without proof, somebody could \"sell\" after the draw.</p>",
+    "hard": "<p>Why isn't a normal sales table enough for the proof?</p>",
+    "hard_answer": "<p>Because an administrator can change it. You need something unchangeable: a sealed file with a checksum before the draw, handed to a third party. Then each later change is visible.</p>"
+   },
+   {
+    "checks": [
+     "<p>Ticket, row and participation in a draw are different grains</p>",
+     "<p>Price belongs to the ticket and is divided only by a rule</p>",
+     "<p>Winnings per row and draw</p>",
+     "<p>Payout as an event of its own</p>",
+     "<p>No join of rows and draws with the price</p>"
+    ],
+    "strong": "<p>\"<code>ticket</code>, one row per ticket with the price. <code>ticket_row</code>, one per row of numbers. <code>participation</code>, one per ticket and draw, with its share of the price. <code>win</code>, one per row and draw that won. <code>payout</code>, one per payment. Rows and draws only meet when determining the winners, and there no price is carried along, or it would count sixty times.\"</p>",
+    "revise": [
+     "DM-02",
+     "DM-12",
+     "CASE-19"
+    ],
+    "probe": "<p>Revenue per draw: how do you calculate it if the ticket pays for five?</p>",
+    "probe_answer": "<p>Divide the price into five parts in whole cents, with a fixed rule for the remainder, and count each part on the day of its draw. The sum must equal the price.</p>",
+    "hard": "<p>Winnings that nobody collects expire after three years. Where's that?</p>",
+    "hard_answer": "<p>\"Won\", \"paid out\" and \"expired\" are three events. The open amount is their difference at a date, a balance. It's a debt in the accounts, so it must be right on each day.</p>"
+   },
+   {
+    "checks": [
+     "<p>Numbers as rows or as a bit set, with the count of matches</p>",
+     "<p>Only rows that take part in this draw</p>",
+     "<p>One result per row and draw</p>",
+     "<p>Independent second calculation</p>",
+     "<p>Comparison with the expected number of winners</p>"
+    ],
+    "strong": "<p>\"I store the six numbers as a 49-bit integer. Then <code>bit_count(row &amp; draw) &gt;= 3</code> is one calculation per row, in one pass without a join to numbers. A second version, written by somebody else, uses single numbers and <code>group by</code>. Both have to agree on every row, and the total has to fit the probability. Only then are winnings released.\"</p>",
+    "revise": [
+     "SQL-22",
+     "SQL-24",
+     "CASE-11"
+    ],
+    "probe": "<p>How do you know that your number of winners is plausible?</p>",
+    "probe_answer": "<p>The probability is known. For three or more right with 6 of 49, it's about 1.9%. With 30 million rows, I expect about 560,000. 5,000 or 5 million would be an error.</p>",
+    "hard": "<p>Two independent programs give different results for one row. What now?</p>",
+    "hard_answer": "<p>No payout until it's explained. Look at this row by hand. That's the purpose of two calculations: they aren't for choosing the nicer one, but for stopping.</p>"
+   },
+   {
+    "checks": [
+     "<p>Terminals store signed tickets locally</p>",
+     "<p>The state is visible: which shops are missing</p>",
+     "<p>The decision on postponing isn't the engineer's</p>",
+     "<p>Prepared rules and not improvisation</p>",
+     "<p>The late list is separate and complete</p>"
+    ],
+    "strong": "<p>\"The terminals continue to sell only if the rules allow it, and sign each ticket with a time. The dashboard shows missing shops within a minute. The head of the draw decides whether to wait, by a rule that was agreed with the regulator beforehand. My job is to give them the number and carry out the decision, and to log who decided what, and when.\"</p>",
+    "revise": [
+     "DE-20",
+     "CASE-22",
+     "DE-17"
+    ],
+    "probe": "<p>What do you give the person who has to decide, and when?</p>",
+    "probe_answer": "<p>Within two minutes: 600 of 4,000 shops, about so many tickets by the usual sales at this time, expected duration unknown. And the two prepared options with consequences.</p>",
+    "hard": "<p>They ask: \"Can't you just let the late ones in?\"</p>",
+    "hard_answer": "<p>Technically yes, and that's exactly why not without a decision by the lottery and the regulator. The moment I accept tickets after the deadline without a rule, the proof is worth nothing.</p>"
+   },
+   {
+    "checks": [
+     "<p>Proof doesn't depend on trust in the operator</p>",
+     "<p>Checksum handed over before the draw</p>",
+     "<p>Shows how a manipulation would be noticed</p>",
+     "<p>Admits what the system doesn't prove</p>",
+     "<p>Speaks clearly and without jargon</p>"
+    ],
+    "strong": "<p>\"You don't have to trust me. At 19:00 you received a file and calculated its checksum yourself. At 19:05 the numbers were drawn. Each winner must be in <em>your</em> file. If I'd added a ticket afterwards, it'd be missing there. And if I'd changed a single digit, the checksum would be different. What this doesn't prove is that a shop sold fairly. For that, there's the terminal's signature and your inspections.\"</p>",
+    "revise": [
+     "CASE-14",
+     "DE-22",
+     "BI-01"
+    ],
+    "probe": "<p>\"And if you've manipulated the file <em>before</em> handing it over?\"</p>",
+    "probe_answer": "<p>Before the draw, that brings nothing, since nobody knows the numbers. That's the point of the order: first the file is sealed, then the draw.</p>",
+    "hard": "<p>\"And if the draw is manipulated?\" Your answer?</p>",
+    "hard_answer": "<p>My system doesn't prove that, and I'd say so. The draw has its own supervision. I prove one thing: the list of tickets existed before the numbers.</p>"
+   }
   ]
  }
 }

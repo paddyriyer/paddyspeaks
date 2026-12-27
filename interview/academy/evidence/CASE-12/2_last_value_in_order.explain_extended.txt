@@ -1,0 +1,38 @@
+== Parsed Logical Plan ==
+'Project ['count(1) AS events#652, 'count('person) AS assigned#653, 'count(distinct 'person) AS people#654]
++- 'SubqueryAlias __auto_generated_subquery_name
+   +- 'Project ['last_value('member, true) windowspecdefinition('device, 'ts ASC NULLS FIRST, unspecifiedframe$()) AS person#651]
+      +- 'UnresolvedRelation [app_event], [], false
+
+== Analyzed Logical Plan ==
+events: bigint, assigned: bigint, people: bigint
+Aggregate [count(1) AS events#652L, count(person#651L) AS assigned#653L, count(distinct person#651L) AS people#654L]
++- SubqueryAlias __auto_generated_subquery_name
+   +- Project [person#651L]
+      +- Project [member#7L, device#5L, ts#6L, person#651L, person#651L]
+         +- Window [last_value(member#7L, true) windowspecdefinition(device#5L, ts#6L ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS person#651L], [device#5L], [ts#6L ASC NULLS FIRST]
+            +- Project [member#7L, device#5L, ts#6L]
+               +- SubqueryAlias app_event
+                  +- View (`app_event`, [id#4L, device#5L, ts#6L, member#7L])
+                     +- Relation [id#4L,device#5L,ts#6L,member#7L] parquet
+
+== Optimized Logical Plan ==
+Aggregate [count(1) AS events#652L, count(person#651L) AS assigned#653L, count(distinct person#651L) AS people#654L]
++- Project [person#651L]
+   +- Window [last_value(member#7L, true) windowspecdefinition(device#5L, ts#6L ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS person#651L], [device#5L], [ts#6L ASC NULLS FIRST]
+      +- Project [member#7L, device#5L, ts#6L]
+         +- Relation [id#4L,device#5L,ts#6L,member#7L] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[count(1), count(person#651L), count(distinct person#651L)], output=[events#652L, assigned#653L, people#654L])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=2750]
+      +- HashAggregate(keys=[], functions=[merge_count(1), merge_count(person#651L), partial_count(distinct person#651L)], output=[count#660L, count#662L, count#665L])
+         +- HashAggregate(keys=[person#651L], functions=[merge_count(1), merge_count(person#651L)], output=[person#651L, count#660L, count#662L])
+            +- Exchange hashpartitioning(person#651L, 8), ENSURE_REQUIREMENTS, [plan_id=2746]
+               +- HashAggregate(keys=[person#651L], functions=[partial_count(1), partial_count(person#651L)], output=[person#651L, count#660L, count#662L])
+                  +- Project [person#651L]
+                     +- Window [last_value(member#7L, true) windowspecdefinition(device#5L, ts#6L ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS person#651L], [device#5L], [ts#6L ASC NULLS FIRST]
+                        +- Sort [device#5L ASC NULLS FIRST, ts#6L ASC NULLS FIRST], false, 0
+                           +- Exchange hashpartitioning(device#5L, 8), ENSURE_REQUIREMENTS, [plan_id=2740]
+                              +- FileScan parquet [device#5L,ts#6L,member#7L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_app_event], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<device:bigint,ts:bigint,member:bigint>

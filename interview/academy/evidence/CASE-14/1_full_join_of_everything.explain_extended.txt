@@ -1,0 +1,48 @@
+== Parsed Logical Plan ==
+'Project ['ref, 'o.cents AS ours#21, 't.cents AS theirs#22]
++- 'Filter NOT ('o.cents <=> 't.cents)
+   +- 'Join UsingJoin(FullOuter, [ref])
+      :- 'SubqueryAlias o
+      :  +- 'Project ['ref, 'cents]
+      :     +- 'UnresolvedRelation [ours], [], false
+      +- 'SubqueryAlias t
+         +- 'Project ['ref, 'cents]
+            +- 'UnresolvedRelation [theirs], [], false
+
+== Analyzed Logical Plan ==
+ref: bigint, ours: bigint, theirs: bigint
+Project [ref#23L, cents#1L AS ours#21L, cents#4L AS theirs#22L]
++- Filter NOT (cents#1L <=> cents#4L)
+   +- Project [coalesce(ref#0L, ref#3L) AS ref#23L, cents#1L, cents#4L]
+      +- Join FullOuter, (ref#0L = ref#3L)
+         :- SubqueryAlias o
+         :  +- Project [ref#0L, cents#1L]
+         :     +- SubqueryAlias ours
+         :        +- View (`ours`, [ref#0L, cents#1L, note#2])
+         :           +- Relation [ref#0L,cents#1L,note#2] parquet
+         +- SubqueryAlias t
+            +- Project [ref#3L, cents#4L]
+               +- SubqueryAlias theirs
+                  +- View (`theirs`, [ref#3L, cents#4L, note#5])
+                     +- Relation [ref#3L,cents#4L,note#5] parquet
+
+== Optimized Logical Plan ==
+Project [coalesce(ref#0L, ref#3L) AS ref#23L, cents#1L AS ours#21L, cents#4L AS theirs#22L]
++- Filter NOT (cents#1L <=> cents#4L)
+   +- Join FullOuter, (ref#0L = ref#3L)
+      :- Project [ref#0L, cents#1L]
+      :  +- Relation [ref#0L,cents#1L,note#2] parquet
+      +- Project [ref#3L, cents#4L]
+         +- Relation [ref#3L,cents#4L,note#5] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- Project [coalesce(ref#0L, ref#3L) AS ref#23L, cents#1L AS ours#21L, cents#4L AS theirs#22L]
+   +- Filter NOT (cents#1L <=> cents#4L)
+      +- SortMergeJoin [ref#0L], [ref#3L], FullOuter
+         :- Sort [ref#0L ASC NULLS FIRST], false, 0
+         :  +- Exchange hashpartitioning(ref#0L, 8), ENSURE_REQUIREMENTS, [plan_id=573]
+         :     +- FileScan parquet [ref#0L,cents#1L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_ours], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<ref:bigint,cents:bigint>
+         +- Sort [ref#3L ASC NULLS FIRST], false, 0
+            +- Exchange hashpartitioning(ref#3L, 8), ENSURE_REQUIREMENTS, [plan_id=574]
+               +- FileScan parquet [ref#3L,cents#4L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_theirs], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<ref:bigint,cents:bigint>

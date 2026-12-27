@@ -1,0 +1,141 @@
+== Physical Plan ==
+AdaptiveSparkPlan (22)
++- == Final Plan ==
+   ResultQueryStage (14)
+   +- * HashAggregate (13)
+      +- AQEShuffleRead (12), coalesced
+         +- ShuffleQueryStage (11), Statistics(sizeInBytes=2.6 KiB, rowCount=48)
+            +- Exchange (10)
+               +- * HashAggregate (9)
+                  +- * HashAggregate (8)
+                     +- AQEShuffleRead (7), coalesced
+                        +- ShuffleQueryStage (6), Statistics(sizeInBytes=410.2 MiB, rowCount=7.68E+6)
+                           +- Exchange (5)
+                              +- * HashAggregate (4)
+                                 +- * Expand (3)
+                                    +- * ColumnarToRow (2)
+                                       +- Scan parquet  (1)
++- == Initial Plan ==
+   HashAggregate (21)
+   +- Exchange (20)
+      +- HashAggregate (19)
+         +- HashAggregate (18)
+            +- Exchange (17)
+               +- HashAggregate (16)
+                  +- Expand (15)
+                     +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [5]: [item_id#6L, order_id#7L, buyer_id#8L, month#9L, cents#10L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_market_item]
+ReadSchema: struct<item_id:bigint,order_id:bigint,buyer_id:bigint,month:bigint,cents:bigint>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [5]: [item_id#6L, order_id#7L, buyer_id#8L, month#9L, cents#10L]
+
+(3) Expand [codegen id : 1]
+Input [5]: [item_id#6L, order_id#7L, buyer_id#8L, month#9L, cents#10L]
+Arguments: [[month#9L, null, null, null, 0, cents#10L], [month#9L, item_id#6L, null, null, 1, null], [month#9L, null, buyer_id#8L, null, 2, null], [month#9L, null, null, order_id#7L, 3, null]], [month#9L, market_item.item_id#158L, market_item.buyer_id#159L, market_item.order_id#160L, gid#157, market_item.cents#161L]
+
+(4) HashAggregate [codegen id : 1]
+Input [6]: [month#9L, market_item.item_id#158L, market_item.buyer_id#159L, market_item.order_id#160L, gid#157, market_item.cents#161L]
+Keys [5]: [month#9L, market_item.item_id#158L, market_item.buyer_id#159L, market_item.order_id#160L, gid#157]
+Functions [1]: [partial_sum(market_item.cents#161L)]
+Aggregate Attributes [1]: [sum#174L]
+Results [6]: [month#9L, market_item.item_id#158L, market_item.buyer_id#159L, market_item.order_id#160L, gid#157, sum#175L]
+
+(5) Exchange
+Input [6]: [month#9L, market_item.item_id#158L, market_item.buyer_id#159L, market_item.order_id#160L, gid#157, sum#175L]
+Arguments: hashpartitioning(month#9L, market_item.item_id#158L, market_item.buyer_id#159L, market_item.order_id#160L, gid#157, 8), ENSURE_REQUIREMENTS, [plan_id=417]
+
+(6) ShuffleQueryStage
+Output [6]: [month#9L, market_item.item_id#158L, market_item.buyer_id#159L, market_item.order_id#160L, gid#157, sum#175L]
+Arguments: 0
+
+(7) AQEShuffleRead
+Input [6]: [month#9L, market_item.item_id#158L, market_item.buyer_id#159L, market_item.order_id#160L, gid#157, sum#175L]
+Arguments: coalesced
+
+(8) HashAggregate [codegen id : 2]
+Input [6]: [month#9L, market_item.item_id#158L, market_item.buyer_id#159L, market_item.order_id#160L, gid#157, sum#175L]
+Keys [5]: [month#9L, market_item.item_id#158L, market_item.buyer_id#159L, market_item.order_id#160L, gid#157]
+Functions [1]: [sum(market_item.cents#161L)]
+Aggregate Attributes [1]: [sum(market_item.cents#161L)#156L]
+Results [6]: [month#9L, market_item.item_id#158L, market_item.buyer_id#159L, market_item.order_id#160L, gid#157, sum(market_item.cents#161L)#156L AS sum(market_item.cents)#162L]
+
+(9) HashAggregate [codegen id : 2]
+Input [6]: [month#9L, market_item.item_id#158L, market_item.buyer_id#159L, market_item.order_id#160L, gid#157, sum(market_item.cents)#162L]
+Keys [1]: [month#9L]
+Functions [4]: [partial_count(market_item.item_id#158L) FILTER (WHERE (gid#157 = 1)), partial_count(market_item.order_id#160L) FILTER (WHERE (gid#157 = 3)), partial_count(market_item.buyer_id#159L) FILTER (WHERE (gid#157 = 2)), partial_first(sum(market_item.cents)#162L, true) FILTER (WHERE (gid#157 = 0))]
+Aggregate Attributes [5]: [count#164L, count#165L, count#166L, first#167L, valueSet#168]
+Results [6]: [month#9L, count#169L, count#170L, count#171L, first#172L, valueSet#173]
+
+(10) Exchange
+Input [6]: [month#9L, count#169L, count#170L, count#171L, first#172L, valueSet#173]
+Arguments: hashpartitioning(month#9L, 8), ENSURE_REQUIREMENTS, [plan_id=457]
+
+(11) ShuffleQueryStage
+Output [6]: [month#9L, count#169L, count#170L, count#171L, first#172L, valueSet#173]
+Arguments: 1
+
+(12) AQEShuffleRead
+Input [6]: [month#9L, count#169L, count#170L, count#171L, first#172L, valueSet#173]
+Arguments: coalesced
+
+(13) HashAggregate [codegen id : 3]
+Input [6]: [month#9L, count#169L, count#170L, count#171L, first#172L, valueSet#173]
+Keys [1]: [month#9L]
+Functions [4]: [count(market_item.item_id#158L), count(market_item.order_id#160L), count(market_item.buyer_id#159L), first(sum(market_item.cents)#162L, true)]
+Aggregate Attributes [4]: [count(market_item.item_id#158L)#153L, count(market_item.order_id#160L)#154L, count(market_item.buyer_id#159L)#155L, first(sum(market_item.cents)#162L) ignore nulls#163L]
+Results [5]: [month#9L, count(market_item.item_id#158L)#153L AS items#149L, count(market_item.order_id#160L)#154L AS orders#150L, count(market_item.buyer_id#159L)#155L AS buyers#151L, first(sum(market_item.cents)#162L) ignore nulls#163L AS gmv#152L]
+
+(14) ResultQueryStage
+Output [5]: [month#9L, items#149L, orders#150L, buyers#151L, gmv#152L]
+Arguments: 2
+
+(15) Expand
+Input [5]: [item_id#6L, order_id#7L, buyer_id#8L, month#9L, cents#10L]
+Arguments: [[month#9L, null, null, null, 0, cents#10L], [month#9L, item_id#6L, null, null, 1, null], [month#9L, null, buyer_id#8L, null, 2, null], [month#9L, null, null, order_id#7L, 3, null]], [month#9L, market_item.item_id#158L, market_item.buyer_id#159L, market_item.order_id#160L, gid#157, market_item.cents#161L]
+
+(16) HashAggregate
+Input [6]: [month#9L, market_item.item_id#158L, market_item.buyer_id#159L, market_item.order_id#160L, gid#157, market_item.cents#161L]
+Keys [5]: [month#9L, market_item.item_id#158L, market_item.buyer_id#159L, market_item.order_id#160L, gid#157]
+Functions [1]: [partial_sum(market_item.cents#161L)]
+Aggregate Attributes [1]: [sum#174L]
+Results [6]: [month#9L, market_item.item_id#158L, market_item.buyer_id#159L, market_item.order_id#160L, gid#157, sum#175L]
+
+(17) Exchange
+Input [6]: [month#9L, market_item.item_id#158L, market_item.buyer_id#159L, market_item.order_id#160L, gid#157, sum#175L]
+Arguments: hashpartitioning(month#9L, market_item.item_id#158L, market_item.buyer_id#159L, market_item.order_id#160L, gid#157, 8), ENSURE_REQUIREMENTS, [plan_id=385]
+
+(18) HashAggregate
+Input [6]: [month#9L, market_item.item_id#158L, market_item.buyer_id#159L, market_item.order_id#160L, gid#157, sum#175L]
+Keys [5]: [month#9L, market_item.item_id#158L, market_item.buyer_id#159L, market_item.order_id#160L, gid#157]
+Functions [1]: [sum(market_item.cents#161L)]
+Aggregate Attributes [1]: [sum(market_item.cents#161L)#156L]
+Results [6]: [month#9L, market_item.item_id#158L, market_item.buyer_id#159L, market_item.order_id#160L, gid#157, sum(market_item.cents#161L)#156L AS sum(market_item.cents)#162L]
+
+(19) HashAggregate
+Input [6]: [month#9L, market_item.item_id#158L, market_item.buyer_id#159L, market_item.order_id#160L, gid#157, sum(market_item.cents)#162L]
+Keys [1]: [month#9L]
+Functions [4]: [partial_count(market_item.item_id#158L) FILTER (WHERE (gid#157 = 1)), partial_count(market_item.order_id#160L) FILTER (WHERE (gid#157 = 3)), partial_count(market_item.buyer_id#159L) FILTER (WHERE (gid#157 = 2)), partial_first(sum(market_item.cents)#162L, true) FILTER (WHERE (gid#157 = 0))]
+Aggregate Attributes [5]: [count#164L, count#165L, count#166L, first#167L, valueSet#168]
+Results [6]: [month#9L, count#169L, count#170L, count#171L, first#172L, valueSet#173]
+
+(20) Exchange
+Input [6]: [month#9L, count#169L, count#170L, count#171L, first#172L, valueSet#173]
+Arguments: hashpartitioning(month#9L, 8), ENSURE_REQUIREMENTS, [plan_id=389]
+
+(21) HashAggregate
+Input [6]: [month#9L, count#169L, count#170L, count#171L, first#172L, valueSet#173]
+Keys [1]: [month#9L]
+Functions [4]: [count(market_item.item_id#158L), count(market_item.order_id#160L), count(market_item.buyer_id#159L), first(sum(market_item.cents)#162L, true)]
+Aggregate Attributes [4]: [count(market_item.item_id#158L)#153L, count(market_item.order_id#160L)#154L, count(market_item.buyer_id#159L)#155L, first(sum(market_item.cents)#162L) ignore nulls#163L]
+Results [5]: [month#9L, count(market_item.item_id#158L)#153L AS items#149L, count(market_item.order_id#160L)#154L AS orders#150L, count(market_item.buyer_id#159L)#155L AS buyers#151L, first(sum(market_item.cents)#162L) ignore nulls#163L AS gmv#152L]
+
+(22) AdaptiveSparkPlan
+Output [5]: [month#9L, items#149L, orders#150L, buyers#151L, gmv#152L]
+Arguments: isFinalPlan=true
+

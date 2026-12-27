@@ -1437,3 +1437,292 @@ def py25(m):
     for i, x in enumerate(recorded("PY-25", "crashes")): p.box(20 + i * 207, 212, 196, 66, f"{x[0]}\n{x[1]} orders, sum {x[2]:g}\n{x[4]} calls to the API", "green" if i == 0 else "blue", size=12)
     p.text(20, 308, "The result is the same every time. Rows first or cursor first in separate commits: twice, or lost.", "blue", 14, bold=True)
     return p
+
+
+def _case_sql(n, name, block): return recorded_sql(f"{n}_case_{name}:{block}")
+
+
+def money(v): return "" if v is None else f"{v:,.0f}" if v == int(v) else f"{v:,.2f}"
+
+
+def case04(m):
+    p = Pic(860, 330, "A refund after the payout is a new line, not a change of March")
+    p.box(20, 40, 390, 180, "", "grey", dashed=True); p.text(36, 62, "March, closed and paid", "grey", 14, bold=True)
+    p.box(440, 40, 400, 180, "", "blue", dashed=True); p.text(456, 62, "April, open", "blue", 14, bold=True)
+    q = {(r[0], r[1]): r for r in _case_sql(70, "marketplace", "payouts")}
+    for i, (t, v, h) in enumerate((("sales of S2", q["S2", "2026-03"][2], "green"), ("commission 12%", q["S2", "2026-03"][4], "orange"), ("paid out", q["S2", "2026-03"][5], "blue"))): p.box(36, 76 + i * 44, 200, 36, t, h, size=14); p.text(390, 100 + i * 44, money(v), h, 16, "end", bold=True)
+    for i, (t, v, h) in enumerate((("refund of I4", q["S2", "2026-04"][3], "red"), ("commission returned", q["S2", "2026-04"][4], "green"), ("starts April with", q["S2", "2026-04"][5], "red"))): p.box(456, 76 + i * 44, 200, 36, t, h, size=14); p.text(820, 100 + i * 44, money(v), h, 16, "end", bold=True)
+    p.text(20, 256, "One row per item: the refund would rewrite March, though the money has left.", "red", 14, bold=True)
+    p.text(20, 284, "Ledger: every event is a line in its own month. Lines are only added, never joined.", "green", 14, bold=True)
+    p.text(20, 312, "The rate is the one from the day of the sale, copied into the line.", "grey", 14)
+    return p
+
+
+def case06(m):
+    p = Pic(860, 330, "A new reserve replaces the old one; it isn't added")
+    p.text(20, 34, "Claim C2: accident November 2024, reported February 2025", "grey", 14, bold=True)
+    for i, (d, r, pay) in enumerate((("Feb 2025", 5000, 0), ("Sep 2025", 8000, 0), ("Feb 2026", 4500, 3000))):
+        x = 40 + i * 150; h = round(r / 60); g = round(pay / 60)
+        p.box(x, 210 - h - g, 110, h, f"reserve\n{r:,}", "orange", size=13)
+        if g: p.box(x, 210 - g, 110, g, f"paid {pay:,}", "blue", size=13)
+        p.text(x + 55, 230, d, "grey", 13, "middle")
+    p.text(520, 70, "End of 2025, adding all reserves:", "red", 14, bold=True); p.text(520, 94, "5,000 + 8,000 = 13,000", "red", 16, bold=True)
+    p.text(520, 134, "End of 2025, the last one:", "green", 14, bold=True); p.text(520, 158, "8,000", "green", 16, bold=True)
+    t = _case_sql(71, "insurance", "triangle"); p.line(20, 248, 840, 248)
+    p.text(20, 276, f"Accident year 2024: {t[0][1]:,.0f} after year 1, {t[0][2]:,.0f} after year 2. C2 wasn't known at first.", "blue", 14, bold=True)
+    p.text(20, 306, "2025 after year 2: empty and not 0. That time hasn't come yet.", "grey", 14)
+    return p
+
+
+def case08(m):
+    p = Pic(860, 320, "The rate depends on who is counted")
+    a, b, c = _case_sql(72, "logistics", "wrong_calendar_days")[0], _case_sql(72, "logistics", "wrong_delivered_only")[0], _case_sql(72, "logistics", "rate")[0]
+    for i, (t, r, h, why) in enumerate((("delivered, calendar days", a, "red", "Friday's parcel seems late"), ("delivered, working days", b, "red", "the lost parcel is missing"), ("all that were due", c, "green", "nobody can hide"))):
+        y = 34 + i * 62; p.text(20, y + 26, t, h, 15, bold=True)
+        for k in range(r[0]): p.box(260 + k * 46, y, 40, 40, "", h, dashed=k >= r[1])
+        p.text(470, y + 26, f"{r[1]} of {r[0]} = {r[2]:g}%", h, 17, bold=True); p.text(640, y + 26, why, "grey", 13)
+    p.text(260, 226, "solid: on time    dashed: late or never arrived", "grey", 13)
+    p.line(20, 242, 840, 242)
+    p.text(20, 270, "Not in the rate, but shown: one parcel not due yet, one without a pickup scan.", "blue", 14, bold=True)
+    p.text(20, 300, "The more parcels are lost, the better a rate over delivered parcels looks.", "grey", 14)
+    return p
+
+
+def case10(m):
+    p = Pic(860, 330, "No sale with stock, or no sale without stock?")
+    for i, (d, o, s, c) in enumerate(_case_sql(73, "inventory", "daily_stock")):
+        x = 30 + i * 60; e = c <= 0 and s == 0
+        p.box(x, 50, 54, 100, "empty" if e else f"sold\n{s}", "red" if e else "blue", dashed=e, size=13); p.text(x + 27, 170, d[:2], "grey", 12, "middle")
+    p.text(30, 38, "Product A, 1 to 10 March", "grey", 14, bold=True); a, b = _case_sql(73, "inventory", "demand")
+    p.text(650, 80, "sold 60", "blue", 16, bold=True); p.text(650, 106, "in 6 days", "blue", 14); p.text(650, 130, "4 days empty", "red", 14)
+    p.line(20, 188, 840, 188)
+    p.text(30, 218, f"60 / 10 days = {a[1]:g} a day: order at {a[3]:g}. Empty before the delivery comes.", "red", 15, bold=True)
+    p.text(30, 246, f"60 / 6 days = {a[2]:g} a day: order at {a[4]:g}.", "green", 15, bold=True)
+    p.text(30, 280, f"Product B always had stock. Its days without a sale are real zeros: {b[2]:g} a day.", "grey", 14)
+    p.text(30, 308, "Empty shelf, low forecast, small order, empty shelf: the mistake feeds itself.", "orange", 14, bold=True)
+    return p
+
+
+def case14(m):
+    p = Pic(860, 330, "The totals agree, and three payments are wrong"); t = _case_sql(74, "payments", "wrong_totals")
+    p.box(20, 40, 180, 60, f"our books\n{money(t[0][1])}", "blue", size=16); p.text(224, 78, "=", "grey", 24, bold=True); p.box(256, 40, 180, 60, f"processor\n{money(t[1][1])}", "blue", size=16)
+    p.text(460, 64, "Equal by chance:", "red", 15, bold=True); p.text(460, 90, "70 missing = 65 too many + 5 too high", "red", 14)
+    d = _case_sql(74, "payments", "reconcile"); hue = {"P4": "orange", "P5": "grey", "P6": "red", "P7": "red"}
+    rows(p, 20, 124, (90, 90, 90, 230), [("payment", "ours", "theirs", "status")] + [(r[0], money(r[1]) or "none", money(r[2]) or "none", r[3]) for r in d], {i + 1: hue[r[0]] for i, r in enumerate(d)})
+    for i, t in enumerate(("whose amount is right?", "wait two days", "charged without an order: act today", "delivered, but we won't be paid")): p.text(536, 174 + i * 30, t, hue[d[i][0]], 13)
+    p.text(20, 308, "Compare each payment with a full join. A total only proves that errors cancel out.", "green", 14, bold=True)
+    return p
+
+
+def case16(m):
+    p = Pic(860, 330, "From 31 March to 30 June, each step has a name"); b = {r[0]: r[2] for r in _case_sql(75, "b2b", "movements")}; s, _, e = _case_sql(75, "b2b", "bridge_check")[0]
+    y = lambda v: 220 - (v - 250) * .45
+    p.box(20, y(s), 90, 220 - y(s), f"{s}", "blue", size=16); p.text(65, 240, "31 March", "grey", 13, "middle"); at = s
+    for i, (k, h) in enumerate((("new", "green"), ("increased", "green"), ("decreased", "orange"), ("won", "blue"), ("lost", "red"))):
+        v = b[k]; x = 130 + i * 98; p.box(x, y(max(at, at + v)), 80, abs(v) * .45, f"{v:+d}" if abs(v) > 45 else "", h, size=13); p.text(x + 40, 240, k, h, 13, "middle"); at += v
+    p.box(625, y(e), 90, 220 - y(e), f"{e}", "blue", size=16); p.text(670, 240, "30 June", "grey", 13, "middle")
+    w = _case_sql(75, "b2b", "wrong_from_current")[0]; p.text(20, 276, f"31 March, calculated from today's CRM: {w[1]}. Deals closed since then have vanished.", "red", 14, bold=True)
+    p.text(20, 304, "Columns start at 250. One deal was created and lost in between: it's in neither snapshot.", "grey", 13)
+    return p
+
+
+def case19(m):
+    p = Pic(860, 330, "What was booked on that day, not what is booked today"); good = _case_sql(76, "travel", "on_the_books"); bad = _case_sql(76, "travel", "wrong_on_the_books")
+    p.text(20, 34, "Flight F1, bookings on hand", "grey", 14, bold=True); X = lambda i: 80 + i * 150; Y = lambda v: 210 - v * 45
+    for data, h, dash in ((bad, "red", True), (good, "green", False)):
+        for i in range(3): p.line(X(i), Y(data[i][1]), X(i + 1), Y(data[i + 1][1]), h, dash)
+    for i, r in enumerate(good):
+        p.text(X(i), 234, f"{r[0]} days", "grey", 13, "middle"); p.box(X(i) - 14, Y(r[1]) - 14, 28, 28, str(r[1]), "green", size=14)
+        if bad[i][1] != r[1]: p.box(X(i) - 14, Y(bad[i][1]) - 14, 28, 28, str(bad[i][1]), "red", size=14)
+    p.text(590, 90, "B2 was booked in February", "green", 14, bold=True); p.text(590, 112, "and cancelled on 20 April.", "green", 14, bold=True); p.text(590, 146, "Filter “not cancelled” removes", "red", 14); p.text(590, 166, "it from the past as well.", "red", 14)
+    p.line(20, 252, 840, 252); a = [r for r in _case_sql(76, "travel", "allocate") if r[0] == "B3"]
+    p.text(20, 280, "One price, three flights: 100.00 = " + " + ".join(f"{r[3]:.2f}" for r in a), "blue", 15, bold=True)
+    p.text(20, 308, "Divide in whole cents. The cent that is left goes to the largest remainder.", "grey", 14)
+    return p
+
+
+def case20(m):
+    p = Pic(860, 330, "Three receipts bring the budget along three times")
+    p.box(20, 90, 130, 50, "budget Sales\n1,200", "blue", size=14)
+    for i, v in enumerate((300, 500, 200)): p.box(250, 40 + i * 56, 120, 44, f"receipt {v}", "grey", size=14); p.arrow(150, 115, 246, 62 + i * 56, "red")
+    p.box(420, 90, 170, 50, "3 × 1,200 = 3,600", "red", size=15); p.arrow(374, 115, 416, 115, "red"); p.text(612, 120, "joined line by line", "red", 14, bold=True)
+    p.line(20, 214, 840, 214); d = _case_sql(77, "finance", "budget_vs_actual")
+    rows(p, 20, 226, (80, 80, 80, 130), [("dept", "budget", "actual", "status")] + [(r[0], money(r[1]), money(r[2]), r[4]) for r in d], {1: "orange", 2: "red", 3: "red", 4: "green"}, h=20, size=12)
+    p.text(420, 246, "First one row per department and month,", "green", 14, bold=True); p.text(420, 268, "then a full join.", "green", 14, bold=True); p.text(420, 300, "An inner join would hide HR and Lab.", "grey", 14)
+    return p
+
+
+def case21(m):
+    p = Pic(860, 330, "The shares, the idle part and the rest add up to the bill"); d = {r[0]: r for r in _case_sql(78, "finops", "allocated")}; c = _case_sql(78, "finops", "check")[0]
+    x = 20; hue = {"ads": "blue", "ml": "blue", "web": "blue", "idle": "orange", "not assigned": "red"}
+    p.text(20, 34, f"Bill: {money(c[0])}", "grey", 15, bold=True)
+    for k in ("ads", "web", "ml", "idle", "not assigned"):
+        w = d[k][3] * 3.6; p.box(round(x, 1), 46, round(w, 1), 60, f"{k}\n{money(d[k][3])}" if k != "not assigned" else money(d[k][3]), hue[k], size=14); x += w
+    p.text(840, 126, "not assigned", "red", 13, "end")
+    p.line(20, 144, 840, 144); p.text(20, 172, "Shared cluster: cost 100, capacity 100 hours, used 70", "grey", 14, bold=True)
+    u = {r[0]: r[1] for r in _case_sql(78, "finops", "wrong_usage_only")}
+    p.text(20, 204, f"Divided by usage: ads pays {u['ads']:.2f} for 30 hours. The idle part is hidden,", "red", 14, bold=True); p.text(20, 224, f"and the sum is {sum(u.values()):.2f}.", "red", 14, bold=True)
+    p.text(20, 258, "Divided by capacity: ads pays 30, and 30 of idle time is visible.", "green", 14, bold=True)
+    p.text(20, 300, f"Only tagged costs would show {money(c[2])} of {money(c[0])}. The missing part must be a line.", "grey", 14)
+    return p
+
+
+def case22(m):
+    p = Pic(860, 330, "Weight each reading by how long it was valid"); s = _case_sql(79, "iot", "intervals")
+    p.text(20, 32, "Sensor T1, one hour. Limit: 8 degrees", "grey", 14, bold=True); X = lambda t: 40 + int(t[3:]) * 11; Y = lambda v: 200 - v * 13
+    for a, b, v, n in s: p.box(X(a), Y(v), max(9, n * 11 - 2), v * 13, f"{v:g}°" if n > 5 else "", "red" if v > 8 else "blue", size=13)
+    p.box(X("00:44"), Y(4), 174, 52, "unknown", "grey", dashed=True, size=13); p.line(40, Y(8), 700, Y(8), "red")
+    p.text(706, Y(8) + 5, "8 degrees", "red", 13); p.text(40, 218, "00:00", "grey", 12); p.text(700, 218, "01:00", "grey", 12, "end")
+    a = {r[0]: r for r in _case_sql(79, "iot", "wrong_average")}; w = {r[0]: r for r in _case_sql(79, "iot", "weighted")}
+    p.text(20, 248, f"Average of the readings: {a['T1'][2]}. Warm minutes send more often.", "red", 14, bold=True)
+    p.text(20, 274, f"Average over time: {w['T1'][1]}, with {w['T1'][4]} minutes above 8 degrees and {w['T1'][3]:g}% known.", "green", 14, bold=True)
+    p.text(20, 304, f"Sensor T2 shows a perfect {w['T2'][1]:g}, but only {w['T2'][3]:g}% of the hour is known. Worry about that one.", "orange", 14, bold=True)
+    return p
+
+
+def case01(m):
+    p = Pic(860, 330, "Two shipments times two refunds make four rows")
+    p.box(20, 80, 130, 56, "order line\n2 × 50 = 100", "blue", size=14)
+    for i, t in enumerate(("shipped 1\n2 March", "shipped 1\n5 March")): p.box(220, 40 + i * 80, 120, 56, t, "green", size=14); p.arrow(150, 108, 216, 68 + i * 80)
+    for i, t in enumerate(("refund 50\nin the store", "refund 45\nby post")): p.box(420, 40 + i * 80, 120, 56, t, "orange", size=14)
+    for a in (68, 148):
+        for b in (68, 148): p.arrow(340, a, 416, b, "red")
+    w = _case_sql(80, "retail", "wrong_everything_joined")[0]; e = _case_sql(80, "retail", "order_events"); s = [sum(r[i] for r in e) for i in (1, 2, 3)]
+    rows(p, 580, 40, (110, 75, 75), [("", "joined", "right")] + [(n, money(w[i]), money(s[i])) for i, n in enumerate(("ordered", "shipped", "refunded"))] + [("shipping", money(w[3]), "16")], {i: "red" for i in range(1, 5)}, h=28)
+    p.line(20, 220, 840, 220); p.text(20, 250, "Three events, three facts. Put them below each other, then add.", "green", 15, bold=True)
+    b = {r[0]: r for r in _case_sql(80, "retail", "by_channel")}
+    p.text(20, 280, f"Stores took back {money(b['store'][2])}, all of it bought on the web. Keep both channels: sold in, returned in.", "blue", 14, bold=True)
+    p.text(20, 308, "Ordered in March and shipped in April: each event counts in its own month.", "grey", 14)
+    return p
+
+
+def case07(m):
+    p = Pic(860, 330, "Booked isn't used, and hidden isn't secret"); X = lambda t: 70 + (t - 540) * 1.55
+    p.text(20, 26, "Room R1, 9:00 to 12:00", "grey", 14, bold=True)
+    for s, e, y, t, h, d in ((540, 570, 38, "V1", "green", 0), (560, 600, 70, "V2", "green", 0), (600, 630, 38, "no show", "red", 1), (690, 750, 38, "V4", "green", 0)): p.box(X(s), y, (e - s) * 1.55, 28, t, h, dashed=bool(d), size=10 if d else 12)
+    p.line(X(720), 72, X(720), 130); p.text(X(720) + 34, 88, "closed", "grey", 12)
+    for s, e in ((540, 600), (690, 720)): p.box(X(s), 104, (e - s) * 1.55, 22, "used", "blue", size=11)
+    w, g = {r[0]: r for r in _case_sql(81, "healthcare", "wrong_sum_of_minutes")}, {r[0]: r for r in _case_sql(81, "healthcare", "busy_minutes")}
+    p.text(480, 50, f"R1 booked {w['R1'][2]:g}%, used {g['R1'][2]:g}%", "blue", 16, bold=True); p.text(480, 78, f"R2 booked {w['R2'][2]:g}%, used {g['R2'][2]:g}%", "blue", 16, bold=True); p.text(480, 106, "No new building needed.", "grey", 14)
+    p.line(20, 146, 840, 146); a, b = [r for r in _case_sql(81, "healthcare", "wrong_small_groups") if r[0] == "North"], [r for r in _case_sql(81, "healthcare", "protected") if r[0] == "North"]; f = lambda v: "hidden" if v is None else str(v)
+    for x, d, h, t in ((20, a, "red", "One value hidden"), (330, b, "green", "Two values hidden")):
+        p.text(x, 172, t, h, 15, bold=True); rows(p, x, 182, (90, 100), [("diagnosis", "patients")] + [(r[1], f(r[2])) for r in d] + [("total", d[0][3])], {1: "blue" if d[0][2] else h, 2: "blue", 3: h, 4: "grey"}, h=25)
+    p.text(222, 250, "21 − 12 − 7", "red", 14, bold=True); p.text(222, 272, "= 2", "red", 15, bold=True)
+    p.text(540, 240, "Only the sum of both is known: 9.", "green", 14, bold=True); p.text(540, 266, "Check every total and every", "grey", 13); p.text(540, 284, "second table as well.", "grey", 13)
+    return p
+
+
+def case09(m):
+    p = Pic(860, 330, "Count tests, units or first attempts: three answers")
+    p.text(110, 30, "station 1", "grey", 14, bold=True); p.text(330, 30, "station 2", "grey", 14, bold=True)
+    for i, (u, a, b, t, h) in enumerate((("U1", "p", "p", "clean", "green"), ("U2", "fp", "p", "repaired", "orange"), ("U3", "p", "ffp", "repaired twice", "orange"), ("U4", "ff", "", "scrapped", "red"), ("U5", "p", "p", "clean", "green"))):
+        y = 40 + i * 34; p.text(30, y + 20, u, "grey", 14, bold=True)
+        for x, s in ((110, a), (330, b)):
+            for k, c in enumerate(s): p.box(x + k * 56, y, 50, 28, "ok" if c == "p" else "fail", "green" if c == "p" else "red", size=12)
+        p.text(520, y + 20, t, h, 14, bold=True)
+    w = _case_sql(82, "manufacturing", "wrong_tests")[0]; s = _case_sql(82, "manufacturing", "station_yield")[0]; l = _case_sql(82, "manufacturing", "line_yield")[0]
+    p.line(20, 218, 840, 218); p.text(20, 246, f"Station 1: passed tests {w[3]:g}%.  Good in the end {s[5]:g}%.  Good at once {s[3]:g}%.", "blue", 15, bold=True)
+    p.text(20, 276, f"Whole line: {l[3]:g}% finished, but only {l[4]:g}% without any repair. The customer sees the first, we pay for the second.", "green", 14, bold=True)
+    p.text(20, 306, "U4 never reached station 2, so it doesn't count there.", "grey", 14)
+    return p
+
+
+def case11(m):
+    p = Pic(860, 330, "Who installed yesterday can't be back after seven days"); d = {(r[0], r[1]): r for r in _case_sql(83, "gaming", "retention")}
+    p.text(20, 34, "Data until 8 March", "grey", 14, bold=True); cells = [("installed", "players", "day 1", "day 7")]
+    for c, n in (("01 Mar", 4), ("02 Mar", 2), ("07 Mar", 2)): cells.append((c, n, f"{d[c, 1][3]} of {n}", f"{d[c, 7][3]} of {n}" if (c, 7) in d else "not yet"))
+    rows(p, 20, 46, (110, 90, 100, 100), cells, {1: "green", 2: "blue", 3: "blue"}, h=36, size=14)
+    w = _case_sql(83, "gaming", "wrong_retention")[0]; t = {r[0]: r for r in _case_sql(83, "gaming", "retention_total")}
+    p.text(460, 80, f"All players: {w[1]} of {w[0]} = {w[2]:g}%", "red", 16, bold=True); p.text(460, 104, "falls with every campaign", "red", 13)
+    p.text(460, 142, f"Old enough: {t[7][2]} of {t[7][1]} = {t[7][3]:g}%", "green", 16, bold=True); p.text(460, 166, "“not yet” isn't 0", "green", 13)
+    p.line(20, 212, 840, 212)
+    p.text(20, 242, "Nine questions about retention, 5 million events", "grey", 14, bold=True)
+    p.text(20, 270, "Simple join: filters events while reading.  Bitmap per player: must shuffle all events first.", "blue", 14, bold=True)
+    p.text(20, 300, "The clever version was not faster. It pays off only if the bitmap is stored and used again.", "orange", 14, bold=True)
+    return p
+
+
+def case12(m):
+    p = Pic(860, 330, "Who used the tablet in between?"); X = lambda h: 60 + (h - 10) * 190
+    p.text(20, 30, "Device D3", "grey", 14, bold=True)
+    for a, b, t, h, d in ((10, 10.4, "Ben", "blue", 0), (10.5, 11.9, "nobody signed in, 10:30: Ben", "blue", 1), (12, 12.4, "Cleo", "green", 0), (12.5, 13.6, "12:30: Cleo", "green", 1)): p.box(X(a), 44, round((b - a) * 190), 44, t, h, dashed=bool(d), size=13)
+    p.text(60, 110, "dashed: assigned to the last member signed in. A rule and not a fact, so store the method.", "grey", 13)
+    w = _case_sql(84, "social", "wrong_active")[0][0]; g = _case_sql(84, "social", "active")[0]
+    p.text(20, 146, f"account or device: {w} “people”", "red", 16, bold=True); p.text(330, 146, f"assigned first: {g[0]} people and {g[1]} unknown device", "green", 16, bold=True)
+    p.line(20, 168, 840, 168); a, b = _case_sql(84, "social", "wrong_engagement")[0], _case_sql(84, "social", "engagement")[0]
+    p.text(20, 196, "Post X1", "grey", 14, bold=True)
+    for i in range(3): p.box(20 + i * 62, 208, 56, 30, "like", "blue", size=12)
+    for i in range(2): p.box(20 + i * 62, 246, 56, 30, "text", "orange", size=12)
+    p.text(230, 228, f"joined: {a[1]} likes and {a[2]} comments, 3 × 2", "red", 15, bold=True); p.text(230, 262, f"below each other: {b[1]} likes and {b[2]} comments from {b[3]} people", "green", 15, bold=True)
+    p.text(20, 310, "Six active people, or three? The number for investors needs a definition first.", "blue", 14, bold=True)
+    return p
+
+
+def case15(m):
+    p = Pic(860, 330, "One shared address joins strangers")
+    for i, (r, n) in enumerate((("A1", "Mia Berg"), ("A2", "no name"), ("A3", "M. Berg"))): p.box(20 + i * 180, 40, 100, 50, f"{r}\n{n}", "green", size=13)
+    p.arrow(120, 65, 196, 65, "green"); p.arrow(300, 65, 376, 65, "green"); p.text(160, 34, "same e-mail", "green", 12, "middle"); p.text(340, 34, "same phone", "green", 12, "middle")
+    p.text(500, 60, "A1 and A3 share nothing.", "green", 14, bold=True); p.text(500, 80, "A2 connects them: one person.", "green", 14)
+    p.box(200, 124, 150, 40, "info@firm.org", "red", size=14)
+    for i, (r, n) in enumerate((("A4", "Tom Lind"), ("A5", "Eva Roth"), ("A6", "Leo Falk"))): p.box(20 + i * 180, 200, 110, 46, f"{r}\n{n}", "blue", size=13); p.arrow(240 + i * 35, 164, 75 + i * 180, 196, "red", dashed=True)
+    p.box(560, 200, 110, 46, "A7\nLeo Falk", "blue", size=13); p.arrow(490, 223, 556, 223, "green"); p.text(700, 228, "same phone", "green", 12)
+    w = _case_sql(85, "customer360", "wrong_all_links"); g = _case_sql(85, "customer360", "people")
+    p.text(500, 134, "Three different names use it.", "red", 14, bold=True); p.text(500, 156, "So it connects nobody.", "red", 14)
+    p.text(20, 280, f"All links: {len(w)} people. Without shared values: {len(g)} people.", "blue", 15, bold=True)
+    p.text(20, 308, "Orders keep the source record. A map says who it is, so every merge can be undone.", "grey", 14)
+    return p
+
+
+def case17(m):
+    p = Pic(860, 330, "Order, receipt and invoice must agree before we pay"); d = _case_sql(86, "procurement", "three_way")
+    rows(p, 20, 30, (60, 90, 90, 90, 230), [("order", "ordered", "received", "invoiced", "decision")] + [tuple(r) for r in d], {1: "green", 2: "orange", 3: "red", 4: "red", 5: "red"}, h=32, size=14)
+    a = _case_sql(86, "procurement", "amounts")[0]; p.text(610, 70, f"Invoiced: {money(a[0])}", "grey", 16, bold=True); p.text(610, 100, f"Can be paid: {money(a[1])}", "green", 16, bold=True)
+    p.text(610, 150, "P5: N6 and N-6 are", "red", 14, bold=True); p.text(610, 172, "the same bill, sent twice.", "red", 14, bold=True)
+    p.line(20, 238, 840, 238); w = {r[0]: r for r in _case_sql(86, "procurement", "wrong_joined")}["P5"]
+    p.text(20, 266, f"All joined, P5 shows received {w[1]} and invoiced {w[2]}. They agree, so the double bill is hidden.", "red", 14, bold=True)
+    p.text(20, 292, "The second invoice doubled the receipt too. First one row per order line, for each source.", "green", 14, bold=True)
+    p.text(20, 316, "The control must run before the payment. A dashboard only shows yesterday's mistakes.", "grey", 13)
+    return p
+
+
+def case23(m):
+    p = Pic(860, 330, "A job that ends isn't always a person who leaves"); X = lambda k: 90 + k * 40
+    p.text(20, 28, "Jobs in 2025, by month", "grey", 14, bold=True)
+    for i, (n, bars_, t, h) in enumerate((("E2", ((0, 3, "Sales", "blue"), (3, 12, "Ops", "green")), "moved", "blue"), ("E3", ((0, 6, "Sales", "blue"),), "left", "red"), ("E4", ((1, 9, "Ops", "green"),), "left", "red"), ("E6", ((0, 2, "Ops", "green"), (5, 12, "Ops", "green")), "came back", "orange"))):
+        y = 42 + i * 38; p.text(30, y + 20, n, "grey", 14, bold=True)
+        for a, b, d, hue in bars_: p.box(X(a), y, (b - a) * 40 - 3, 28, d, hue, size=12)
+        p.text(590, y + 20, t, h, 15, bold=True)
+    w = {r[0]: r for r in _case_sql(87, "hr", "wrong_leavers")}; a = {r[0]: r for r in _case_sql(87, "hr", "attrition")}
+    p.line(20, 206, 840, 206); p.text(20, 236, f"Four jobs ended. Two people left the company.", "blue", 15, bold=True)
+    p.text(20, 264, f"Sales, ended jobs by people today: {w['Sales'][1]} of {w['Sales'][2]} = 200%", "red", 14, bold=True)
+    p.text(20, 290, f"Company, leavers by average headcount: {a['company'][1]} of {a['company'][2]} = {a['company'][3]}%", "green", 14, bold=True)
+    p.text(20, 316, "In a team this small, every percentage is a person. Don't show it.", "grey", 14)
+    return p
+
+
+def case24(m):
+    p = Pic(860, 330, "Each fault has an address"); o = {r[0]: r for r in _case_sql(88, "rag", "where_it_fails")}
+    for i, (t, h) in enumerate((("question", "grey"), ("search", "blue"), ("model", "blue"), ("answer", "grey"))):
+        p.box(20 + i * 210, 36, 130, 46, t, h, size=15)
+        if i < 3: p.arrow(150 + i * 210, 59, 226 + i * 210, 59)
+    for x, y, k, h, t in ((230, 100, "search: document not found", "red", "document not found"), (440, 100, "refused, though found", "orange", "refused, though found"), (440, 140, "invented: no document has it", "red", "invented an answer"),
+                          (650, 100, "rightly refused", "green", "rightly refused"), (650, 140, "correct", "green", "correct")): p.box(x, y, 190, 34, f"{t}: {o[k][2]}", h, size=12)
+    r = _case_sql(88, "rag", "retrieval"); w = _case_sql(88, "rag", "wrong_one_score")[0]; a, b = _case_sql(88, "rag", "wrong_latency")[0][0], _case_sql(88, "rag", "latency")[0][0]
+    p.line(20, 226, 840, 226); p.text(20, 254, f"One score says {w[0]:g}% correct. It doesn't say what to repair.", "red", 14, bold=True)
+    p.text(20, 280, "Right document found:  " + ",  ".join(f"top {x[0]}: {x[3]:g}%" for x in r), "blue", 14, bold=True)
+    p.text(20, 308, f"Slowest parts added up: {a:,} ms. Slowest question: {b:,} ms. They belong to different questions.", "grey", 14)
+    return p
+
+
+def case25(m):
+    p = Pic(860, 330, "Equal totals prove little; so does “every row differs”"); t = _case_sql(89, "migration", "wrong_totals"); s = _case_sql(89, "migration", "wrong_strict")[0][0]
+    p.box(20, 36, 220, 62, f"old: {t[0][1]} rows, {t[0][2]:g}\nnew: {t[1][1]} rows, {t[1][2]:g}", "red", size=15); p.text(20, 122, "looks finished", "red", 14, bold=True)
+    p.box(20, 146, 220, 48, f"strict: {s} of {s} rows differ", "red", size=15); p.text(20, 216, "looks hopeless", "red", 14, bold=True)
+    p.arrow(250, 116, 316, 116, "green"); p.text(330, 30, "Classify each row", "green", 15, bold=True)
+    d = _case_sql(89, "migration", "classified"); hue = lambda k: "green" if k.startswith("explained") else "red"
+    for i, r in enumerate(sorted(d, key=lambda r: r[0].startswith("explained"))): p.box(330, 42 + i * 31, 260, 27, f"{r[0]}: id {r[2]}", hue(r[0]), size=13)
+    p.text(610, 78, "three real errors", "red", 15, bold=True); p.text(610, 98, "+4 and −60 and +56 = 0", "red", 14); p.text(610, 170, "agreed with the business", "green", 15, bold=True)
+    p.line(20, 246, 840, 246); x = _case_sql(89, "migration", "day_shift")[0]
+    p.text(20, 274, f"Harmless per row, wrong per day: 1 March has {x[1]} sale in local time and {x[2]} in UTC.", "orange", 14, bold=True)
+    p.text(20, 304, "A migration is finished when the old job is turned off, not when the new one is built.", "blue", 14, bold=True)
+    return p

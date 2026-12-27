@@ -1,0 +1,87 @@
+== Physical Plan ==
+AdaptiveSparkPlan (14)
++- HashAggregate (13)
+   +- Exchange (12)
+      +- HashAggregate (11)
+         +- HashAggregate (10)
+            +- Exchange (9)
+               +- HashAggregate (8)
+                  +- Project (7)
+                     +- BroadcastNestedLoopJoin Inner BuildRight (6)
+                        :- Filter (2)
+                        :  +- Scan parquet  (1)
+                        +- BroadcastExchange (5)
+                           +- Generate (4)
+                              +- Scan OneRowRelation (3)
+
+
+(1) Scan parquet 
+Output [5]: [claim_id#6L, accident_year#7L, seq#8L, month#9L, reserve#10L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_claim_ev]
+PushedFilters: [IsNotNull(month)]
+ReadSchema: struct<claim_id:bigint,accident_year:bigint,seq:bigint,month:bigint,reserve:bigint>
+
+(2) Filter
+Input [5]: [claim_id#6L, accident_year#7L, seq#8L, month#9L, reserve#10L]
+Condition : isnotnull(month#9L)
+
+(3) Scan OneRowRelation
+Output: []
+
+(4) Generate
+Input: []
+Arguments: explode(org.apache.spark.sql.catalyst.expressions.UnsafeArrayData@15328849), false, [as_of#125]
+
+(5) BroadcastExchange
+Input [1]: [as_of#125]
+Arguments: IdentityBroadcastMode, [plan_id=940]
+
+(6) BroadcastNestedLoopJoin
+Join type: Inner
+Join condition: (month#9L <= cast(as_of#125 as bigint))
+
+(7) Project
+Output [5]: [claim_id#6L, accident_year#7L, seq#8L, reserve#10L, as_of#125]
+Input [6]: [claim_id#6L, accident_year#7L, seq#8L, month#9L, reserve#10L, as_of#125]
+
+(8) HashAggregate
+Input [5]: [claim_id#6L, accident_year#7L, seq#8L, reserve#10L, as_of#125]
+Keys [3]: [accident_year#7L, claim_id#6L, as_of#125]
+Functions [1]: [partial_max_by(reserve#10L, seq#8L)]
+Aggregate Attributes [2]: [valueWithExtremumOrdering#130L, extremumOrdering#131L]
+Results [5]: [accident_year#7L, claim_id#6L, as_of#125, valueWithExtremumOrdering#132L, extremumOrdering#133L]
+
+(9) Exchange
+Input [5]: [accident_year#7L, claim_id#6L, as_of#125, valueWithExtremumOrdering#132L, extremumOrdering#133L]
+Arguments: hashpartitioning(accident_year#7L, claim_id#6L, as_of#125, 8), ENSURE_REQUIREMENTS, [plan_id=945]
+
+(10) HashAggregate
+Input [5]: [accident_year#7L, claim_id#6L, as_of#125, valueWithExtremumOrdering#132L, extremumOrdering#133L]
+Keys [3]: [accident_year#7L, claim_id#6L, as_of#125]
+Functions [1]: [max_by(reserve#10L, seq#8L)]
+Aggregate Attributes [1]: [max_by(reserve#10L, seq#8L)#126L]
+Results [3]: [accident_year#7L, as_of#125, max_by(reserve#10L, seq#8L)#126L AS reserve#121L]
+
+(11) HashAggregate
+Input [3]: [accident_year#7L, as_of#125, reserve#121L]
+Keys [2]: [accident_year#7L, as_of#125]
+Functions [1]: [partial_sum(reserve#121L)]
+Aggregate Attributes [1]: [sum#128L]
+Results [3]: [accident_year#7L, as_of#125, sum#129L]
+
+(12) Exchange
+Input [3]: [accident_year#7L, as_of#125, sum#129L]
+Arguments: hashpartitioning(accident_year#7L, as_of#125, 8), ENSURE_REQUIREMENTS, [plan_id=949]
+
+(13) HashAggregate
+Input [3]: [accident_year#7L, as_of#125, sum#129L]
+Keys [2]: [accident_year#7L, as_of#125]
+Functions [1]: [sum(reserve#121L)]
+Aggregate Attributes [1]: [sum(reserve#121L)#127L]
+Results [3]: [accident_year#7L, as_of#125, sum(reserve#121L)#127L AS reserve#122L]
+
+(14) AdaptiveSparkPlan
+Output [3]: [accident_year#7L, as_of#125, reserve#122L]
+Arguments: isFinalPlan=false
+

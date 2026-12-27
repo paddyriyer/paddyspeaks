@@ -1,0 +1,33 @@
+== Optimized Logical Plan ==
+Aggregate [n#98], [n#98, count(distinct player#10L) AS back#97L], Statistics(sizeInBytes=1651.4 TiB)
++- Project [player#10L, n#98], Statistics(sizeInBytes=1651.4 TiB)
+   +- Join Inner, (cast(day#5 as bigint) = (installed#11L + cast(n#98 as bigint))), Statistics(sizeInBytes=2.6 PiB)
+      :- Project [player#10L, installed#11L, day#5], Statistics(sizeInBytes=24.5 TiB)
+      :  +- Join Inner, (player#4L = player#10L), Statistics(sizeInBytes=31.5 TiB)
+      :     :- Filter (isnotnull(player#10L) AND isnotnull(installed#11L)), Statistics(sizeInBytes=909.1 KiB)
+      :     :  +- Relation [player#10L,installed#11L] parquet, Statistics(sizeInBytes=909.1 KiB)
+      :     +- Project [player#4L, day#5], Statistics(sizeInBytes=35.4 MiB)
+      :        +- Filter (isnotnull(player#4L) AND isnotnull(day#5)), Statistics(sizeInBytes=49.6 MiB)
+      :           +- Relation [player#4L,day#5,payload#6L] parquet, Statistics(sizeInBytes=49.6 MiB)
+      +- LocalRelation [n#98], Statistics(sizeInBytes=108.0 B, rowCount=9)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[n#98], functions=[count(distinct player#10L)], output=[n#98, back#97L])
+   +- Exchange hashpartitioning(n#98, 8), ENSURE_REQUIREMENTS, [plan_id=1656]
+      +- HashAggregate(keys=[n#98], functions=[partial_count(distinct player#10L)], output=[n#98, count#102L])
+         +- HashAggregate(keys=[n#98, player#10L], functions=[], output=[n#98, player#10L])
+            +- Exchange hashpartitioning(n#98, player#10L, 8), ENSURE_REQUIREMENTS, [plan_id=1652]
+               +- HashAggregate(keys=[n#98, player#10L], functions=[], output=[n#98, player#10L])
+                  +- Project [player#10L, n#98]
+                     +- BroadcastNestedLoopJoin BuildRight, Inner, (cast(day#5 as bigint) = (installed#11L + cast(n#98 as bigint)))
+                        :- Project [player#10L, installed#11L, day#5]
+                        :  +- BroadcastHashJoin [player#10L], [player#4L], Inner, BuildLeft, false, false
+                        :     :- BroadcastExchange HashedRelationBroadcastMode(List(input[0, bigint, false]),false), [plan_id=1643]
+                        :     :  +- Filter (isnotnull(player#10L) AND isnotnull(installed#11L))
+                        :     :     +- FileScan parquet [player#10L,installed#11L] Batched: true, DataFilters: [isnotnull(player#10L), isnotnull(installed#11L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_game_install], PartitionFilters: [], PushedFilters: [IsNotNull(player), IsNotNull(installed)], ReadSchema: struct<player:bigint,installed:bigint>
+                        :     +- Filter (isnotnull(player#4L) AND isnotnull(day#5))
+                        :        +- FileScan parquet [player#4L,day#5] Batched: true, DataFilters: [isnotnull(player#4L), isnotnull(day#5)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_game_event], PartitionFilters: [], PushedFilters: [IsNotNull(player), IsNotNull(day)], ReadSchema: struct<player:bigint,day:int>
+                        +- BroadcastExchange IdentityBroadcastMode, [plan_id=1647]
+                           +- LocalTableScan [n#98]
+

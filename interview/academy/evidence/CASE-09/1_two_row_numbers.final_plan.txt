@@ -1,0 +1,322 @@
+== Physical Plan ==
+AdaptiveSparkPlan (59)
++- == Final Plan ==
+   ResultQueryStage (34)
+   +- * HashAggregate (33)
+      +- AQEShuffleRead (32), coalesced
+         +- ShuffleQueryStage (31), Statistics(sizeInBytes=10.9 KiB, rowCount=280)
+            +- Exchange (30)
+               +- * HashAggregate (29)
+                  +- * Project (28)
+                     +- * SortMergeJoin Inner (27)
+                        :- * Project (13)
+                        :  +- * Filter (12)
+                        :     +- Window (11)
+                        :        +- WindowGroupLimit (10)
+                        :           +- * Sort (9)
+                        :              +- AQEShuffleRead (8), coalesced
+                        :                 +- ShuffleQueryStage (7), Statistics(sizeInBytes=38.1 MiB, rowCount=1.00E+6)
+                        :                    +- Exchange (6)
+                        :                       +- WindowGroupLimit (5)
+                        :                          +- * Sort (4)
+                        :                             +- * Filter (3)
+                        :                                +- * ColumnarToRow (2)
+                        :                                   +- Scan parquet  (1)
+                        +- * Project (26)
+                           +- * Filter (25)
+                              +- Window (24)
+                                 +- WindowGroupLimit (23)
+                                    +- * Sort (22)
+                                       +- AQEShuffleRead (21), coalesced
+                                          +- ShuffleQueryStage (20), Statistics(sizeInBytes=38.1 MiB, rowCount=1.00E+6)
+                                             +- Exchange (19)
+                                                +- WindowGroupLimit (18)
+                                                   +- * Sort (17)
+                                                      +- * Filter (16)
+                                                         +- * ColumnarToRow (15)
+                                                            +- Scan parquet  (14)
++- == Initial Plan ==
+   HashAggregate (58)
+   +- Exchange (57)
+      +- HashAggregate (56)
+         +- Project (55)
+            +- BroadcastHashJoin Inner BuildRight (54)
+               :- Project (43)
+               :  +- Filter (42)
+               :     +- Window (41)
+               :        +- WindowGroupLimit (40)
+               :           +- Sort (39)
+               :              +- Exchange (38)
+               :                 +- WindowGroupLimit (37)
+               :                    +- Sort (36)
+               :                       +- Filter (35)
+               :                          +- Scan parquet  (1)
+               +- BroadcastExchange (53)
+                  +- Project (52)
+                     +- Filter (51)
+                        +- Window (50)
+                           +- WindowGroupLimit (49)
+                              +- Sort (48)
+                                 +- Exchange (47)
+                                    +- WindowGroupLimit (46)
+                                       +- Sort (45)
+                                          +- Filter (44)
+                                             +- Scan parquet  (14)
+
+
+(1) Scan parquet 
+Output [4]: [unit#5L, station#6L, attempt#7L, passed#8]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_unit_test]
+PushedFilters: [IsNotNull(unit), IsNotNull(station)]
+ReadSchema: struct<unit:bigint,station:bigint,attempt:bigint,passed:boolean>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [4]: [unit#5L, station#6L, attempt#7L, passed#8]
+
+(3) Filter [codegen id : 1]
+Input [4]: [unit#5L, station#6L, attempt#7L, passed#8]
+Condition : (isnotnull(unit#5L) AND isnotnull(station#6L))
+
+(4) Sort [codegen id : 1]
+Input [4]: [unit#5L, station#6L, attempt#7L, passed#8]
+Arguments: [unit#5L ASC NULLS FIRST, station#6L ASC NULLS FIRST, attempt#7L ASC NULLS FIRST], false, 0
+
+(5) WindowGroupLimit
+Input [4]: [unit#5L, station#6L, attempt#7L, passed#8]
+Arguments: [unit#5L, station#6L], [attempt#7L ASC NULLS FIRST], row_number(), 1, Partial
+
+(6) Exchange
+Input [4]: [unit#5L, station#6L, attempt#7L, passed#8]
+Arguments: hashpartitioning(unit#5L, station#6L, 8), ENSURE_REQUIREMENTS, [plan_id=1513]
+
+(7) ShuffleQueryStage
+Output [4]: [unit#5L, station#6L, attempt#7L, passed#8]
+Arguments: 0
+
+(8) AQEShuffleRead
+Input [4]: [unit#5L, station#6L, attempt#7L, passed#8]
+Arguments: coalesced
+
+(9) Sort [codegen id : 3]
+Input [4]: [unit#5L, station#6L, attempt#7L, passed#8]
+Arguments: [unit#5L ASC NULLS FIRST, station#6L ASC NULLS FIRST, attempt#7L ASC NULLS FIRST], false, 0
+
+(10) WindowGroupLimit
+Input [4]: [unit#5L, station#6L, attempt#7L, passed#8]
+Arguments: [unit#5L, station#6L], [attempt#7L ASC NULLS FIRST], row_number(), 1, Final
+
+(11) Window
+Input [4]: [unit#5L, station#6L, attempt#7L, passed#8]
+Arguments: [row_number() windowspecdefinition(unit#5L, station#6L, attempt#7L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#99], [unit#5L, station#6L], [attempt#7L ASC NULLS FIRST]
+
+(12) Filter [codegen id : 4]
+Input [5]: [unit#5L, station#6L, attempt#7L, passed#8, rn#99]
+Condition : (rn#99 = 1)
+
+(13) Project [codegen id : 4]
+Output [3]: [unit#5L, station#6L, passed#8]
+Input [5]: [unit#5L, station#6L, attempt#7L, passed#8, rn#99]
+
+(14) Scan parquet 
+Output [4]: [unit#106L, station#107L, attempt#108L, passed#109]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_unit_test]
+PushedFilters: [IsNotNull(unit), IsNotNull(station)]
+ReadSchema: struct<unit:bigint,station:bigint,attempt:bigint,passed:boolean>
+
+(15) ColumnarToRow [codegen id : 2]
+Input [4]: [unit#106L, station#107L, attempt#108L, passed#109]
+
+(16) Filter [codegen id : 2]
+Input [4]: [unit#106L, station#107L, attempt#108L, passed#109]
+Condition : (isnotnull(unit#106L) AND isnotnull(station#107L))
+
+(17) Sort [codegen id : 2]
+Input [4]: [unit#106L, station#107L, attempt#108L, passed#109]
+Arguments: [unit#106L ASC NULLS FIRST, station#107L ASC NULLS FIRST, attempt#108L DESC NULLS LAST], false, 0
+
+(18) WindowGroupLimit
+Input [4]: [unit#106L, station#107L, attempt#108L, passed#109]
+Arguments: [unit#106L, station#107L], [attempt#108L DESC NULLS LAST], row_number(), 1, Partial
+
+(19) Exchange
+Input [4]: [unit#106L, station#107L, attempt#108L, passed#109]
+Arguments: hashpartitioning(unit#106L, station#107L, 8), ENSURE_REQUIREMENTS, [plan_id=1542]
+
+(20) ShuffleQueryStage
+Output [4]: [unit#106L, station#107L, attempt#108L, passed#109]
+Arguments: 1
+
+(21) AQEShuffleRead
+Input [4]: [unit#106L, station#107L, attempt#108L, passed#109]
+Arguments: coalesced
+
+(22) Sort [codegen id : 5]
+Input [4]: [unit#106L, station#107L, attempt#108L, passed#109]
+Arguments: [unit#106L ASC NULLS FIRST, station#107L ASC NULLS FIRST, attempt#108L DESC NULLS LAST], false, 0
+
+(23) WindowGroupLimit
+Input [4]: [unit#106L, station#107L, attempt#108L, passed#109]
+Arguments: [unit#106L, station#107L], [attempt#108L DESC NULLS LAST], row_number(), 1, Final
+
+(24) Window
+Input [4]: [unit#106L, station#107L, attempt#108L, passed#109]
+Arguments: [row_number() windowspecdefinition(unit#106L, station#107L, attempt#108L DESC NULLS LAST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#100], [unit#106L, station#107L], [attempt#108L DESC NULLS LAST]
+
+(25) Filter [codegen id : 6]
+Input [5]: [unit#106L, station#107L, attempt#108L, passed#109, rn#100]
+Condition : (rn#100 = 1)
+
+(26) Project [codegen id : 6]
+Output [3]: [unit#106L, station#107L, passed#109]
+Input [5]: [unit#106L, station#107L, attempt#108L, passed#109, rn#100]
+
+(27) SortMergeJoin [codegen id : 7]
+Left keys [2]: [unit#5L, station#6L]
+Right keys [2]: [unit#106L, station#107L]
+Join type: Inner
+Join condition: None
+
+(28) Project [codegen id : 7]
+Output [3]: [station#6L, passed#8 AS first_ok#101, passed#109 AS final_ok#102]
+Input [6]: [unit#5L, station#6L, passed#8, unit#106L, station#107L, passed#109]
+
+(29) HashAggregate [codegen id : 7]
+Input [3]: [station#6L, first_ok#101, final_ok#102]
+Keys [1]: [station#6L]
+Functions [3]: [partial_count(1), partial_count(if (NOT first_ok#101) null else first_ok#101), partial_count(if (NOT final_ok#102) null else final_ok#102)]
+Aggregate Attributes [3]: [count#115L, count#116L, count#117L]
+Results [4]: [station#6L, count#118L, count#119L, count#120L]
+
+(30) Exchange
+Input [4]: [station#6L, count#118L, count#119L, count#120L]
+Arguments: hashpartitioning(station#6L, 8), ENSURE_REQUIREMENTS, [plan_id=1733]
+
+(31) ShuffleQueryStage
+Output [4]: [station#6L, count#118L, count#119L, count#120L]
+Arguments: 2
+
+(32) AQEShuffleRead
+Input [4]: [station#6L, count#118L, count#119L, count#120L]
+Arguments: coalesced
+
+(33) HashAggregate [codegen id : 8]
+Input [4]: [station#6L, count#118L, count#119L, count#120L]
+Keys [1]: [station#6L]
+Functions [3]: [count(1), count(if (NOT first_ok#101) null else first_ok#101), count(if (NOT final_ok#102) null else final_ok#102)]
+Aggregate Attributes [3]: [count(1)#112L, count(if (NOT first_ok#101) null else first_ok#101)#113L, count(if (NOT final_ok#102) null else final_ok#102)#114L]
+Results [4]: [station#6L, count(1)#112L AS units#103L, count(if (NOT first_ok#101) null else first_ok#101)#113L AS first_ok#104L, count(if (NOT final_ok#102) null else final_ok#102)#114L AS final_ok#105L]
+
+(34) ResultQueryStage
+Output [4]: [station#6L, units#103L, first_ok#104L, final_ok#105L]
+Arguments: 3
+
+(35) Filter
+Input [4]: [unit#5L, station#6L, attempt#7L, passed#8]
+Condition : (isnotnull(unit#5L) AND isnotnull(station#6L))
+
+(36) Sort
+Input [4]: [unit#5L, station#6L, attempt#7L, passed#8]
+Arguments: [unit#5L ASC NULLS FIRST, station#6L ASC NULLS FIRST, attempt#7L ASC NULLS FIRST], false, 0
+
+(37) WindowGroupLimit
+Input [4]: [unit#5L, station#6L, attempt#7L, passed#8]
+Arguments: [unit#5L, station#6L], [attempt#7L ASC NULLS FIRST], row_number(), 1, Partial
+
+(38) Exchange
+Input [4]: [unit#5L, station#6L, attempt#7L, passed#8]
+Arguments: hashpartitioning(unit#5L, station#6L, 8), ENSURE_REQUIREMENTS, [plan_id=1430]
+
+(39) Sort
+Input [4]: [unit#5L, station#6L, attempt#7L, passed#8]
+Arguments: [unit#5L ASC NULLS FIRST, station#6L ASC NULLS FIRST, attempt#7L ASC NULLS FIRST], false, 0
+
+(40) WindowGroupLimit
+Input [4]: [unit#5L, station#6L, attempt#7L, passed#8]
+Arguments: [unit#5L, station#6L], [attempt#7L ASC NULLS FIRST], row_number(), 1, Final
+
+(41) Window
+Input [4]: [unit#5L, station#6L, attempt#7L, passed#8]
+Arguments: [row_number() windowspecdefinition(unit#5L, station#6L, attempt#7L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#99], [unit#5L, station#6L], [attempt#7L ASC NULLS FIRST]
+
+(42) Filter
+Input [5]: [unit#5L, station#6L, attempt#7L, passed#8, rn#99]
+Condition : (rn#99 = 1)
+
+(43) Project
+Output [3]: [unit#5L, station#6L, passed#8]
+Input [5]: [unit#5L, station#6L, attempt#7L, passed#8, rn#99]
+
+(44) Filter
+Input [4]: [unit#106L, station#107L, attempt#108L, passed#109]
+Condition : (isnotnull(unit#106L) AND isnotnull(station#107L))
+
+(45) Sort
+Input [4]: [unit#106L, station#107L, attempt#108L, passed#109]
+Arguments: [unit#106L ASC NULLS FIRST, station#107L ASC NULLS FIRST, attempt#108L DESC NULLS LAST], false, 0
+
+(46) WindowGroupLimit
+Input [4]: [unit#106L, station#107L, attempt#108L, passed#109]
+Arguments: [unit#106L, station#107L], [attempt#108L DESC NULLS LAST], row_number(), 1, Partial
+
+(47) Exchange
+Input [4]: [unit#106L, station#107L, attempt#108L, passed#109]
+Arguments: hashpartitioning(unit#106L, station#107L, 8), ENSURE_REQUIREMENTS, [plan_id=1439]
+
+(48) Sort
+Input [4]: [unit#106L, station#107L, attempt#108L, passed#109]
+Arguments: [unit#106L ASC NULLS FIRST, station#107L ASC NULLS FIRST, attempt#108L DESC NULLS LAST], false, 0
+
+(49) WindowGroupLimit
+Input [4]: [unit#106L, station#107L, attempt#108L, passed#109]
+Arguments: [unit#106L, station#107L], [attempt#108L DESC NULLS LAST], row_number(), 1, Final
+
+(50) Window
+Input [4]: [unit#106L, station#107L, attempt#108L, passed#109]
+Arguments: [row_number() windowspecdefinition(unit#106L, station#107L, attempt#108L DESC NULLS LAST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#100], [unit#106L, station#107L], [attempt#108L DESC NULLS LAST]
+
+(51) Filter
+Input [5]: [unit#106L, station#107L, attempt#108L, passed#109, rn#100]
+Condition : (rn#100 = 1)
+
+(52) Project
+Output [3]: [unit#106L, station#107L, passed#109]
+Input [5]: [unit#106L, station#107L, attempt#108L, passed#109, rn#100]
+
+(53) BroadcastExchange
+Input [3]: [unit#106L, station#107L, passed#109]
+Arguments: HashedRelationBroadcastMode(List(input[0, bigint, true], input[1, bigint, true]),false), [plan_id=1446]
+
+(54) BroadcastHashJoin
+Left keys [2]: [unit#5L, station#6L]
+Right keys [2]: [unit#106L, station#107L]
+Join type: Inner
+Join condition: None
+
+(55) Project
+Output [3]: [station#6L, passed#8 AS first_ok#101, passed#109 AS final_ok#102]
+Input [6]: [unit#5L, station#6L, passed#8, unit#106L, station#107L, passed#109]
+
+(56) HashAggregate
+Input [3]: [station#6L, first_ok#101, final_ok#102]
+Keys [1]: [station#6L]
+Functions [3]: [partial_count(1), partial_count(if (NOT first_ok#101) null else first_ok#101), partial_count(if (NOT final_ok#102) null else final_ok#102)]
+Aggregate Attributes [3]: [count#115L, count#116L, count#117L]
+Results [4]: [station#6L, count#118L, count#119L, count#120L]
+
+(57) Exchange
+Input [4]: [station#6L, count#118L, count#119L, count#120L]
+Arguments: hashpartitioning(station#6L, 8), ENSURE_REQUIREMENTS, [plan_id=1451]
+
+(58) HashAggregate
+Input [4]: [station#6L, count#118L, count#119L, count#120L]
+Keys [1]: [station#6L]
+Functions [3]: [count(1), count(if (NOT first_ok#101) null else first_ok#101), count(if (NOT final_ok#102) null else final_ok#102)]
+Aggregate Attributes [3]: [count(1)#112L, count(if (NOT first_ok#101) null else first_ok#101)#113L, count(if (NOT final_ok#102) null else final_ok#102)#114L]
+Results [4]: [station#6L, count(1)#112L AS units#103L, count(if (NOT first_ok#101) null else first_ok#101)#113L AS first_ok#104L, count(if (NOT final_ok#102) null else final_ok#102)#114L AS final_ok#105L]
+
+(59) AdaptiveSparkPlan
+Output [4]: [station#6L, units#103L, first_ok#104L, final_ok#105L]
+Arguments: isFinalPlan=true
+

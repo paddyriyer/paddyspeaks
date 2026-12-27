@@ -1,0 +1,107 @@
+== Physical Plan ==
+AdaptiveSparkPlan (17)
++- HashAggregate (16)
+   +- Exchange (15)
+      +- HashAggregate (14)
+         +- Project (13)
+            +- Window (12)
+               +- Sort (11)
+                  +- Project (10)
+                     +- BroadcastHashJoin LeftOuter BuildRight (9)
+                        :- Generate (5)
+                        :  +- HashAggregate (4)
+                        :     +- Exchange (3)
+                        :        +- HashAggregate (2)
+                        :           +- Scan parquet  (1)
+                        +- BroadcastExchange (8)
+                           +- Filter (7)
+                              +- Scan parquet  (6)
+
+
+(1) Scan parquet 
+Output [1]: [sensor#4L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_sensor_read]
+ReadSchema: struct<sensor:bigint>
+
+(2) HashAggregate
+Input [1]: [sensor#4L]
+Keys [1]: [sensor#4L]
+Functions: []
+Aggregate Attributes: []
+Results [1]: [sensor#4L]
+
+(3) Exchange
+Input [1]: [sensor#4L]
+Arguments: hashpartitioning(sensor#4L, 8), ENSURE_REQUIREMENTS, [plan_id=1222]
+
+(4) HashAggregate
+Input [1]: [sensor#4L]
+Keys [1]: [sensor#4L]
+Functions: []
+Aggregate Attributes: []
+Results [1]: [sensor#4L]
+
+(5) Generate
+Input [1]: [sensor#4L]
+Arguments: explode(org.apache.spark.sql.catalyst.expressions.UnsafeArrayData@9eb37223), [sensor#4L], false, [m#135]
+
+(6) Scan parquet 
+Output [3]: [sensor#132L, m#133L, temp#134L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_sensor_read]
+PushedFilters: [IsNotNull(sensor), IsNotNull(m)]
+ReadSchema: struct<sensor:bigint,m:bigint,temp:bigint>
+
+(7) Filter
+Input [3]: [sensor#132L, m#133L, temp#134L]
+Condition : (isnotnull(sensor#132L) AND isnotnull(m#133L))
+
+(8) BroadcastExchange
+Input [3]: [sensor#132L, m#133L, temp#134L]
+Arguments: HashedRelationBroadcastMode(List(input[0, bigint, false], input[1, bigint, false]),false), [plan_id=1226]
+
+(9) BroadcastHashJoin
+Left keys [2]: [sensor#4L, cast(m#135 as bigint)]
+Right keys [2]: [sensor#132L, m#133L]
+Join type: LeftOuter
+Join condition: None
+
+(10) Project
+Output [4]: [sensor#4L, m#135, m#133L, temp#134L]
+Input [5]: [sensor#4L, m#135, sensor#132L, m#133L, temp#134L]
+
+(11) Sort
+Input [4]: [sensor#4L, m#135, m#133L, temp#134L]
+Arguments: [sensor#4L ASC NULLS FIRST, m#135 ASC NULLS FIRST], false, 0
+
+(12) Window
+Input [4]: [sensor#4L, m#135, m#133L, temp#134L]
+Arguments: [last_value(m#133L, true) windowspecdefinition(sensor#4L, m#135 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS _we0#138L, last_value(temp#134L, true) windowspecdefinition(sensor#4L, m#135 ASC NULLS FIRST, specifiedwindowframe(RangeFrame, unboundedpreceding$(), currentrow$())) AS _we1#139L], [sensor#4L], [m#135 ASC NULLS FIRST]
+
+(13) Project
+Output [2]: [CASE WHEN ((cast(m#135 as bigint) - _we0#138L) < 60) THEN _we1#139L END AS v#128L, (sensor#4L % 10) AS _groupingexpression#142L]
+Input [6]: [sensor#4L, m#135, m#133L, temp#134L, _we0#138L, _we1#139L]
+
+(14) HashAggregate
+Input [2]: [v#128L, _groupingexpression#142L]
+Keys [1]: [_groupingexpression#142L]
+Functions [2]: [partial_sum(v#128L), partial_count(v#128L)]
+Aggregate Attributes [2]: [sum#143L, count#144L]
+Results [3]: [_groupingexpression#142L, sum#145L, count#146L]
+
+(15) Exchange
+Input [3]: [_groupingexpression#142L, sum#145L, count#146L]
+Arguments: hashpartitioning(_groupingexpression#142L, 8), ENSURE_REQUIREMENTS, [plan_id=1235]
+
+(16) HashAggregate
+Input [3]: [_groupingexpression#142L, sum#145L, count#146L]
+Keys [1]: [_groupingexpression#142L]
+Functions [2]: [sum(v#128L), count(v#128L)]
+Aggregate Attributes [2]: [sum(v#128L)#140L, count(v#128L)#141L]
+Results [3]: [_groupingexpression#142L AS grp#129L, sum(v#128L)#140L AS area#130L, count(v#128L)#141L AS known#131L]
+
+(17) AdaptiveSparkPlan
+Output [3]: [grp#129L, area#130L, known#131L]
+Arguments: isFinalPlan=false
+

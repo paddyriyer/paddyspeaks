@@ -34,7 +34,7 @@ prefix sets the order. Then run the build and look at the page and the deck.
 ## Adding a case or a mock interview
 
 - **Case:** `cases/NN-name.md` with `Phase 1` to `Phase 8` (each an ask, then `### Answer`), `Cards` (five or more) and
-  `References`; a visual; a `sql/2x_*.sql` file with asserted results; a pure rule in `python/cases/rules.py` that must equal
+  `References`; a visual; a `sql/2x_*.sql`, `7x_` or `8x_` file with asserted results; a pure rule in `python/cases/rules.py`, `rules_2.py` or `rules_3.py` that must equal
   the SQL; and a two-variant comparison in `spark/case_plans.py`. Phase names and points (100 in total) are fixed in `build.py`.
 - **Mock:** `mocks/NN-name.md`, five or more questions, each with a checklist (4 to 6), a clarifying probe, a harder probe,
   a strong answer and revision links. The visitor marks the checklist: 70% or more brings the harder probe.
@@ -56,9 +56,9 @@ prefix sets the order. Then run the build and look at the page and the deck.
 - **The first spill lab did not spill where expected.** Filtering `row_number() = 1` lets Spark drop rows before
   the shuffle (`WindowGroupLimit`). The lab now uses `lag()`, which needs every row.
 
-## Curriculum status (2026-12-25)
+## Curriculum status (2026-12-26)
 
-Seven batches are done; the academy is not finished. A module counts only when it has everything listed above.
+Eight batches are done; the academy is not finished. A module counts only when it has everything listed above.
 
 | Area | Target | Done | Which |
 |---|---:|---:|---|
@@ -68,10 +68,10 @@ Seven batches are done; the academy is not finished. A module counts only when i
 | Data engineering topic decks | 25 | 25 | DE-01 skipping, 02 plans, 03 stages, 04 shuffle, 05 joins, 06 skew, 07 partitions, 08 caching, 09 memory, 10 Parquet, 11 table formats, 12 clustering, 13 layers, 14 CDC, 15 Kafka, 16 watermarks, 17 exactly once, 18 orchestration, 19 quality, 20 incidents, 21 cost, 22 privacy, 23 vector search, 24 capacity, 25 system design |
 | Spark investigations | 5, then more | 5 | SP-01 to SP-05 |
 | Dashboard and BI | | 1 | BI-01 executive dashboard validation |
-| Integrated business cases | 25 | 5 | CASE-02 SaaS, 03 advertising, 05 banking, 13 fraud, 18 streaming media |
-| Mock interviews | 25 | 5 | SQL and modeling, Spark, Python reliability, staff design, principal incident |
-| Flashcards | 750 | 1,011 | `cards.json` |
-| Labs | 50 | 117 | 37 Python, 44 SQL files, 2 layout benchmarks, 1 comparison of four engines, 26 Spark, 2 Kafka, 3 PostgreSQL, 1 Airflow, 1 FAISS (each case adds one Python, SQL and Spark lab) |
+| Integrated business cases | 25 | 25 | CASE-01 to CASE-25: every domain on the brief's list |
+| Mock interviews | 25 | 25 | MOCK-01 to 25: SQL (01, 06, 07), modeling (08, 09), Python (03, 10, 11), Spark (02, 23), streaming, tables, quality, orchestration, cost, privacy, generative AI, metrics, system design (04, 14, 15), incident, migration, leadership, final round |
+| Flashcards | 750 | 1,151 | `cards.json` |
+| Labs | 50 | 177 | 57 Python, 64 SQL files, 2 layout benchmarks, 1 comparison of four engines, 46 Spark, 2 Kafka, 3 PostgreSQL, 1 Airflow, 1 FAISS (each case adds one Python, SQL and Spark lab) |
 
 Not started: notebooks, printable assessment worksheets, Apache Hudi, warehouse-specific runs
 (Snowflake, BigQuery, Databricks, Trino). No cluster or warehouse account was available, so statements about those

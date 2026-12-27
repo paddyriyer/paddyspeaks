@@ -1,0 +1,27 @@
+== Parsed Logical Plan ==
+'Aggregate ['month], ['month, 'count(distinct 'item_id) AS items#222, 'count(distinct 'order_id) AS orders#223, 'count(distinct 'buyer_id) AS buyers#224, 'sum('cents) AS gmv#225]
++- 'UnresolvedRelation [market_item], [], false
+
+== Analyzed Logical Plan ==
+month: bigint, items: bigint, orders: bigint, buyers: bigint, gmv: bigint
+Aggregate [month#9L], [month#9L, count(distinct item_id#6L) AS items#222L, count(distinct order_id#7L) AS orders#223L, count(distinct buyer_id#8L) AS buyers#224L, sum(cents#10L) AS gmv#225L]
++- SubqueryAlias market_item
+   +- View (`market_item`, [item_id#6L, order_id#7L, buyer_id#8L, month#9L, cents#10L])
+      +- Relation [item_id#6L,order_id#7L,buyer_id#8L,month#9L,cents#10L] parquet
+
+== Optimized Logical Plan ==
+Aggregate [month#9L], [month#9L, count(market_item.item_id#231L) FILTER (WHERE (gid#230 = 1)) AS items#222L, count(market_item.order_id#233L) FILTER (WHERE (gid#230 = 3)) AS orders#223L, count(market_item.buyer_id#232L) FILTER (WHERE (gid#230 = 2)) AS buyers#224L, first(sum(market_item.cents)#235L, true) FILTER (WHERE (gid#230 = 0)) AS gmv#225L]
++- Aggregate [month#9L, market_item.item_id#231L, market_item.buyer_id#232L, market_item.order_id#233L, gid#230], [month#9L, market_item.item_id#231L, market_item.buyer_id#232L, market_item.order_id#233L, gid#230, sum(market_item.cents#234L) AS sum(market_item.cents)#235L]
+   +- Expand [[month#9L, null, null, null, 0, cents#10L], [month#9L, item_id#6L, null, null, 1, null], [month#9L, null, buyer_id#8L, null, 2, null], [month#9L, null, null, order_id#7L, 3, null]], [month#9L, market_item.item_id#231L, market_item.buyer_id#232L, market_item.order_id#233L, gid#230, market_item.cents#234L]
+      +- Relation [item_id#6L,order_id#7L,buyer_id#8L,month#9L,cents#10L] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[month#9L], functions=[count(market_item.item_id#231L), count(market_item.order_id#233L), count(market_item.buyer_id#232L), first(sum(market_item.cents)#235L, true)], output=[month#9L, items#222L, orders#223L, buyers#224L, gmv#225L])
+   +- Exchange hashpartitioning(month#9L, 8), ENSURE_REQUIREMENTS, [plan_id=535]
+      +- HashAggregate(keys=[month#9L], functions=[partial_count(market_item.item_id#231L) FILTER (WHERE (gid#230 = 1)), partial_count(market_item.order_id#233L) FILTER (WHERE (gid#230 = 3)), partial_count(market_item.buyer_id#232L) FILTER (WHERE (gid#230 = 2)), partial_first(sum(market_item.cents)#235L, true) FILTER (WHERE (gid#230 = 0))], output=[month#9L, count#242L, count#243L, count#244L, first#245L, valueSet#246])
+         +- HashAggregate(keys=[month#9L, market_item.item_id#231L, market_item.buyer_id#232L, market_item.order_id#233L, gid#230], functions=[sum(market_item.cents#234L)], output=[month#9L, market_item.item_id#231L, market_item.buyer_id#232L, market_item.order_id#233L, gid#230, sum(market_item.cents)#235L])
+            +- Exchange hashpartitioning(month#9L, market_item.item_id#231L, market_item.buyer_id#232L, market_item.order_id#233L, gid#230, 8), ENSURE_REQUIREMENTS, [plan_id=531]
+               +- HashAggregate(keys=[month#9L, market_item.item_id#231L, market_item.buyer_id#232L, market_item.order_id#233L, gid#230], functions=[partial_sum(market_item.cents#234L)], output=[month#9L, market_item.item_id#231L, market_item.buyer_id#232L, market_item.order_id#233L, gid#230, sum#248L])
+                  +- Expand [[month#9L, null, null, null, 0, cents#10L], [month#9L, item_id#6L, null, null, 1, null], [month#9L, null, buyer_id#8L, null, 2, null], [month#9L, null, null, order_id#7L, 3, null]], [month#9L, market_item.item_id#231L, market_item.buyer_id#232L, market_item.order_id#233L, gid#230, market_item.cents#234L]
+                     +- FileScan parquet [item_id#6L,order_id#7L,buyer_id#8L,month#9L,cents#10L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_market_item], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<item_id:bigint,order_id:bigint,buyer_id:bigint,month:bigint,cents:bigint>

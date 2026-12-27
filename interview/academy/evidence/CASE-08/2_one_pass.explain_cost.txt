@@ -1,0 +1,15 @@
+== Optimized Logical Plan ==
+Aggregate [count(1) AS parcels#679L, count(delivered#678L) AS delivered#680L, sum((depot#676L - pickup#674L)) AS a#681L, sum((delivered#678L - attempt#677L)) AS b#682L], Statistics(sizeInBytes=40.0 B, rowCount=1)
++- Aggregate [parcel_id#4L], [min(ts#6L) FILTER (WHERE (kind#5 = pickup)) AS pickup#674L, min(ts#6L) FILTER (WHERE (kind#5 = depot)) AS depot#676L, min(ts#6L) FILTER (WHERE (kind#5 = attempt)) AS attempt#677L, min(ts#6L) FILTER (WHERE (kind#5 = delivered)) AS delivered#678L], Statistics(sizeInBytes=26.8 MiB)
+   +- Relation [parcel_id#4L,kind#5,ts#6L] parquet, Statistics(sizeInBytes=29.5 MiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[count(1), count(delivered#678L), sum((depot#676L - pickup#674L)), sum((delivered#678L - attempt#677L))], output=[parcels#679L, delivered#680L, a#681L, b#682L])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=3410]
+      +- HashAggregate(keys=[], functions=[partial_count(1), partial_count(delivered#678L), partial_sum((depot#676L - pickup#674L)), partial_sum((delivered#678L - attempt#677L))], output=[count#696L, count#697L, sum#698L, sum#699L])
+         +- HashAggregate(keys=[parcel_id#4L], functions=[min(ts#6L), min(ts#6L), min(ts#6L), min(ts#6L)], output=[pickup#674L, depot#676L, attempt#677L, delivered#678L])
+            +- Exchange hashpartitioning(parcel_id#4L, 8), ENSURE_REQUIREMENTS, [plan_id=3406]
+               +- HashAggregate(keys=[parcel_id#4L], functions=[partial_min(ts#6L) FILTER (WHERE (kind#5 = pickup)), partial_min(ts#6L) FILTER (WHERE (kind#5 = depot)), partial_min(ts#6L) FILTER (WHERE (kind#5 = attempt)), partial_min(ts#6L) FILTER (WHERE (kind#5 = delivered))], output=[parcel_id#4L, min#704L, min#705L, min#706L, min#707L])
+                  +- FileScan parquet [parcel_id#4L,kind#5,ts#6L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_scan_ev], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<parcel_id:bigint,kind:string,ts:bigint>
+

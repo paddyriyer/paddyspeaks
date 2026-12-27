@@ -1,0 +1,29 @@
+== Optimized Logical Plan ==
+Aggregate [dept#7L], [dept#7L, sum(cents#9L) AS actual#111L, sum(CASE WHEN (rn#110 = 1) THEN budget#17L END) AS budget#112L], Statistics(sizeInBytes=4.7 TiB)
++- Project [dept#7L, cents#9L, budget#17L, rn#110], Statistics(sizeInBytes=5.3 TiB)
+   +- Window [row_number() windowspecdefinition(dept#7L, month#8L, line_id#6L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#110], [dept#7L, month#8L], [line_id#6L ASC NULLS FIRST], Statistics(sizeInBytes=7.7 TiB)
+      +- Project [dept#7L, cents#9L, budget#17L, month#8L, line_id#6L], Statistics(sizeInBytes=7.1 TiB)
+         +- Join Inner, ((dept#15L = dept#7L) AND (month#16L = month#8L)), Statistics(sizeInBytes=9.5 TiB)
+            :- Project [line_id#6L, dept#7L, month#8L, cents#9L], Statistics(sizeInBytes=242.4 MiB)
+            :  +- Filter (isnotnull(dept#7L) AND isnotnull(month#8L)), Statistics(sizeInBytes=363.5 MiB)
+            :     +- Relation [line_id#6L,dept#7L,month#8L,cents#9L,text#10] parquet, Statistics(sizeInBytes=363.5 MiB)
+            +- Filter (isnotnull(dept#15L) AND isnotnull(month#16L)), Statistics(sizeInBytes=40.1 KiB)
+               +- Relation [dept#15L,month#16L,budget#17L] parquet, Statistics(sizeInBytes=40.1 KiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[dept#7L], functions=[sum(cents#9L), sum(CASE WHEN (rn#110 = 1) THEN budget#17L END)], output=[dept#7L, actual#111L, budget#112L])
+   +- Exchange hashpartitioning(dept#7L, 8), ENSURE_REQUIREMENTS, [plan_id=1302]
+      +- SortAggregate(key=[dept#7L], functions=[partial_sum(cents#9L), partial_sum(CASE WHEN (rn#110 = 1) THEN budget#17L END)], output=[dept#7L, sum#118L, sum#119L])
+         +- Project [dept#7L, cents#9L, budget#17L, rn#110]
+            +- Window [row_number() windowspecdefinition(dept#7L, month#8L, line_id#6L ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#110], [dept#7L, month#8L], [line_id#6L ASC NULLS FIRST]
+               +- Sort [dept#7L ASC NULLS FIRST, month#8L ASC NULLS FIRST, line_id#6L ASC NULLS FIRST], false, 0
+                  +- Exchange hashpartitioning(dept#7L, month#8L, 8), ENSURE_REQUIREMENTS, [plan_id=1293]
+                     +- Project [dept#7L, cents#9L, budget#17L, month#8L, line_id#6L]
+                        +- BroadcastHashJoin [dept#7L, month#8L], [dept#15L, month#16L], Inner, BuildRight, false, false
+                           :- Filter (isnotnull(dept#7L) AND isnotnull(month#8L))
+                           :  +- FileScan parquet [line_id#6L,dept#7L,month#8L,cents#9L] Batched: true, DataFilters: [isnotnull(dept#7L), isnotnull(month#8L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_gl_line], PartitionFilters: [], PushedFilters: [IsNotNull(dept), IsNotNull(month)], ReadSchema: struct<line_id:bigint,dept:bigint,month:bigint,cents:bigint>
+                           +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, bigint, false], input[1, bigint, false]),false), [plan_id=1289]
+                              +- Filter (isnotnull(dept#15L) AND isnotnull(month#16L))
+                                 +- FileScan parquet [dept#15L,month#16L,budget#17L] Batched: true, DataFilters: [isnotnull(dept#15L), isnotnull(month#16L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_gl_budget], PartitionFilters: [], PushedFilters: [IsNotNull(dept), IsNotNull(month)], ReadSchema: struct<dept:bigint,month:bigint,budget:bigint>
+

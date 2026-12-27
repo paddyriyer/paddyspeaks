@@ -1,0 +1,99 @@
+== Physical Plan ==
+AdaptiveSparkPlan (15)
++- == Final Plan ==
+   ResultQueryStage (11)
+   +- * HashAggregate (10)
+      +- AQEShuffleRead (9), coalesced
+         +- ShuffleQueryStage (8), Statistics(sizeInBytes=205.3 KiB, rowCount=4.38E+3)
+            +- Exchange (7)
+               +- * HashAggregate (6)
+                  +- * ColumnarToRow (5)
+                     +- Union (4)
+                        :- Scan parquet  (1)
+                        :- Scan parquet  (2)
+                        +- Scan parquet  (3)
++- == Initial Plan ==
+   HashAggregate (14)
+   +- Exchange (13)
+      +- HashAggregate (12)
+         +- Union (4)
+            :- Scan parquet  (1)
+            :- Scan parquet  (2)
+            +- Scan parquet  (3)
+
+
+(1) Scan parquet 
+Output [3]: [channel#6, day#8L, cents#9L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_sale_web]
+ReadSchema: struct<channel:string,day:bigint,cents:bigint>
+
+(2) Scan parquet 
+Output [3]: [channel#17, day#19L, cents#20L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_sale_store]
+ReadSchema: struct<channel:string,day:bigint,cents:bigint>
+
+(3) Scan parquet 
+Output [3]: [channel#28, day#30L, cents#31L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_sale_app]
+ReadSchema: struct<channel:string,day:bigint,cents:bigint>
+
+(4) Union
+
+(5) ColumnarToRow [codegen id : 1]
+Input [3]: [channel#6, day#8L, cents#9L]
+
+(6) HashAggregate [codegen id : 1]
+Input [3]: [channel#6, day#8L, cents#9L]
+Keys [2]: [channel#6, day#8L]
+Functions [2]: [partial_count(1), partial_sum(cents#9L)]
+Aggregate Attributes [2]: [count#125L, sum#126L]
+Results [4]: [channel#6, day#8L, count#127L, sum#128L]
+
+(7) Exchange
+Input [4]: [channel#6, day#8L, count#127L, sum#128L]
+Arguments: hashpartitioning(channel#6, day#8L, 8), ENSURE_REQUIREMENTS, [plan_id=801]
+
+(8) ShuffleQueryStage
+Output [4]: [channel#6, day#8L, count#127L, sum#128L]
+Arguments: 0
+
+(9) AQEShuffleRead
+Input [4]: [channel#6, day#8L, count#127L, sum#128L]
+Arguments: coalesced
+
+(10) HashAggregate [codegen id : 2]
+Input [4]: [channel#6, day#8L, count#127L, sum#128L]
+Keys [2]: [channel#6, day#8L]
+Functions [2]: [count(1), sum(cents#9L)]
+Aggregate Attributes [2]: [count(1)#123L, sum(cents#9L)#124L]
+Results [4]: [channel#6, day#8L, count(1)#123L AS n#121L, sum(cents#9L)#124L AS cents#122L]
+
+(11) ResultQueryStage
+Output [4]: [channel#6, day#8L, n#121L, cents#122L]
+Arguments: 1
+
+(12) HashAggregate
+Input [3]: [channel#6, day#8L, cents#9L]
+Keys [2]: [channel#6, day#8L]
+Functions [2]: [partial_count(1), partial_sum(cents#9L)]
+Aggregate Attributes [2]: [count#125L, sum#126L]
+Results [4]: [channel#6, day#8L, count#127L, sum#128L]
+
+(13) Exchange
+Input [4]: [channel#6, day#8L, count#127L, sum#128L]
+Arguments: hashpartitioning(channel#6, day#8L, 8), ENSURE_REQUIREMENTS, [plan_id=782]
+
+(14) HashAggregate
+Input [4]: [channel#6, day#8L, count#127L, sum#128L]
+Keys [2]: [channel#6, day#8L]
+Functions [2]: [count(1), sum(cents#9L)]
+Aggregate Attributes [2]: [count(1)#123L, sum(cents#9L)#124L]
+Results [4]: [channel#6, day#8L, count(1)#123L AS n#121L, sum(cents#9L)#124L AS cents#122L]
+
+(15) AdaptiveSparkPlan
+Output [4]: [channel#6, day#8L, n#121L, cents#122L]
+Arguments: isFinalPlan=true
+

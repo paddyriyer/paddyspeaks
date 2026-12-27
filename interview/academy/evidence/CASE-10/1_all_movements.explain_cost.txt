@@ -1,0 +1,17 @@
+== Optimized Logical Plan ==
+Aggregate [count(1) AS items#158L, sum(qty#157L) AS units#159L, count(if (NOT _common_expr_13#165) null else _common_expr_13#165) AS empty#160L], Statistics(sizeInBytes=32.0 B, rowCount=1)
++- Aggregate [item#4L], [sum(qty#5L) AS qty#157L, (sum(qty#5L) <= 0) AS _common_expr_13#165], Statistics(sizeInBytes=36.5 MiB)
+   +- Project [item#4L, qty#5L], Statistics(sizeInBytes=51.5 MiB)
+      +- Relation [item#4L,qty#5L,month#6] parquet, Statistics(sizeInBytes=60.1 MiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[count(1), sum(qty#157L), count(if (NOT _common_expr_13#165) null else _common_expr_13#165)], output=[items#158L, units#159L, empty#160L])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=634]
+      +- HashAggregate(keys=[], functions=[partial_count(1), partial_sum(qty#157L), partial_count(if (NOT _common_expr_13#165) null else _common_expr_13#165)], output=[count#169L, sum#170L, count#171L])
+         +- HashAggregate(keys=[item#4L], functions=[sum(qty#5L)], output=[qty#157L, _common_expr_13#165])
+            +- Exchange hashpartitioning(item#4L, 8), ENSURE_REQUIREMENTS, [plan_id=630]
+               +- HashAggregate(keys=[item#4L], functions=[partial_sum(qty#5L)], output=[item#4L, sum#173L])
+                  +- Project [item#4L, qty#5L]
+                     +- FileScan parquet [item#4L,qty#5L,month#6] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_stock_move], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<item:bigint,qty:bigint>
+

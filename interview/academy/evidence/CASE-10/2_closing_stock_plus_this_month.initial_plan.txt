@@ -1,0 +1,73 @@
+== Physical Plan ==
+AdaptiveSparkPlan (11)
++- HashAggregate (10)
+   +- Exchange (9)
+      +- HashAggregate (8)
+         +- HashAggregate (7)
+            +- Exchange (6)
+               +- HashAggregate (5)
+                  +- Union (4)
+                     :- Scan parquet  (1)
+                     +- Project (3)
+                        +- Scan parquet  (2)
+
+
+(1) Scan parquet 
+Output [2]: [item#13L, qty#14L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_stock_open]
+ReadSchema: struct<item:bigint,qty:bigint>
+
+(2) Scan parquet 
+Output [3]: [item#4L, qty#5L, month#6]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_stock_move]
+PartitionFilters: [isnotnull(month#6), (month#6 = 35)]
+ReadSchema: struct<item:bigint,qty:bigint>
+
+(3) Project
+Output [2]: [item#4L, qty#5L]
+Input [3]: [item#4L, qty#5L, month#6]
+
+(4) Union
+
+(5) HashAggregate
+Input [2]: [item#13L, qty#14L]
+Keys [1]: [item#13L]
+Functions [1]: [partial_sum(qty#14L)]
+Aggregate Attributes [1]: [sum#270L]
+Results [2]: [item#13L, sum#271L]
+
+(6) Exchange
+Input [2]: [item#13L, sum#271L]
+Arguments: hashpartitioning(item#13L, 8), ENSURE_REQUIREMENTS, [plan_id=1026]
+
+(7) HashAggregate
+Input [2]: [item#13L, sum#271L]
+Keys [1]: [item#13L]
+Functions [1]: [sum(qty#14L)]
+Aggregate Attributes [1]: [sum(qty#14L)#259L]
+Results [2]: [sum(qty#14L)#259L AS qty#255L, (sum(qty#14L)#259L <= 0) AS _common_expr_21#263]
+
+(8) HashAggregate
+Input [2]: [qty#255L, _common_expr_21#263]
+Keys: []
+Functions [3]: [partial_count(1), partial_sum(qty#255L), partial_count(if (NOT _common_expr_21#263) null else _common_expr_21#263)]
+Aggregate Attributes [3]: [count#264L, sum#265L, count#266L]
+Results [3]: [count#267L, sum#268L, count#269L]
+
+(9) Exchange
+Input [3]: [count#267L, sum#268L, count#269L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1030]
+
+(10) HashAggregate
+Input [3]: [count#267L, sum#268L, count#269L]
+Keys: []
+Functions [3]: [count(1), sum(qty#255L), count(if (NOT _common_expr_21#263) null else _common_expr_21#263)]
+Aggregate Attributes [3]: [count(1)#260L, sum(qty#255L)#261L, count(if (NOT _common_expr_21#263) null else _common_expr_21#263)#262L]
+Results [3]: [count(1)#260L AS items#256L, sum(qty#255L)#261L AS units#257L, count(if (NOT _common_expr_21#263) null else _common_expr_21#263)#262L AS empty#258L]
+
+(11) AdaptiveSparkPlan
+Output [3]: [items#256L, units#257L, empty#258L]
+Arguments: isFinalPlan=false
+

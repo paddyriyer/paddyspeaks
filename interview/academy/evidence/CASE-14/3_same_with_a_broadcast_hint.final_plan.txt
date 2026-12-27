@@ -1,0 +1,485 @@
+== Physical Plan ==
+AdaptiveSparkPlan (83)
++- == Final Plan ==
+   ResultQueryStage (43)
+   +- * Project (42)
+      +- * Filter (41)
+         +- * SortMergeJoin FullOuter (40)
+            :- * Sort (30)
+            :  +- AQEShuffleRead (29), coalesced
+            :     +- ShuffleQueryStage (28), Statistics(sizeInBytes=20.1 KiB, rowCount=856)
+            :        +- Exchange (27)
+            :           +- * BroadcastHashJoin LeftSemi BuildRight (26)
+            :              :- * ColumnarToRow (2)
+            :              :  +- Scan parquet  (1)
+            :              +- BroadcastQueryStage (25), Statistics(sizeInBytes=64.0 MiB, rowCount=3)
+            :                 +- BroadcastExchange (24)
+            :                    +- * Project (23)
+            :                       +- * Filter (22)
+            :                          +- * SortMergeJoin FullOuter (21)
+            :                             :- * Sort (11)
+            :                             :  +- * HashAggregate (10)
+            :                             :     +- AQEShuffleRead (9), coalesced
+            :                             :        +- ShuffleQueryStage (8), Statistics(sizeInBytes=3.1 MiB, rowCount=8.00E+4)
+            :                             :           +- Exchange (7)
+            :                             :              +- * HashAggregate (6)
+            :                             :                 +- * Project (5)
+            :                             :                    +- * ColumnarToRow (4)
+            :                             :                       +- Scan parquet  (3)
+            :                             +- * Sort (20)
+            :                                +- * HashAggregate (19)
+            :                                   +- AQEShuffleRead (18), coalesced
+            :                                      +- ShuffleQueryStage (17), Statistics(sizeInBytes=3.1 MiB, rowCount=8.00E+4)
+            :                                         +- Exchange (16)
+            :                                            +- * HashAggregate (15)
+            :                                               +- * Project (14)
+            :                                                  +- * ColumnarToRow (13)
+            :                                                     +- Scan parquet  (12)
+            +- * Sort (39)
+               +- AQEShuffleRead (38), coalesced
+                  +- ShuffleQueryStage (37), Statistics(sizeInBytes=20.0 KiB, rowCount=854)
+                     +- Exchange (36)
+                        +- * BroadcastHashJoin LeftSemi BuildRight (35)
+                           :- * ColumnarToRow (32)
+                           :  +- Scan parquet  (31)
+                           +- BroadcastQueryStage (34), Statistics(sizeInBytes=64.0 MiB, rowCount=3)
+                              +- ReusedExchange (33)
++- == Initial Plan ==
+   Project (82)
+   +- Filter (81)
+      +- SortMergeJoin FullOuter (80)
+         :- Sort (60)
+         :  +- Exchange (59)
+         :     +- BroadcastHashJoin LeftSemi BuildRight (58)
+         :        :- Scan parquet  (1)
+         :        +- BroadcastExchange (57)
+         :           +- Project (56)
+         :              +- Filter (55)
+         :                 +- SortMergeJoin FullOuter (54)
+         :                    :- Sort (48)
+         :                    :  +- HashAggregate (47)
+         :                    :     +- Exchange (46)
+         :                    :        +- HashAggregate (45)
+         :                    :           +- Project (44)
+         :                    :              +- Scan parquet  (3)
+         :                    +- Sort (53)
+         :                       +- HashAggregate (52)
+         :                          +- Exchange (51)
+         :                             +- HashAggregate (50)
+         :                                +- Project (49)
+         :                                   +- Scan parquet  (12)
+         +- Sort (79)
+            +- Exchange (78)
+               +- BroadcastHashJoin LeftSemi BuildRight (77)
+                  :- Scan parquet  (31)
+                  +- BroadcastExchange (76)
+                     +- Project (75)
+                        +- Filter (74)
+                           +- SortMergeJoin FullOuter (73)
+                              :- Sort (66)
+                              :  +- HashAggregate (65)
+                              :     +- Exchange (64)
+                              :        +- HashAggregate (63)
+                              :           +- Project (62)
+                              :              +- Scan parquet  (61)
+                              +- Sort (72)
+                                 +- HashAggregate (71)
+                                    +- Exchange (70)
+                                       +- HashAggregate (69)
+                                          +- Project (68)
+                                             +- Scan parquet  (67)
+
+
+(1) Scan parquet 
+Output [2]: [ref#0L, cents#1L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_ours]
+ReadSchema: struct<ref:bigint,cents:bigint>
+
+(2) ColumnarToRow [codegen id : 11]
+Input [2]: [ref#0L, cents#1L]
+
+(3) Scan parquet 
+Output [2]: [ref#801L, cents#802L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_ours]
+ReadSchema: struct<ref:bigint,cents:bigint>
+
+(4) ColumnarToRow [codegen id : 1]
+Input [2]: [ref#801L, cents#802L]
+
+(5) Project [codegen id : 1]
+Output [3]: [ref#801L, cents#802L, pmod(xxhash64(ref#801L, 42), 20000) AS _groupingexpression#828L]
+Input [2]: [ref#801L, cents#802L]
+
+(6) HashAggregate [codegen id : 1]
+Input [3]: [ref#801L, cents#802L, _groupingexpression#828L]
+Keys [1]: [_groupingexpression#828L]
+Functions [3]: [partial_count(1), partial_sum(cents#802L), partial_bit_xor(xxhash64(ref#801L, cents#802L, 42))]
+Aggregate Attributes [3]: [count#832L, sum#833L, bit_xor#834L]
+Results [4]: [_groupingexpression#828L, count#835L, sum#836L, bit_xor#837L]
+
+(7) Exchange
+Input [4]: [_groupingexpression#828L, count#835L, sum#836L, bit_xor#837L]
+Arguments: hashpartitioning(_groupingexpression#828L, 8), ENSURE_REQUIREMENTS, [plan_id=6241]
+
+(8) ShuffleQueryStage
+Output [4]: [_groupingexpression#828L, count#835L, sum#836L, bit_xor#837L]
+Arguments: 0
+
+(9) AQEShuffleRead
+Input [4]: [_groupingexpression#828L, count#835L, sum#836L, bit_xor#837L]
+Arguments: coalesced
+
+(10) HashAggregate [codegen id : 5]
+Input [4]: [_groupingexpression#828L, count#835L, sum#836L, bit_xor#837L]
+Keys [1]: [_groupingexpression#828L]
+Functions [3]: [count(1), sum(cents#802L), bit_xor(xxhash64(ref#801L, cents#802L, 42))]
+Aggregate Attributes [3]: [count(1)#813L, sum(cents#802L)#814L, bit_xor(xxhash64(ref#801L, cents#802L, 42))#815L]
+Results [4]: [_groupingexpression#828L AS b#783L, count(1)#813L AS n#784L, sum(cents#802L)#814L AS s#785L, bit_xor(xxhash64(ref#801L, cents#802L, 42))#815L AS x#786L]
+
+(11) Sort [codegen id : 5]
+Input [4]: [b#783L, n#784L, s#785L, x#786L]
+Arguments: [b#783L ASC NULLS FIRST], false, 0
+
+(12) Scan parquet 
+Output [2]: [ref#3L, cents#4L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_theirs]
+ReadSchema: struct<ref:bigint,cents:bigint>
+
+(13) ColumnarToRow [codegen id : 2]
+Input [2]: [ref#3L, cents#4L]
+
+(14) Project [codegen id : 2]
+Output [3]: [ref#3L, cents#4L, pmod(xxhash64(ref#3L, 42), 20000) AS _groupingexpression#829L]
+Input [2]: [ref#3L, cents#4L]
+
+(15) HashAggregate [codegen id : 2]
+Input [3]: [ref#3L, cents#4L, _groupingexpression#829L]
+Keys [1]: [_groupingexpression#829L]
+Functions [3]: [partial_count(1), partial_sum(cents#4L), partial_bit_xor(xxhash64(ref#3L, cents#4L, 42))]
+Aggregate Attributes [3]: [count#838L, sum#839L, bit_xor#840L]
+Results [4]: [_groupingexpression#829L, count#841L, sum#842L, bit_xor#843L]
+
+(16) Exchange
+Input [4]: [_groupingexpression#829L, count#841L, sum#842L, bit_xor#843L]
+Arguments: hashpartitioning(_groupingexpression#829L, 8), ENSURE_REQUIREMENTS, [plan_id=6263]
+
+(17) ShuffleQueryStage
+Output [4]: [_groupingexpression#829L, count#841L, sum#842L, bit_xor#843L]
+Arguments: 1
+
+(18) AQEShuffleRead
+Input [4]: [_groupingexpression#829L, count#841L, sum#842L, bit_xor#843L]
+Arguments: coalesced
+
+(19) HashAggregate [codegen id : 6]
+Input [4]: [_groupingexpression#829L, count#841L, sum#842L, bit_xor#843L]
+Keys [1]: [_groupingexpression#829L]
+Functions [3]: [count(1), sum(cents#4L), bit_xor(xxhash64(ref#3L, cents#4L, 42))]
+Aggregate Attributes [3]: [count(1)#816L, sum(cents#4L)#817L, bit_xor(xxhash64(ref#3L, cents#4L, 42))#818L]
+Results [4]: [_groupingexpression#829L AS b#787L, count(1)#816L AS n#788L, sum(cents#4L)#817L AS s#789L, bit_xor(xxhash64(ref#3L, cents#4L, 42))#818L AS x#790L]
+
+(20) Sort [codegen id : 6]
+Input [4]: [b#787L, n#788L, s#789L, x#790L]
+Arguments: [b#787L ASC NULLS FIRST], false, 0
+
+(21) SortMergeJoin [codegen id : 7]
+Left keys [1]: [b#783L]
+Right keys [1]: [b#787L]
+Join type: FullOuter
+Join condition: None
+
+(22) Filter [codegen id : 7]
+Input [8]: [b#783L, n#784L, s#785L, x#786L, b#787L, n#788L, s#789L, x#790L]
+Condition : (((NOT (n#784L <=> n#788L) OR NOT (s#785L <=> s#789L)) OR NOT (x#786L <=> x#790L)) AND isnotnull(coalesce(b#783L, b#787L)))
+
+(23) Project [codegen id : 7]
+Output [1]: [coalesce(b#783L, b#787L) AS b#825L]
+Input [8]: [b#783L, n#784L, s#785L, x#786L, b#787L, n#788L, s#789L, x#790L]
+
+(24) BroadcastExchange
+Input [1]: [b#825L]
+Arguments: HashedRelationBroadcastMode(List(input[0, bigint, true]),false), [plan_id=6591]
+
+(25) BroadcastQueryStage
+Output [1]: [b#825L]
+Arguments: 6
+
+(26) BroadcastHashJoin [codegen id : 11]
+Left keys [1]: [pmod(xxhash64(ref#0L, 42), 20000)]
+Right keys [1]: [b#825L]
+Join type: LeftSemi
+Join condition: None
+
+(27) Exchange
+Input [2]: [ref#0L, cents#1L]
+Arguments: hashpartitioning(ref#0L, 8), ENSURE_REQUIREMENTS, [plan_id=6722]
+
+(28) ShuffleQueryStage
+Output [2]: [ref#0L, cents#1L]
+Arguments: 9
+
+(29) AQEShuffleRead
+Input [2]: [ref#0L, cents#1L]
+Arguments: coalesced
+
+(30) Sort [codegen id : 13]
+Input [2]: [ref#0L, cents#1L]
+Arguments: [ref#0L ASC NULLS FIRST], false, 0
+
+(31) Scan parquet 
+Output [2]: [ref#804L, cents#805L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_theirs]
+ReadSchema: struct<ref:bigint,cents:bigint>
+
+(32) ColumnarToRow [codegen id : 12]
+Input [2]: [ref#804L, cents#805L]
+
+(33) ReusedExchange [Reuses operator id: 24]
+Output [1]: [b#826L]
+
+(34) BroadcastQueryStage
+Output [1]: [b#826L]
+Arguments: 8
+
+(35) BroadcastHashJoin [codegen id : 12]
+Left keys [1]: [pmod(xxhash64(ref#804L, 42), 20000)]
+Right keys [1]: [b#826L]
+Join type: LeftSemi
+Join condition: None
+
+(36) Exchange
+Input [2]: [ref#804L, cents#805L]
+Arguments: hashpartitioning(ref#804L, 8), ENSURE_REQUIREMENTS, [plan_id=6745]
+
+(37) ShuffleQueryStage
+Output [2]: [ref#804L, cents#805L]
+Arguments: 10
+
+(38) AQEShuffleRead
+Input [2]: [ref#804L, cents#805L]
+Arguments: coalesced
+
+(39) Sort [codegen id : 14]
+Input [2]: [ref#804L, cents#805L]
+Arguments: [ref#804L ASC NULLS FIRST], false, 0
+
+(40) SortMergeJoin [codegen id : 15]
+Left keys [1]: [ref#0L]
+Right keys [1]: [ref#804L]
+Join type: FullOuter
+Join condition: None
+
+(41) Filter [codegen id : 15]
+Input [4]: [ref#0L, cents#1L, ref#804L, cents#805L]
+Condition : NOT (cents#1L <=> cents#805L)
+
+(42) Project [codegen id : 15]
+Output [3]: [coalesce(ref#0L, ref#804L) AS ref#827L, cents#1L AS ours#799L, cents#805L AS theirs#800L]
+Input [4]: [ref#0L, cents#1L, ref#804L, cents#805L]
+
+(43) ResultQueryStage
+Output [3]: [ref#827L, ours#799L, theirs#800L]
+Arguments: 11
+
+(44) Project
+Output [3]: [ref#801L, cents#802L, pmod(xxhash64(ref#801L, 42), 20000) AS _groupingexpression#828L]
+Input [2]: [ref#801L, cents#802L]
+
+(45) HashAggregate
+Input [3]: [ref#801L, cents#802L, _groupingexpression#828L]
+Keys [1]: [_groupingexpression#828L]
+Functions [3]: [partial_count(1), partial_sum(cents#802L), partial_bit_xor(xxhash64(ref#801L, cents#802L, 42))]
+Aggregate Attributes [3]: [count#832L, sum#833L, bit_xor#834L]
+Results [4]: [_groupingexpression#828L, count#835L, sum#836L, bit_xor#837L]
+
+(46) Exchange
+Input [4]: [_groupingexpression#828L, count#835L, sum#836L, bit_xor#837L]
+Arguments: hashpartitioning(_groupingexpression#828L, 8), ENSURE_REQUIREMENTS, [plan_id=6153]
+
+(47) HashAggregate
+Input [4]: [_groupingexpression#828L, count#835L, sum#836L, bit_xor#837L]
+Keys [1]: [_groupingexpression#828L]
+Functions [3]: [count(1), sum(cents#802L), bit_xor(xxhash64(ref#801L, cents#802L, 42))]
+Aggregate Attributes [3]: [count(1)#813L, sum(cents#802L)#814L, bit_xor(xxhash64(ref#801L, cents#802L, 42))#815L]
+Results [4]: [_groupingexpression#828L AS b#783L, count(1)#813L AS n#784L, sum(cents#802L)#814L AS s#785L, bit_xor(xxhash64(ref#801L, cents#802L, 42))#815L AS x#786L]
+
+(48) Sort
+Input [4]: [b#783L, n#784L, s#785L, x#786L]
+Arguments: [b#783L ASC NULLS FIRST], false, 0
+
+(49) Project
+Output [3]: [ref#3L, cents#4L, pmod(xxhash64(ref#3L, 42), 20000) AS _groupingexpression#829L]
+Input [2]: [ref#3L, cents#4L]
+
+(50) HashAggregate
+Input [3]: [ref#3L, cents#4L, _groupingexpression#829L]
+Keys [1]: [_groupingexpression#829L]
+Functions [3]: [partial_count(1), partial_sum(cents#4L), partial_bit_xor(xxhash64(ref#3L, cents#4L, 42))]
+Aggregate Attributes [3]: [count#838L, sum#839L, bit_xor#840L]
+Results [4]: [_groupingexpression#829L, count#841L, sum#842L, bit_xor#843L]
+
+(51) Exchange
+Input [4]: [_groupingexpression#829L, count#841L, sum#842L, bit_xor#843L]
+Arguments: hashpartitioning(_groupingexpression#829L, 8), ENSURE_REQUIREMENTS, [plan_id=6155]
+
+(52) HashAggregate
+Input [4]: [_groupingexpression#829L, count#841L, sum#842L, bit_xor#843L]
+Keys [1]: [_groupingexpression#829L]
+Functions [3]: [count(1), sum(cents#4L), bit_xor(xxhash64(ref#3L, cents#4L, 42))]
+Aggregate Attributes [3]: [count(1)#816L, sum(cents#4L)#817L, bit_xor(xxhash64(ref#3L, cents#4L, 42))#818L]
+Results [4]: [_groupingexpression#829L AS b#787L, count(1)#816L AS n#788L, sum(cents#4L)#817L AS s#789L, bit_xor(xxhash64(ref#3L, cents#4L, 42))#818L AS x#790L]
+
+(53) Sort
+Input [4]: [b#787L, n#788L, s#789L, x#790L]
+Arguments: [b#787L ASC NULLS FIRST], false, 0
+
+(54) SortMergeJoin
+Left keys [1]: [b#783L]
+Right keys [1]: [b#787L]
+Join type: FullOuter
+Join condition: None
+
+(55) Filter
+Input [8]: [b#783L, n#784L, s#785L, x#786L, b#787L, n#788L, s#789L, x#790L]
+Condition : (((NOT (n#784L <=> n#788L) OR NOT (s#785L <=> s#789L)) OR NOT (x#786L <=> x#790L)) AND isnotnull(coalesce(b#783L, b#787L)))
+
+(56) Project
+Output [1]: [coalesce(b#783L, b#787L) AS b#825L]
+Input [8]: [b#783L, n#784L, s#785L, x#786L, b#787L, n#788L, s#789L, x#790L]
+
+(57) BroadcastExchange
+Input [1]: [b#825L]
+Arguments: HashedRelationBroadcastMode(List(input[0, bigint, true]),false), [plan_id=6165]
+
+(58) BroadcastHashJoin
+Left keys [1]: [pmod(xxhash64(ref#0L, 42), 20000)]
+Right keys [1]: [b#825L]
+Join type: LeftSemi
+Join condition: None
+
+(59) Exchange
+Input [2]: [ref#0L, cents#1L]
+Arguments: hashpartitioning(ref#0L, 8), ENSURE_REQUIREMENTS, [plan_id=6183]
+
+(60) Sort
+Input [2]: [ref#0L, cents#1L]
+Arguments: [ref#0L ASC NULLS FIRST], false, 0
+
+(61) Scan parquet 
+Output [2]: [ref#807L, cents#808L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_ours]
+ReadSchema: struct<ref:bigint,cents:bigint>
+
+(62) Project
+Output [3]: [ref#807L, cents#808L, pmod(xxhash64(ref#807L, 42), 20000) AS _groupingexpression#830L]
+Input [2]: [ref#807L, cents#808L]
+
+(63) HashAggregate
+Input [3]: [ref#807L, cents#808L, _groupingexpression#830L]
+Keys [1]: [_groupingexpression#830L]
+Functions [3]: [partial_count(1), partial_sum(cents#808L), partial_bit_xor(xxhash64(ref#807L, cents#808L, 42))]
+Aggregate Attributes [3]: [count#844L, sum#845L, bit_xor#846L]
+Results [4]: [_groupingexpression#830L, count#847L, sum#848L, bit_xor#849L]
+
+(64) Exchange
+Input [4]: [_groupingexpression#830L, count#847L, sum#848L, bit_xor#849L]
+Arguments: hashpartitioning(_groupingexpression#830L, 8), ENSURE_REQUIREMENTS, [plan_id=6167]
+
+(65) HashAggregate
+Input [4]: [_groupingexpression#830L, count#847L, sum#848L, bit_xor#849L]
+Keys [1]: [_groupingexpression#830L]
+Functions [3]: [count(1), sum(cents#808L), bit_xor(xxhash64(ref#807L, cents#808L, 42))]
+Aggregate Attributes [3]: [count(1)#819L, sum(cents#808L)#820L, bit_xor(xxhash64(ref#807L, cents#808L, 42))#821L]
+Results [4]: [_groupingexpression#830L AS b#791L, count(1)#819L AS n#792L, sum(cents#808L)#820L AS s#793L, bit_xor(xxhash64(ref#807L, cents#808L, 42))#821L AS x#794L]
+
+(66) Sort
+Input [4]: [b#791L, n#792L, s#793L, x#794L]
+Arguments: [b#791L ASC NULLS FIRST], false, 0
+
+(67) Scan parquet 
+Output [2]: [ref#810L, cents#811L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_theirs]
+ReadSchema: struct<ref:bigint,cents:bigint>
+
+(68) Project
+Output [3]: [ref#810L, cents#811L, pmod(xxhash64(ref#810L, 42), 20000) AS _groupingexpression#831L]
+Input [2]: [ref#810L, cents#811L]
+
+(69) HashAggregate
+Input [3]: [ref#810L, cents#811L, _groupingexpression#831L]
+Keys [1]: [_groupingexpression#831L]
+Functions [3]: [partial_count(1), partial_sum(cents#811L), partial_bit_xor(xxhash64(ref#810L, cents#811L, 42))]
+Aggregate Attributes [3]: [count#850L, sum#851L, bit_xor#852L]
+Results [4]: [_groupingexpression#831L, count#853L, sum#854L, bit_xor#855L]
+
+(70) Exchange
+Input [4]: [_groupingexpression#831L, count#853L, sum#854L, bit_xor#855L]
+Arguments: hashpartitioning(_groupingexpression#831L, 8), ENSURE_REQUIREMENTS, [plan_id=6169]
+
+(71) HashAggregate
+Input [4]: [_groupingexpression#831L, count#853L, sum#854L, bit_xor#855L]
+Keys [1]: [_groupingexpression#831L]
+Functions [3]: [count(1), sum(cents#811L), bit_xor(xxhash64(ref#810L, cents#811L, 42))]
+Aggregate Attributes [3]: [count(1)#822L, sum(cents#811L)#823L, bit_xor(xxhash64(ref#810L, cents#811L, 42))#824L]
+Results [4]: [_groupingexpression#831L AS b#795L, count(1)#822L AS n#796L, sum(cents#811L)#823L AS s#797L, bit_xor(xxhash64(ref#810L, cents#811L, 42))#824L AS x#798L]
+
+(72) Sort
+Input [4]: [b#795L, n#796L, s#797L, x#798L]
+Arguments: [b#795L ASC NULLS FIRST], false, 0
+
+(73) SortMergeJoin
+Left keys [1]: [b#791L]
+Right keys [1]: [b#795L]
+Join type: FullOuter
+Join condition: None
+
+(74) Filter
+Input [8]: [b#791L, n#792L, s#793L, x#794L, b#795L, n#796L, s#797L, x#798L]
+Condition : (((NOT (n#792L <=> n#796L) OR NOT (s#793L <=> s#797L)) OR NOT (x#794L <=> x#798L)) AND isnotnull(coalesce(b#791L, b#795L)))
+
+(75) Project
+Output [1]: [coalesce(b#791L, b#795L) AS b#826L]
+Input [8]: [b#791L, n#792L, s#793L, x#794L, b#795L, n#796L, s#797L, x#798L]
+
+(76) BroadcastExchange
+Input [1]: [b#826L]
+Arguments: HashedRelationBroadcastMode(List(input[0, bigint, true]),false), [plan_id=6179]
+
+(77) BroadcastHashJoin
+Left keys [1]: [pmod(xxhash64(ref#804L, 42), 20000)]
+Right keys [1]: [b#826L]
+Join type: LeftSemi
+Join condition: None
+
+(78) Exchange
+Input [2]: [ref#804L, cents#805L]
+Arguments: hashpartitioning(ref#804L, 8), ENSURE_REQUIREMENTS, [plan_id=6184]
+
+(79) Sort
+Input [2]: [ref#804L, cents#805L]
+Arguments: [ref#804L ASC NULLS FIRST], false, 0
+
+(80) SortMergeJoin
+Left keys [1]: [ref#0L]
+Right keys [1]: [ref#804L]
+Join type: FullOuter
+Join condition: None
+
+(81) Filter
+Input [4]: [ref#0L, cents#1L, ref#804L, cents#805L]
+Condition : NOT (cents#1L <=> cents#805L)
+
+(82) Project
+Output [3]: [coalesce(ref#0L, ref#804L) AS ref#827L, cents#1L AS ours#799L, cents#805L AS theirs#800L]
+Input [4]: [ref#0L, cents#1L, ref#804L, cents#805L]
+
+(83) AdaptiveSparkPlan
+Output [3]: [ref#827L, ours#799L, theirs#800L]
+Arguments: isFinalPlan=true
+

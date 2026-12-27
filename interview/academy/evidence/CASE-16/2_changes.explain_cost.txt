@@ -1,0 +1,20 @@
+== Optimized Logical Plan ==
+Aggregate [prev#153L, stage#7L], [prev#153L, stage#7L, count(1) AS n#154L, sum(amount#8L) AS amount#155L], Statistics(sizeInBytes=3.6 MiB)
++- Project [stage#7L, amount#8L, prev#153L], Statistics(sizeInBytes=2.9 MiB)
+   +- Filter ((isnotnull(prev#153L) AND isnotnull(stage#7L)) AND NOT (prev#153L = stage#7L)), Statistics(sizeInBytes=4.3 MiB)
+      +- Window [lag(stage#7L, -1, null) windowspecdefinition(opp#5L, day#6L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS prev#153L], [opp#5L], [day#6L ASC NULLS FIRST], Statistics(sizeInBytes=4.3 MiB)
+         +- Project [stage#7L, amount#8L, opp#5L, day#6L], Statistics(sizeInBytes=3.6 MiB)
+            +- Relation [opp#5L,day#6L,stage#7L,amount#8L] parquet, Statistics(sizeInBytes=3.6 MiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[prev#153L, stage#7L], functions=[count(1), sum(amount#8L)], output=[prev#153L, stage#7L, n#154L, amount#155L])
+   +- Exchange hashpartitioning(prev#153L, stage#7L, 8), ENSURE_REQUIREMENTS, [plan_id=1486]
+      +- HashAggregate(keys=[prev#153L, stage#7L], functions=[partial_count(1), partial_sum(amount#8L)], output=[prev#153L, stage#7L, count#160L, sum#161L])
+         +- Project [stage#7L, amount#8L, prev#153L]
+            +- Filter ((isnotnull(prev#153L) AND isnotnull(stage#7L)) AND NOT (prev#153L = stage#7L))
+               +- Window [lag(stage#7L, -1, null) windowspecdefinition(opp#5L, day#6L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS prev#153L], [opp#5L], [day#6L ASC NULLS FIRST]
+                  +- Sort [opp#5L ASC NULLS FIRST, day#6L ASC NULLS FIRST], false, 0
+                     +- Exchange hashpartitioning(opp#5L, 8), ENSURE_REQUIREMENTS, [plan_id=1479]
+                        +- FileScan parquet [opp#5L,day#6L,stage#7L,amount#8L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_opp_change], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<opp:bigint,day:bigint,stage:bigint,amount:bigint>
+

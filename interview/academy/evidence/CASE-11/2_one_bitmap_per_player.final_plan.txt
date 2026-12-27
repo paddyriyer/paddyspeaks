@@ -1,0 +1,236 @@
+== Physical Plan ==
+AdaptiveSparkPlan (39)
++- == Final Plan ==
+   ResultQueryStage (25)
+   +- * HashAggregate (24)
+      +- AQEShuffleRead (23), coalesced
+         +- ShuffleQueryStage (22), Statistics(sizeInBytes=1728.0 B, rowCount=72)
+            +- Exchange (21)
+               +- * HashAggregate (20)
+                  +- * Project (19)
+                     +- * BroadcastNestedLoopJoin Inner BuildRight (18)
+                        :- * Project (14)
+                        :  +- * BroadcastHashJoin Inner BuildRight (13)
+                        :     :- * HashAggregate (7)
+                        :     :  +- ShuffleQueryStage (6), Statistics(sizeInBytes=18.3 MiB, rowCount=7.98E+5)
+                        :     :     +- Exchange (5)
+                        :     :        +- * HashAggregate (4)
+                        :     :           +- * Filter (3)
+                        :     :              +- * ColumnarToRow (2)
+                        :     :                 +- Scan parquet  (1)
+                        :     +- BroadcastQueryStage (12), Statistics(sizeInBytes=65.5 MiB, rowCount=2.00E+5)
+                        :        +- BroadcastExchange (11)
+                        :           +- * Filter (10)
+                        :              +- * ColumnarToRow (9)
+                        :                 +- Scan parquet  (8)
+                        +- BroadcastQueryStage (17), Statistics(sizeInBytes=144.0 B, rowCount=9)
+                           +- BroadcastExchange (16)
+                              +- LocalTableScan (15)
++- == Initial Plan ==
+   HashAggregate (38)
+   +- Exchange (37)
+      +- HashAggregate (36)
+         +- Project (35)
+            +- BroadcastNestedLoopJoin Inner BuildRight (34)
+               :- Project (33)
+               :  +- BroadcastHashJoin Inner BuildRight (32)
+               :     :- HashAggregate (29)
+               :     :  +- Exchange (28)
+               :     :     +- HashAggregate (27)
+               :     :        +- Filter (26)
+               :     :           +- Scan parquet  (1)
+               :     +- BroadcastExchange (31)
+               :        +- Filter (30)
+               :           +- Scan parquet  (8)
+               +- BroadcastExchange (16)
+                  +- LocalTableScan (15)
+
+
+(1) Scan parquet 
+Output [2]: [player#4L, day#5]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_game_event]
+PushedFilters: [IsNotNull(player)]
+ReadSchema: struct<player:bigint,day:int>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [2]: [player#4L, day#5]
+
+(3) Filter [codegen id : 1]
+Input [2]: [player#4L, day#5]
+Condition : isnotnull(player#4L)
+
+(4) HashAggregate [codegen id : 1]
+Input [2]: [player#4L, day#5]
+Keys [1]: [player#4L]
+Functions [1]: [partial_bit_or(shiftleft(1, day#5))]
+Aggregate Attributes [1]: [bit_or#149L]
+Results [2]: [player#4L, bit_or#150L]
+
+(5) Exchange
+Input [2]: [player#4L, bit_or#150L]
+Arguments: hashpartitioning(player#4L, 8), ENSURE_REQUIREMENTS, [plan_id=2332]
+
+(6) ShuffleQueryStage
+Output [2]: [player#4L, bit_or#150L]
+Arguments: 0
+
+(7) HashAggregate [codegen id : 3]
+Input [2]: [player#4L, bit_or#150L]
+Keys [1]: [player#4L]
+Functions [1]: [bit_or(shiftleft(1, day#5))]
+Aggregate Attributes [1]: [bit_or(shiftleft(1, day#5))#143L]
+Results [2]: [player#4L, bit_or(shiftleft(1, day#5))#143L AS days#140L]
+
+(8) Scan parquet 
+Output [2]: [player#10L, installed#11L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_game_install]
+PushedFilters: [IsNotNull(player)]
+ReadSchema: struct<player:bigint,installed:bigint>
+
+(9) ColumnarToRow [codegen id : 2]
+Input [2]: [player#10L, installed#11L]
+
+(10) Filter [codegen id : 2]
+Input [2]: [player#10L, installed#11L]
+Condition : isnotnull(player#10L)
+
+(11) BroadcastExchange
+Input [2]: [player#10L, installed#11L]
+Arguments: HashedRelationBroadcastMode(List(input[0, bigint, false]),false), [plan_id=2351]
+
+(12) BroadcastQueryStage
+Output [2]: [player#10L, installed#11L]
+Arguments: 1
+
+(13) BroadcastHashJoin [codegen id : 3]
+Left keys [1]: [player#4L]
+Right keys [1]: [player#10L]
+Join type: Inner
+Join condition: None
+
+(14) Project [codegen id : 3]
+Output [2]: [days#140L, installed#11L]
+Input [4]: [player#4L, days#140L, player#10L, installed#11L]
+
+(15) LocalTableScan
+Output [1]: [n#144]
+Arguments: [n#144]
+
+(16) BroadcastExchange
+Input [1]: [n#144]
+Arguments: IdentityBroadcastMode, [plan_id=2285]
+
+(17) BroadcastQueryStage
+Output [1]: [n#144]
+Arguments: 2
+
+(18) BroadcastNestedLoopJoin [codegen id : 3]
+Join type: Inner
+Join condition: None
+
+(19) Project [codegen id : 3]
+Output [2]: [n#144, (getbit(days#140L, cast((installed#11L + cast(n#144 as bigint)) as int)) = 1) AS _common_expr_5#146]
+Input [3]: [days#140L, installed#11L, n#144]
+
+(20) HashAggregate [codegen id : 3]
+Input [2]: [n#144, _common_expr_5#146]
+Keys [1]: [n#144]
+Functions [1]: [partial_count(if (NOT _common_expr_5#146) null else _common_expr_5#146)]
+Aggregate Attributes [1]: [count#147L]
+Results [2]: [n#144, count#148L]
+
+(21) Exchange
+Input [2]: [n#144, count#148L]
+Arguments: hashpartitioning(n#144, 8), ENSURE_REQUIREMENTS, [plan_id=2471]
+
+(22) ShuffleQueryStage
+Output [2]: [n#144, count#148L]
+Arguments: 3
+
+(23) AQEShuffleRead
+Input [2]: [n#144, count#148L]
+Arguments: coalesced
+
+(24) HashAggregate [codegen id : 4]
+Input [2]: [n#144, count#148L]
+Keys [1]: [n#144]
+Functions [1]: [count(if (NOT _common_expr_5#146) null else _common_expr_5#146)]
+Aggregate Attributes [1]: [count(if (NOT _common_expr_5#146) null else _common_expr_5#146)#145L]
+Results [2]: [n#144, count(if (NOT _common_expr_5#146) null else _common_expr_5#146)#145L AS back#142L]
+
+(25) ResultQueryStage
+Output [2]: [n#144, back#142L]
+Arguments: 4
+
+(26) Filter
+Input [2]: [player#4L, day#5]
+Condition : isnotnull(player#4L)
+
+(27) HashAggregate
+Input [2]: [player#4L, day#5]
+Keys [1]: [player#4L]
+Functions [1]: [partial_bit_or(shiftleft(1, day#5))]
+Aggregate Attributes [1]: [bit_or#149L]
+Results [2]: [player#4L, bit_or#150L]
+
+(28) Exchange
+Input [2]: [player#4L, bit_or#150L]
+Arguments: hashpartitioning(player#4L, 8), ENSURE_REQUIREMENTS, [plan_id=2278]
+
+(29) HashAggregate
+Input [2]: [player#4L, bit_or#150L]
+Keys [1]: [player#4L]
+Functions [1]: [bit_or(shiftleft(1, day#5))]
+Aggregate Attributes [1]: [bit_or(shiftleft(1, day#5))#143L]
+Results [2]: [player#4L, bit_or(shiftleft(1, day#5))#143L AS days#140L]
+
+(30) Filter
+Input [2]: [player#10L, installed#11L]
+Condition : isnotnull(player#10L)
+
+(31) BroadcastExchange
+Input [2]: [player#10L, installed#11L]
+Arguments: HashedRelationBroadcastMode(List(input[0, bigint, false]),false), [plan_id=2281]
+
+(32) BroadcastHashJoin
+Left keys [1]: [player#4L]
+Right keys [1]: [player#10L]
+Join type: Inner
+Join condition: None
+
+(33) Project
+Output [2]: [days#140L, installed#11L]
+Input [4]: [player#4L, days#140L, player#10L, installed#11L]
+
+(34) BroadcastNestedLoopJoin
+Join type: Inner
+Join condition: None
+
+(35) Project
+Output [2]: [n#144, (getbit(days#140L, cast((installed#11L + cast(n#144 as bigint)) as int)) = 1) AS _common_expr_5#146]
+Input [3]: [days#140L, installed#11L, n#144]
+
+(36) HashAggregate
+Input [2]: [n#144, _common_expr_5#146]
+Keys [1]: [n#144]
+Functions [1]: [partial_count(if (NOT _common_expr_5#146) null else _common_expr_5#146)]
+Aggregate Attributes [1]: [count#147L]
+Results [2]: [n#144, count#148L]
+
+(37) Exchange
+Input [2]: [n#144, count#148L]
+Arguments: hashpartitioning(n#144, 8), ENSURE_REQUIREMENTS, [plan_id=2290]
+
+(38) HashAggregate
+Input [2]: [n#144, count#148L]
+Keys [1]: [n#144]
+Functions [1]: [count(if (NOT _common_expr_5#146) null else _common_expr_5#146)]
+Aggregate Attributes [1]: [count(if (NOT _common_expr_5#146) null else _common_expr_5#146)#145L]
+Results [2]: [n#144, count(if (NOT _common_expr_5#146) null else _common_expr_5#146)#145L AS back#142L]
+
+(39) AdaptiveSparkPlan
+Output [2]: [n#144, back#142L]
+Arguments: isFinalPlan=true
+

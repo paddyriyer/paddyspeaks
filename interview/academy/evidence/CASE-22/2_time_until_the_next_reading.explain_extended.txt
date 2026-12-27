@@ -1,0 +1,34 @@
+== Parsed Logical Plan ==
+'Aggregate [unresolvedordinal(1)], [('sensor % 10) AS grp#250, 'sum(('temp * 'least(('n - 'm), 60))) AS area#251, 'sum('least(('n - 'm), 60)) AS known#252]
++- 'SubqueryAlias __auto_generated_subquery_name
+   +- 'Project [*, 'lead('m, 1, 10000) windowspecdefinition('sensor, 'm ASC NULLS FIRST, unspecifiedframe$()) AS n#249]
+      +- 'UnresolvedRelation [sensor_read], [], false
+
+== Analyzed Logical Plan ==
+grp: bigint, area: bigint, known: bigint
+Aggregate [(sensor#4L % cast(10 as bigint))], [(sensor#4L % cast(10 as bigint)) AS grp#250L, sum((temp#6L * least((n#249L - m#5L), cast(60 as bigint)))) AS area#251L, sum(least((n#249L - m#5L), cast(60 as bigint))) AS known#252L]
++- SubqueryAlias __auto_generated_subquery_name
+   +- Project [sensor#4L, m#5L, temp#6L, n#249L]
+      +- Project [sensor#4L, m#5L, temp#6L, n#249L, n#249L]
+         +- Window [lead(m#5L, 1, cast(10000 as bigint)) windowspecdefinition(sensor#4L, m#5L ASC NULLS FIRST, specifiedwindowframe(RowFrame, 1, 1)) AS n#249L], [sensor#4L], [m#5L ASC NULLS FIRST]
+            +- Project [sensor#4L, m#5L, temp#6L]
+               +- SubqueryAlias sensor_read
+                  +- View (`sensor_read`, [sensor#4L, m#5L, temp#6L])
+                     +- Relation [sensor#4L,m#5L,temp#6L] parquet
+
+== Optimized Logical Plan ==
+Aggregate [_groupingexpression#255L], [_groupingexpression#255L AS grp#250L, sum((temp#6L * least((n#249L - m#5L), 60))) AS area#251L, sum(least((n#249L - m#5L), 60)) AS known#252L]
++- Project [m#5L, temp#6L, n#249L, (sensor#4L % 10) AS _groupingexpression#255L]
+   +- Window [lead(m#5L, 1, 10000) windowspecdefinition(sensor#4L, m#5L ASC NULLS FIRST, specifiedwindowframe(RowFrame, 1, 1)) AS n#249L], [sensor#4L], [m#5L ASC NULLS FIRST]
+      +- Relation [sensor#4L,m#5L,temp#6L] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[_groupingexpression#255L], functions=[sum((temp#6L * least((n#249L - m#5L), 60))), sum(least((n#249L - m#5L), 60))], output=[grp#250L, area#251L, known#252L])
+   +- Exchange hashpartitioning(_groupingexpression#255L, 8), ENSURE_REQUIREMENTS, [plan_id=1840]
+      +- HashAggregate(keys=[_groupingexpression#255L], functions=[partial_sum((temp#6L * least((n#249L - m#5L), 60))), partial_sum(least((n#249L - m#5L), 60))], output=[_groupingexpression#255L, sum#258L, sum#259L])
+         +- Project [m#5L, temp#6L, n#249L, (sensor#4L % 10) AS _groupingexpression#255L]
+            +- Window [lead(m#5L, 1, 10000) windowspecdefinition(sensor#4L, m#5L ASC NULLS FIRST, specifiedwindowframe(RowFrame, 1, 1)) AS n#249L], [sensor#4L], [m#5L ASC NULLS FIRST]
+               +- Sort [sensor#4L ASC NULLS FIRST, m#5L ASC NULLS FIRST], false, 0
+                  +- Exchange hashpartitioning(sensor#4L, 8), ENSURE_REQUIREMENTS, [plan_id=1834]
+                     +- FileScan parquet [sensor#4L,m#5L,temp#6L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_sensor_read], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<sensor:bigint,m:bigint,temp:bigint>

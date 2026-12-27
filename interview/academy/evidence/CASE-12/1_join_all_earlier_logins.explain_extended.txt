@@ -1,0 +1,60 @@
+== Parsed Logical Plan ==
+'Project ['count(1) AS events#429, 'count('person) AS assigned#430, 'count(distinct 'person) AS people#431]
++- 'SubqueryAlias __auto_generated_subquery_name
+   +- 'Aggregate ['e.id], ['e.id, 'max_by('l.member, 'l.ts) AS person#428]
+      +- 'Join LeftOuter, (('l.device = 'e.device) AND ('l.ts <= 'e.ts))
+         :- 'SubqueryAlias e
+         :  +- 'UnresolvedRelation [app_event], [], false
+         +- 'SubqueryAlias l
+            +- 'Project ['device, 'ts, 'member]
+               +- 'Filter isnotnull('member)
+                  +- 'UnresolvedRelation [app_event], [], false
+
+== Analyzed Logical Plan ==
+events: bigint, assigned: bigint, people: bigint
+Aggregate [count(1) AS events#429L, count(person#428L) AS assigned#430L, count(distinct person#428L) AS people#431L]
++- SubqueryAlias __auto_generated_subquery_name
+   +- Aggregate [id#4L], [id#4L, max_by(member#435L, ts#434L) AS person#428L]
+      +- Join LeftOuter, ((device#433L = device#5L) AND (ts#434L <= ts#6L))
+         :- SubqueryAlias e
+         :  +- SubqueryAlias app_event
+         :     +- View (`app_event`, [id#4L, device#5L, ts#6L, member#7L])
+         :        +- Relation [id#4L,device#5L,ts#6L,member#7L] parquet
+         +- SubqueryAlias l
+            +- Project [device#433L, ts#434L, member#435L]
+               +- Filter isnotnull(member#435L)
+                  +- SubqueryAlias app_event
+                     +- View (`app_event`, [id#432L, device#433L, ts#434L, member#435L])
+                        +- Relation [id#432L,device#433L,ts#434L,member#435L] parquet
+
+== Optimized Logical Plan ==
+Aggregate [count(1) AS events#429L, count(person#428L) AS assigned#430L, count(distinct person#428L) AS people#431L]
++- Aggregate [id#4L], [max_by(member#435L, ts#434L) AS person#428L]
+   +- Project [id#4L, ts#434L, member#435L]
+      +- Join LeftOuter, ((device#433L = device#5L) AND (ts#434L <= ts#6L))
+         :- Project [id#4L, device#5L, ts#6L]
+         :  +- Relation [id#4L,device#5L,ts#6L,member#7L] parquet
+         +- Project [device#433L, ts#434L, member#435L]
+            +- Filter (isnotnull(member#435L) AND (isnotnull(device#433L) AND isnotnull(ts#434L)))
+               +- Relation [id#432L,device#433L,ts#434L,member#435L] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[count(1), count(person#428L), count(distinct person#428L)], output=[events#429L, assigned#430L, people#431L])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1995]
+      +- HashAggregate(keys=[], functions=[merge_count(1), merge_count(person#428L), partial_count(distinct person#428L)], output=[count#441L, count#443L, count#446L])
+         +- HashAggregate(keys=[person#428L], functions=[merge_count(1), merge_count(person#428L)], output=[person#428L, count#441L, count#443L])
+            +- Exchange hashpartitioning(person#428L, 8), ENSURE_REQUIREMENTS, [plan_id=1991]
+               +- HashAggregate(keys=[person#428L], functions=[partial_count(1), partial_count(person#428L)], output=[person#428L, count#441L, count#443L])
+                  +- HashAggregate(keys=[id#4L], functions=[max_by(member#435L, ts#434L)], output=[person#428L])
+                     +- Exchange hashpartitioning(id#4L, 8), ENSURE_REQUIREMENTS, [plan_id=1987]
+                        +- HashAggregate(keys=[id#4L], functions=[partial_max_by(member#435L, ts#434L)], output=[id#4L, valueWithExtremumOrdering#450L, extremumOrdering#451L])
+                           +- Project [id#4L, ts#434L, member#435L]
+                              +- SortMergeJoin [device#5L], [device#433L], LeftOuter, (ts#434L <= ts#6L)
+                                 :- Sort [device#5L ASC NULLS FIRST], false, 0
+                                 :  +- Exchange hashpartitioning(device#5L, 8), ENSURE_REQUIREMENTS, [plan_id=1979]
+                                 :     +- FileScan parquet [id#4L,device#5L,ts#6L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_app_event], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<id:bigint,device:bigint,ts:bigint>
+                                 +- Sort [device#433L ASC NULLS FIRST], false, 0
+                                    +- Exchange hashpartitioning(device#433L, 8), ENSURE_REQUIREMENTS, [plan_id=1980]
+                                       +- Filter ((isnotnull(member#435L) AND isnotnull(device#433L)) AND isnotnull(ts#434L))
+                                          +- FileScan parquet [device#433L,ts#434L,member#435L] Batched: true, DataFilters: [isnotnull(member#435L), isnotnull(device#433L), isnotnull(ts#434L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_app_event], PartitionFilters: [], PushedFilters: [IsNotNull(member), IsNotNull(device), IsNotNull(ts)], ReadSchema: struct<device:bigint,ts:bigint,member:bigint>

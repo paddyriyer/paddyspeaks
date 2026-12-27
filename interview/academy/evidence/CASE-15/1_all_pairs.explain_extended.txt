@@ -1,0 +1,57 @@
+== Parsed Logical Plan ==
+'Project ['count(1) AS records#282, 'count(distinct 'root) AS people#283, 'sum('root) AS check_sum#284]
++- 'SubqueryAlias __auto_generated_subquery_name
+   +- 'Aggregate ['a.rec], ['a.rec, 'min('b.rec) AS root#281]
+      +- 'Join UsingJoin(Inner, [email])
+         :- 'SubqueryAlias a
+         :  +- 'UnresolvedRelation [identity], [], false
+         +- 'SubqueryAlias b
+            +- 'UnresolvedRelation [identity], [], false
+
+== Analyzed Logical Plan ==
+records: bigint, people: bigint, check_sum: bigint
+Aggregate [count(1) AS records#282L, count(distinct root#281L) AS people#283L, sum(root#281L) AS check_sum#284L]
++- SubqueryAlias __auto_generated_subquery_name
+   +- Aggregate [rec#3L], [rec#3L, min(rec#285L) AS root#281L]
+      +- Project [email#4, rec#3L, rec#285L]
+         +- Join Inner, (email#4 = email#286)
+            :- SubqueryAlias a
+            :  +- SubqueryAlias identity
+            :     +- View (`identity`, [rec#3L, email#4])
+            :        +- Relation [rec#3L,email#4] parquet
+            +- SubqueryAlias b
+               +- SubqueryAlias identity
+                  +- View (`identity`, [rec#285L, email#286])
+                     +- Relation [rec#285L,email#286] parquet
+
+== Optimized Logical Plan ==
+Aggregate [count(1) AS records#282L, count(distinct root#281L) AS people#283L, sum(root#281L) AS check_sum#284L]
++- Aggregate [rec#3L], [min(rec#285L) AS root#281L]
+   +- Project [rec#3L, rec#285L]
+      +- Join Inner, (email#4 = email#286)
+         :- Filter isnotnull(email#4)
+         :  +- Relation [rec#3L,email#4] parquet
+         +- Filter isnotnull(email#286)
+            +- Relation [rec#285L,email#286] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[count(1), sum(root#281L), count(distinct root#281L)], output=[records#282L, people#283L, check_sum#284L])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1645]
+      +- HashAggregate(keys=[], functions=[merge_count(1), merge_sum(root#281L), partial_count(distinct root#281L)], output=[count#292L, sum#294L, count#297L])
+         +- HashAggregate(keys=[root#281L], functions=[merge_count(1), merge_sum(root#281L)], output=[root#281L, count#292L, sum#294L])
+            +- Exchange hashpartitioning(root#281L, 8), ENSURE_REQUIREMENTS, [plan_id=1641]
+               +- HashAggregate(keys=[root#281L], functions=[partial_count(1), partial_sum(root#281L)], output=[root#281L, count#292L, sum#294L])
+                  +- HashAggregate(keys=[rec#3L], functions=[min(rec#285L)], output=[root#281L])
+                     +- Exchange hashpartitioning(rec#3L, 8), ENSURE_REQUIREMENTS, [plan_id=1637]
+                        +- HashAggregate(keys=[rec#3L], functions=[partial_min(rec#285L)], output=[rec#3L, min#300L])
+                           +- Project [rec#3L, rec#285L]
+                              +- SortMergeJoin [email#4], [email#286], Inner
+                                 :- Sort [email#4 ASC NULLS FIRST], false, 0
+                                 :  +- Exchange hashpartitioning(email#4, 8), ENSURE_REQUIREMENTS, [plan_id=1629]
+                                 :     +- Filter isnotnull(email#4)
+                                 :        +- FileScan parquet [rec#3L,email#4] Batched: true, DataFilters: [isnotnull(email#4)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_identity], PartitionFilters: [], PushedFilters: [IsNotNull(email)], ReadSchema: struct<rec:bigint,email:string>
+                                 +- Sort [email#286 ASC NULLS FIRST], false, 0
+                                    +- Exchange hashpartitioning(email#286, 8), ENSURE_REQUIREMENTS, [plan_id=1630]
+                                       +- Filter isnotnull(email#286)
+                                          +- FileScan parquet [rec#285L,email#286] Batched: true, DataFilters: [isnotnull(email#286)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_identity], PartitionFilters: [], PushedFilters: [IsNotNull(email)], ReadSchema: struct<rec:bigint,email:string>

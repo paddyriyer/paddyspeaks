@@ -1,0 +1,133 @@
+== Physical Plan ==
+AdaptiveSparkPlan (24)
++- == Final Plan ==
+   ResultQueryStage (16)
+   +- * Project (15)
+      +- * Filter (14)
+         +- * SortMergeJoin FullOuter (13)
+            :- * Sort (6)
+            :  +- AQEShuffleRead (5), coalesced
+            :     +- ShuffleQueryStage (4), Statistics(sizeInBytes=137.3 MiB, rowCount=6.00E+6)
+            :        +- Exchange (3)
+            :           +- * ColumnarToRow (2)
+            :              +- Scan parquet  (1)
+            +- * Sort (12)
+               +- AQEShuffleRead (11), coalesced
+                  +- ShuffleQueryStage (10), Statistics(sizeInBytes=137.3 MiB, rowCount=6.00E+6)
+                     +- Exchange (9)
+                        +- * ColumnarToRow (8)
+                           +- Scan parquet  (7)
++- == Initial Plan ==
+   Project (23)
+   +- Filter (22)
+      +- SortMergeJoin FullOuter (21)
+         :- Sort (18)
+         :  +- Exchange (17)
+         :     +- Scan parquet  (1)
+         +- Sort (20)
+            +- Exchange (19)
+               +- Scan parquet  (7)
+
+
+(1) Scan parquet 
+Output [2]: [ref#0L, cents#1L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_ours]
+ReadSchema: struct<ref:bigint,cents:bigint>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [2]: [ref#0L, cents#1L]
+
+(3) Exchange
+Input [2]: [ref#0L, cents#1L]
+Arguments: hashpartitioning(ref#0L, 8), ENSURE_REQUIREMENTS, [plan_id=427]
+
+(4) ShuffleQueryStage
+Output [2]: [ref#0L, cents#1L]
+Arguments: 0
+
+(5) AQEShuffleRead
+Input [2]: [ref#0L, cents#1L]
+Arguments: coalesced
+
+(6) Sort [codegen id : 3]
+Input [2]: [ref#0L, cents#1L]
+Arguments: [ref#0L ASC NULLS FIRST], false, 0
+
+(7) Scan parquet 
+Output [2]: [ref#3L, cents#4L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_theirs]
+ReadSchema: struct<ref:bigint,cents:bigint>
+
+(8) ColumnarToRow [codegen id : 2]
+Input [2]: [ref#3L, cents#4L]
+
+(9) Exchange
+Input [2]: [ref#3L, cents#4L]
+Arguments: hashpartitioning(ref#3L, 8), ENSURE_REQUIREMENTS, [plan_id=443]
+
+(10) ShuffleQueryStage
+Output [2]: [ref#3L, cents#4L]
+Arguments: 1
+
+(11) AQEShuffleRead
+Input [2]: [ref#3L, cents#4L]
+Arguments: coalesced
+
+(12) Sort [codegen id : 4]
+Input [2]: [ref#3L, cents#4L]
+Arguments: [ref#3L ASC NULLS FIRST], false, 0
+
+(13) SortMergeJoin [codegen id : 5]
+Left keys [1]: [ref#0L]
+Right keys [1]: [ref#3L]
+Join type: FullOuter
+Join condition: None
+
+(14) Filter [codegen id : 5]
+Input [4]: [ref#0L, cents#1L, ref#3L, cents#4L]
+Condition : NOT (cents#1L <=> cents#4L)
+
+(15) Project [codegen id : 5]
+Output [3]: [coalesce(ref#0L, ref#3L) AS ref#17L, cents#1L AS ours#15L, cents#4L AS theirs#16L]
+Input [4]: [ref#0L, cents#1L, ref#3L, cents#4L]
+
+(16) ResultQueryStage
+Output [3]: [ref#17L, ours#15L, theirs#16L]
+Arguments: 2
+
+(17) Exchange
+Input [2]: [ref#0L, cents#1L]
+Arguments: hashpartitioning(ref#0L, 8), ENSURE_REQUIREMENTS, [plan_id=412]
+
+(18) Sort
+Input [2]: [ref#0L, cents#1L]
+Arguments: [ref#0L ASC NULLS FIRST], false, 0
+
+(19) Exchange
+Input [2]: [ref#3L, cents#4L]
+Arguments: hashpartitioning(ref#3L, 8), ENSURE_REQUIREMENTS, [plan_id=413]
+
+(20) Sort
+Input [2]: [ref#3L, cents#4L]
+Arguments: [ref#3L ASC NULLS FIRST], false, 0
+
+(21) SortMergeJoin
+Left keys [1]: [ref#0L]
+Right keys [1]: [ref#3L]
+Join type: FullOuter
+Join condition: None
+
+(22) Filter
+Input [4]: [ref#0L, cents#1L, ref#3L, cents#4L]
+Condition : NOT (cents#1L <=> cents#4L)
+
+(23) Project
+Output [3]: [coalesce(ref#0L, ref#3L) AS ref#17L, cents#1L AS ours#15L, cents#4L AS theirs#16L]
+Input [4]: [ref#0L, cents#1L, ref#3L, cents#4L]
+
+(24) AdaptiveSparkPlan
+Output [3]: [ref#17L, ours#15L, theirs#16L]
+Arguments: isFinalPlan=true
+

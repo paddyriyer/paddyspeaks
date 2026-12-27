@@ -1,0 +1,43 @@
+== Parsed Logical Plan ==
+'Aggregate ['flight], ['flight, 'count(1) AS legs#105, 'sum((('cents * 'km) div 'total)) AS cents#106]
++- 'SubqueryAlias __auto_generated_subquery_name
+   +- 'Project [*, 'sum('km) windowspecdefinition('booking_id, unspecifiedframe$()) AS total#104]
+      +- 'SubqueryAlias __auto_generated_subquery_name
+         +- 'Project ['booking_id, 'cents, unresolvedalias('inline('legs))]
+            +- 'UnresolvedRelation [trip], [], false
+
+== Analyzed Logical Plan ==
+flight: int, legs: bigint, cents: bigint
+Aggregate [flight#108], [flight#108, count(1) AS legs#105L, sum(((cents#6L * km#109L) div total#104L)) AS cents#106L]
++- SubqueryAlias __auto_generated_subquery_name
+   +- Project [booking_id#5L, cents#6L, flight#108, km#109L, total#104L]
+      +- Project [booking_id#5L, cents#6L, flight#108, km#109L, total#104L, total#104L]
+         +- Window [sum(km#109L) windowspecdefinition(booking_id#5L, specifiedwindowframe(RowFrame, unboundedpreceding$(), unboundedfollowing$())) AS total#104L], [booking_id#5L]
+            +- Project [booking_id#5L, cents#6L, flight#108, km#109L]
+               +- SubqueryAlias __auto_generated_subquery_name
+                  +- Project [booking_id#5L, cents#6L, flight#108, km#109L]
+                     +- Generate inline(legs#7), false, [flight#108, km#109L]
+                        +- SubqueryAlias trip
+                           +- View (`trip`, [booking_id#5L, cents#6L, legs#7])
+                              +- Relation [booking_id#5L,cents#6L,legs#7] parquet
+
+== Optimized Logical Plan ==
+Aggregate [flight#108], [flight#108, count(1) AS legs#105L, sum(((cents#6L * km#109L) div total#104L)) AS cents#106L]
++- Project [cents#6L, flight#108, km#109L, total#104L]
+   +- Window [sum(km#109L) windowspecdefinition(booking_id#5L, specifiedwindowframe(RowFrame, unboundedpreceding$(), unboundedfollowing$())) AS total#104L], [booking_id#5L]
+      +- Generate inline(legs#7), [2], false, [flight#108, km#109L]
+         +- Filter ((size(legs#7, false) > 0) AND isnotnull(legs#7))
+            +- Relation [booking_id#5L,cents#6L,legs#7] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[flight#108], functions=[count(1), sum(((cents#6L * km#109L) div total#104L))], output=[flight#108, legs#105L, cents#106L])
+   +- Exchange hashpartitioning(flight#108, 8), ENSURE_REQUIREMENTS, [plan_id=725]
+      +- HashAggregate(keys=[flight#108], functions=[partial_count(1), partial_sum(((cents#6L * km#109L) div total#104L))], output=[flight#108, count#114L, sum#115L])
+         +- Project [cents#6L, flight#108, km#109L, total#104L]
+            +- Window [sum(km#109L) windowspecdefinition(booking_id#5L, specifiedwindowframe(RowFrame, unboundedpreceding$(), unboundedfollowing$())) AS total#104L], [booking_id#5L]
+               +- Sort [booking_id#5L ASC NULLS FIRST], false, 0
+                  +- Exchange hashpartitioning(booking_id#5L, 8), ENSURE_REQUIREMENTS, [plan_id=719]
+                     +- Generate inline(legs#7), [booking_id#5L, cents#6L], false, [flight#108, km#109L]
+                        +- Filter ((size(legs#7, false) > 0) AND isnotnull(legs#7))
+                           +- FileScan parquet [booking_id#5L,cents#6L,legs#7] Batched: true, DataFilters: [(size(legs#7, false) > 0), isnotnull(legs#7)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_trip], PartitionFilters: [], PushedFilters: [IsNotNull(legs)], ReadSchema: struct<booking_id:bigint,cents:bigint,legs:array<struct<flight:int,km:bigint>>>

@@ -1,0 +1,34 @@
+== Optimized Logical Plan ==
+Aggregate [count(1) AS n#130L, sum(length(body#5)) AS chars#131L, sum(crc32(cast(body#5 as binary))) AS crc#132L], Statistics(sizeInBytes=32.0 B, rowCount=1)
++- Project [body#5], Statistics(sizeInBytes=432.0 TiB)
+   +- Filter (rn#129 <= 3), Statistics(sizeInBytes=740.6 TiB)
+      +- Window [row_number() windowspecdefinition(q#10L, score#12L DESC NULLS LAST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#129], [q#10L], [score#12L DESC NULLS LAST], Statistics(sizeInBytes=740.6 TiB)
+         +- WindowGroupLimit [q#10L], [score#12L DESC NULLS LAST], row_number(), 3, Statistics(sizeInBytes=678.9 TiB)
+            +- Project [body#5, q#10L, score#12L], Statistics(sizeInBytes=678.9 TiB)
+               +- Join Inner, (chunk_id#11L = chunk_id#4L), Statistics(sizeInBytes=925.8 TiB)
+                  :- Filter isnotnull(chunk_id#11L), Statistics(sizeInBytes=9.9 MiB)
+                  :  +- Relation [q#10L,chunk_id#11L,score#12L] parquet, Statistics(sizeInBytes=9.9 MiB)
+                  +- Filter isnotnull(chunk_id#4L), Statistics(sizeInBytes=93.3 MiB)
+                     +- Relation [chunk_id#4L,body#5] parquet, Statistics(sizeInBytes=93.3 MiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[count(1), sum(length(body#5)), sum(crc32(cast(body#5 as binary)))], output=[n#130L, chars#131L, crc#132L])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1536]
+      +- HashAggregate(keys=[], functions=[partial_count(1), partial_sum(length(body#5)), partial_sum(crc32(cast(body#5 as binary)))], output=[count#140L, sum#141L, sum#142L])
+         +- Project [body#5]
+            +- Filter (rn#129 <= 3)
+               +- Window [row_number() windowspecdefinition(q#10L, score#12L DESC NULLS LAST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rn#129], [q#10L], [score#12L DESC NULLS LAST]
+                  +- WindowGroupLimit [q#10L], [score#12L DESC NULLS LAST], row_number(), 3, Final
+                     +- Sort [q#10L ASC NULLS FIRST, score#12L DESC NULLS LAST], false, 0
+                        +- Exchange hashpartitioning(q#10L, 8), ENSURE_REQUIREMENTS, [plan_id=1528]
+                           +- WindowGroupLimit [q#10L], [score#12L DESC NULLS LAST], row_number(), 3, Partial
+                              +- Sort [q#10L ASC NULLS FIRST, score#12L DESC NULLS LAST], false, 0
+                                 +- Project [body#5, q#10L, score#12L]
+                                    +- BroadcastHashJoin [chunk_id#11L], [chunk_id#4L], Inner, BuildLeft, false, false
+                                       :- BroadcastExchange HashedRelationBroadcastMode(List(input[1, bigint, false]),false), [plan_id=1521]
+                                       :  +- Filter isnotnull(chunk_id#11L)
+                                       :     +- FileScan parquet [q#10L,chunk_id#11L,score#12L] Batched: true, DataFilters: [isnotnull(chunk_id#11L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_search_hit], PartitionFilters: [], PushedFilters: [IsNotNull(chunk_id)], ReadSchema: struct<q:bigint,chunk_id:bigint,score:bigint>
+                                       +- Filter isnotnull(chunk_id#4L)
+                                          +- FileScan parquet [chunk_id#4L,body#5] Batched: true, DataFilters: [isnotnull(chunk_id#4L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_chunk], PartitionFilters: [], PushedFilters: [IsNotNull(chunk_id)], ReadSchema: struct<chunk_id:bigint,body:string>
+

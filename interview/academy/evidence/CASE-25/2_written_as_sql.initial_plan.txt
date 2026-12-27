@@ -1,0 +1,41 @@
+== Physical Plan ==
+AdaptiveSparkPlan (6)
++- HashAggregate (5)
+   +- Exchange (4)
+      +- HashAggregate (3)
+         +- Project (2)
+            +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [2]: [cents#4L, country#5]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_legacy]
+ReadSchema: struct<cents:bigint,country:string>
+
+(2) Project
+Output [3]: [cents#4L, country#5, upper(trim(country#5, None)) AS _groupingexpression#139]
+Input [2]: [cents#4L, country#5]
+
+(3) HashAggregate
+Input [3]: [cents#4L, country#5, _groupingexpression#139]
+Keys [1]: [_groupingexpression#139]
+Functions [2]: [partial_count(1), partial_sum(CASE WHEN (upper(trim(country#5, None)) = DE) THEN ((cents#4L * 19) div 100) WHEN (upper(trim(country#5, None)) = FR) THEN ((cents#4L * 20) div 100) ELSE 0 END)]
+Aggregate Attributes [2]: [count#140L, sum#141L]
+Results [3]: [_groupingexpression#139, count#142L, sum#143L]
+
+(4) Exchange
+Input [3]: [_groupingexpression#139, count#142L, sum#143L]
+Arguments: hashpartitioning(_groupingexpression#139, 8), ENSURE_REQUIREMENTS, [plan_id=576]
+
+(5) HashAggregate
+Input [3]: [_groupingexpression#139, count#142L, sum#143L]
+Keys [1]: [_groupingexpression#139]
+Functions [2]: [count(1), sum(CASE WHEN (upper(trim(country#5, None)) = DE) THEN ((cents#4L * 19) div 100) WHEN (upper(trim(country#5, None)) = FR) THEN ((cents#4L * 20) div 100) ELSE 0 END)]
+Aggregate Attributes [2]: [count(1)#137L, sum(CASE WHEN (upper(trim(country#5, None)) = DE) THEN ((cents#4L * 19) div 100) WHEN (upper(trim(country#5, None)) = FR) THEN ((cents#4L * 20) div 100) ELSE 0 END)#138L]
+Results [3]: [_groupingexpression#139 AS c#134, count(1)#137L AS n#135L, sum(CASE WHEN (upper(trim(country#5, None)) = DE) THEN ((cents#4L * 19) div 100) WHEN (upper(trim(country#5, None)) = FR) THEN ((cents#4L * 20) div 100) ELSE 0 END)#138L AS fee#136L]
+
+(6) AdaptiveSparkPlan
+Output [3]: [c#134, n#135L, fee#136L]
+Arguments: isFinalPlan=false
+

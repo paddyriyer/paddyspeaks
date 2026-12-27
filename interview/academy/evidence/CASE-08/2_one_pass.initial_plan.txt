@@ -1,0 +1,57 @@
+== Physical Plan ==
+AdaptiveSparkPlan (8)
++- HashAggregate (7)
+   +- Exchange (6)
+      +- HashAggregate (5)
+         +- HashAggregate (4)
+            +- Exchange (3)
+               +- HashAggregate (2)
+                  +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [3]: [parcel_id#4L, kind#5, ts#6L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_scan_ev]
+ReadSchema: struct<parcel_id:bigint,kind:string,ts:bigint>
+
+(2) HashAggregate
+Input [3]: [parcel_id#4L, kind#5, ts#6L]
+Keys [1]: [parcel_id#4L]
+Functions [4]: [partial_min(ts#6L) FILTER (WHERE (kind#5 = pickup)), partial_min(ts#6L) FILTER (WHERE (kind#5 = depot)), partial_min(ts#6L) FILTER (WHERE (kind#5 = attempt)), partial_min(ts#6L) FILTER (WHERE (kind#5 = delivered))]
+Aggregate Attributes [4]: [min#632L, min#633L, min#634L, min#635L]
+Results [5]: [parcel_id#4L, min#636L, min#637L, min#638L, min#639L]
+
+(3) Exchange
+Input [5]: [parcel_id#4L, min#636L, min#637L, min#638L, min#639L]
+Arguments: hashpartitioning(parcel_id#4L, 8), ENSURE_REQUIREMENTS, [plan_id=3354]
+
+(4) HashAggregate
+Input [5]: [parcel_id#4L, min#636L, min#637L, min#638L, min#639L]
+Keys [1]: [parcel_id#4L]
+Functions [4]: [min(ts#6L), min(ts#6L), min(ts#6L), min(ts#6L)]
+Aggregate Attributes [4]: [min(ts#6L)#615L, min(ts#6L)#617L, min(ts#6L)#618L, min(ts#6L)#619L]
+Results [4]: [min(ts#6L)#615L AS pickup#606L, min(ts#6L)#617L AS depot#608L, min(ts#6L)#618L AS attempt#609L, min(ts#6L)#619L AS delivered#610L]
+
+(5) HashAggregate
+Input [4]: [pickup#606L, depot#608L, attempt#609L, delivered#610L]
+Keys: []
+Functions [4]: [partial_count(1), partial_count(delivered#610L), partial_sum((depot#608L - pickup#606L)), partial_sum((delivered#610L - attempt#609L))]
+Aggregate Attributes [4]: [count#624L, count#625L, sum#626L, sum#627L]
+Results [4]: [count#628L, count#629L, sum#630L, sum#631L]
+
+(6) Exchange
+Input [4]: [count#628L, count#629L, sum#630L, sum#631L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=3358]
+
+(7) HashAggregate
+Input [4]: [count#628L, count#629L, sum#630L, sum#631L]
+Keys: []
+Functions [4]: [count(1), count(delivered#610L), sum((depot#608L - pickup#606L)), sum((delivered#610L - attempt#609L))]
+Aggregate Attributes [4]: [count(1)#620L, count(delivered#610L)#621L, sum((depot#608L - pickup#606L))#622L, sum((delivered#610L - attempt#609L))#623L]
+Results [4]: [count(1)#620L AS parcels#611L, count(delivered#610L)#621L AS delivered#612L, sum((depot#608L - pickup#606L))#622L AS a#613L, sum((delivered#610L - attempt#609L))#623L AS b#614L]
+
+(8) AdaptiveSparkPlan
+Output [4]: [parcels#611L, delivered#612L, a#613L, b#614L]
+Arguments: isFinalPlan=false
+

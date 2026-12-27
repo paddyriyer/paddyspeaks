@@ -1,0 +1,53 @@
+== Physical Plan ==
+AdaptiveSparkPlan (8)
++- HashAggregate (7)
+   +- Exchange (6)
+      +- HashAggregate (5)
+         +- Union (4)
+            :- Scan parquet  (1)
+            :- Scan parquet  (2)
+            +- Scan parquet  (3)
+
+
+(1) Scan parquet 
+Output [3]: [channel#6, day#8L, cents#9L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_sale_web]
+ReadSchema: struct<channel:string,day:bigint,cents:bigint>
+
+(2) Scan parquet 
+Output [3]: [channel#17, day#19L, cents#20L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_sale_store]
+ReadSchema: struct<channel:string,day:bigint,cents:bigint>
+
+(3) Scan parquet 
+Output [3]: [channel#28, day#30L, cents#31L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_sale_app]
+ReadSchema: struct<channel:string,day:bigint,cents:bigint>
+
+(4) Union
+
+(5) HashAggregate
+Input [3]: [channel#6, day#8L, cents#9L]
+Keys [2]: [channel#6, day#8L]
+Functions [2]: [partial_count(1), partial_sum(cents#9L)]
+Aggregate Attributes [2]: [count#135L, sum#136L]
+Results [4]: [channel#6, day#8L, count#137L, sum#138L]
+
+(6) Exchange
+Input [4]: [channel#6, day#8L, count#137L, sum#138L]
+Arguments: hashpartitioning(channel#6, day#8L, 8), ENSURE_REQUIREMENTS, [plan_id=842]
+
+(7) HashAggregate
+Input [4]: [channel#6, day#8L, count#137L, sum#138L]
+Keys [2]: [channel#6, day#8L]
+Functions [2]: [count(1), sum(cents#9L)]
+Aggregate Attributes [2]: [count(1)#133L, sum(cents#9L)#134L]
+Results [4]: [channel#6, day#8L, count(1)#133L AS n#131L, sum(cents#9L)#134L AS cents#132L]
+
+(8) AdaptiveSparkPlan
+Output [4]: [channel#6, day#8L, n#131L, cents#132L]
+Arguments: isFinalPlan=false
+

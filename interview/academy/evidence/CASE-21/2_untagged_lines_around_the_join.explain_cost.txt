@@ -1,0 +1,35 @@
+== Optimized Logical Plan ==
+Aggregate [_groupingexpression#215L], [_groupingexpression#215L AS team#205L, sum(cents#1L) AS cents#206L, min(detail#2) AS d#207], Statistics(sizeInBytes=529.1 TiB)
++- Union false, false, Statistics(sizeInBytes=529.1 TiB)
+   :- Project [cents#1L, detail#2, coalesce(team#4L, -1) AS _groupingexpression#215L], Statistics(sizeInBytes=529.1 TiB)
+   :  +- Join LeftOuter, (resource#0L = resource#3L), Statistics(sizeInBytes=721.4 TiB)
+   :     :- Filter isnotnull(resource#0L), Statistics(sizeInBytes=396.5 MiB)
+   :     :  +- Relation [resource#0L,cents#1L,detail#2] parquet, Statistics(sizeInBytes=396.5 MiB)
+   :     +- Filter isnotnull(resource#3L), Statistics(sizeInBytes=1863.3 KiB)
+   :        +- Relation [resource#3L,team#4L] parquet, Statistics(sizeInBytes=1863.3 KiB)
+   +- Project [cents#209L, detail#210, -1 AS _groupingexpression#216L], Statistics(sizeInBytes=396.5 MiB)
+      +- Filter isnull(resource#208L), Statistics(sizeInBytes=396.5 MiB)
+         +- Relation [resource#208L,cents#209L,detail#210] parquet, Statistics(sizeInBytes=396.5 MiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- SortAggregate(key=[_groupingexpression#215L], functions=[sum(cents#1L), min(detail#2)], output=[team#205L, cents#206L, d#207])
+   +- Sort [_groupingexpression#215L ASC NULLS FIRST], false, 0
+      +- Exchange hashpartitioning(_groupingexpression#215L, 8), ENSURE_REQUIREMENTS, [plan_id=2303]
+         +- SortAggregate(key=[_groupingexpression#215L], functions=[partial_sum(cents#1L), partial_min(detail#2)], output=[_groupingexpression#215L, sum#219L, min#220])
+            +- Sort [_groupingexpression#215L ASC NULLS FIRST], false, 0
+               +- Union
+                  :- Project [cents#1L, detail#2, coalesce(team#4L, -1) AS _groupingexpression#215L]
+                  :  +- SortMergeJoin [resource#0L], [resource#3L], LeftOuter
+                  :     :- Sort [resource#0L ASC NULLS FIRST], false, 0
+                  :     :  +- Exchange hashpartitioning(resource#0L, 8), ENSURE_REQUIREMENTS, [plan_id=2292]
+                  :     :     +- Filter isnotnull(resource#0L)
+                  :     :        +- FileScan parquet [resource#0L,cents#1L,detail#2] Batched: true, DataFilters: [isnotnull(resource#0L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_bill_line], PartitionFilters: [], PushedFilters: [IsNotNull(resource)], ReadSchema: struct<resource:bigint,cents:bigint,detail:string>
+                  :     +- Sort [resource#3L ASC NULLS FIRST], false, 0
+                  :        +- Exchange hashpartitioning(resource#3L, 8), ENSURE_REQUIREMENTS, [plan_id=2293]
+                  :           +- Filter isnotnull(resource#3L)
+                  :              +- FileScan parquet [resource#3L,team#4L] Batched: true, DataFilters: [isnotnull(resource#3L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_owner], PartitionFilters: [], PushedFilters: [IsNotNull(resource)], ReadSchema: struct<resource:bigint,team:bigint>
+                  +- Project [cents#209L, detail#210, -1 AS _groupingexpression#216L]
+                     +- Filter isnull(resource#208L)
+                        +- FileScan parquet [resource#208L,cents#209L,detail#210] Batched: true, DataFilters: [isnull(resource#208L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_bill_line], PartitionFilters: [], PushedFilters: [IsNull(resource)], ReadSchema: struct<resource:bigint,cents:bigint,detail:string>
+

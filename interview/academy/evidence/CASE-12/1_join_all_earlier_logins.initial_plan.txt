@@ -1,0 +1,123 @@
+== Physical Plan ==
+AdaptiveSparkPlan (19)
++- HashAggregate (18)
+   +- Exchange (17)
+      +- HashAggregate (16)
+         +- HashAggregate (15)
+            +- Exchange (14)
+               +- HashAggregate (13)
+                  +- HashAggregate (12)
+                     +- Exchange (11)
+                        +- HashAggregate (10)
+                           +- Project (9)
+                              +- SortMergeJoin LeftOuter (8)
+                                 :- Sort (3)
+                                 :  +- Exchange (2)
+                                 :     +- Scan parquet  (1)
+                                 +- Sort (7)
+                                    +- Exchange (6)
+                                       +- Filter (5)
+                                          +- Scan parquet  (4)
+
+
+(1) Scan parquet 
+Output [3]: [id#4L, device#5L, ts#6L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_app_event]
+ReadSchema: struct<id:bigint,device:bigint,ts:bigint>
+
+(2) Exchange
+Input [3]: [id#4L, device#5L, ts#6L]
+Arguments: hashpartitioning(device#5L, 8), ENSURE_REQUIREMENTS, [plan_id=1908]
+
+(3) Sort
+Input [3]: [id#4L, device#5L, ts#6L]
+Arguments: [device#5L ASC NULLS FIRST], false, 0
+
+(4) Scan parquet 
+Output [3]: [device#409L, ts#410L, member#411L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_app_event]
+PushedFilters: [IsNotNull(member), IsNotNull(device), IsNotNull(ts)]
+ReadSchema: struct<device:bigint,ts:bigint,member:bigint>
+
+(5) Filter
+Input [3]: [device#409L, ts#410L, member#411L]
+Condition : ((isnotnull(member#411L) AND isnotnull(device#409L)) AND isnotnull(ts#410L))
+
+(6) Exchange
+Input [3]: [device#409L, ts#410L, member#411L]
+Arguments: hashpartitioning(device#409L, 8), ENSURE_REQUIREMENTS, [plan_id=1909]
+
+(7) Sort
+Input [3]: [device#409L, ts#410L, member#411L]
+Arguments: [device#409L ASC NULLS FIRST], false, 0
+
+(8) SortMergeJoin
+Left keys [1]: [device#5L]
+Right keys [1]: [device#409L]
+Join type: LeftOuter
+Join condition: (ts#410L <= ts#6L)
+
+(9) Project
+Output [3]: [id#4L, ts#410L, member#411L]
+Input [6]: [id#4L, device#5L, ts#6L, device#409L, ts#410L, member#411L]
+
+(10) HashAggregate
+Input [3]: [id#4L, ts#410L, member#411L]
+Keys [1]: [id#4L]
+Functions [1]: [partial_max_by(member#411L, ts#410L)]
+Aggregate Attributes [2]: [valueWithExtremumOrdering#424L, extremumOrdering#425L]
+Results [3]: [id#4L, valueWithExtremumOrdering#426L, extremumOrdering#427L]
+
+(11) Exchange
+Input [3]: [id#4L, valueWithExtremumOrdering#426L, extremumOrdering#427L]
+Arguments: hashpartitioning(id#4L, 8), ENSURE_REQUIREMENTS, [plan_id=1916]
+
+(12) HashAggregate
+Input [3]: [id#4L, valueWithExtremumOrdering#426L, extremumOrdering#427L]
+Keys [1]: [id#4L]
+Functions [1]: [max_by(member#411L, ts#410L)]
+Aggregate Attributes [1]: [max_by(member#411L, ts#410L)#412L]
+Results [1]: [max_by(member#411L, ts#410L)#412L AS person#404L]
+
+(13) HashAggregate
+Input [1]: [person#404L]
+Keys [1]: [person#404L]
+Functions [2]: [partial_count(1), partial_count(person#404L)]
+Aggregate Attributes [2]: [count(1)#413L, count(person#404L)#414L]
+Results [3]: [person#404L, count#417L, count#419L]
+
+(14) Exchange
+Input [3]: [person#404L, count#417L, count#419L]
+Arguments: hashpartitioning(person#404L, 8), ENSURE_REQUIREMENTS, [plan_id=1920]
+
+(15) HashAggregate
+Input [3]: [person#404L, count#417L, count#419L]
+Keys [1]: [person#404L]
+Functions [2]: [merge_count(1), merge_count(person#404L)]
+Aggregate Attributes [2]: [count(1)#413L, count(person#404L)#414L]
+Results [3]: [person#404L, count#417L, count#419L]
+
+(16) HashAggregate
+Input [3]: [person#404L, count#417L, count#419L]
+Keys: []
+Functions [3]: [merge_count(1), merge_count(person#404L), partial_count(distinct person#404L)]
+Aggregate Attributes [3]: [count(1)#413L, count(person#404L)#414L, count(person#404L)#415L]
+Results [3]: [count#417L, count#419L, count#422L]
+
+(17) Exchange
+Input [3]: [count#417L, count#419L, count#422L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1924]
+
+(18) HashAggregate
+Input [3]: [count#417L, count#419L, count#422L]
+Keys: []
+Functions [3]: [count(1), count(person#404L), count(distinct person#404L)]
+Aggregate Attributes [3]: [count(1)#413L, count(person#404L)#414L, count(person#404L)#415L]
+Results [3]: [count(1)#413L AS events#405L, count(person#404L)#414L AS assigned#406L, count(person#404L)#415L AS people#407L]
+
+(19) AdaptiveSparkPlan
+Output [3]: [events#405L, assigned#406L, people#407L]
+Arguments: isFinalPlan=false
+

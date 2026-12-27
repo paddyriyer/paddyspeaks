@@ -1,0 +1,15 @@
+== Optimized Logical Plan ==
+Aggregate [station#6L], [station#6L, count(1) AS units#383L, count(if (NOT first_ok#381) null else first_ok#381) AS first_ok#384L, count(if (NOT final_ok#382) null else final_ok#382) AS final_ok#385L], Statistics(sizeInBytes=12.6 MiB)
++- Aggregate [unit#5L, station#6L], [station#6L, min_by(passed#8, attempt#7L) AS first_ok#381, max_by(passed#8, attempt#7L) AS final_ok#382], Statistics(sizeInBytes=5.6 MiB)
+   +- Relation [unit#5L,station#6L,attempt#7L,passed#8] parquet, Statistics(sizeInBytes=10.4 MiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[station#6L], functions=[count(1), count(if (NOT first_ok#381) null else first_ok#381), count(if (NOT final_ok#382) null else final_ok#382)], output=[station#6L, units#383L, first_ok#384L, final_ok#385L])
+   +- Exchange hashpartitioning(station#6L, 8), ENSURE_REQUIREMENTS, [plan_id=2508]
+      +- HashAggregate(keys=[station#6L], functions=[partial_count(1), partial_count(if (NOT first_ok#381) null else first_ok#381), partial_count(if (NOT final_ok#382) null else final_ok#382)], output=[station#6L, count#394L, count#395L, count#396L])
+         +- HashAggregate(keys=[unit#5L, station#6L], functions=[min_by(passed#8, attempt#7L), max_by(passed#8, attempt#7L)], output=[station#6L, first_ok#381, final_ok#382])
+            +- Exchange hashpartitioning(unit#5L, station#6L, 8), ENSURE_REQUIREMENTS, [plan_id=2504]
+               +- HashAggregate(keys=[unit#5L, station#6L], functions=[partial_min_by(passed#8, attempt#7L), partial_max_by(passed#8, attempt#7L)], output=[unit#5L, station#6L, valueWithExtremumOrdering#401, extremumOrdering#402L, valueWithExtremumOrdering#403, extremumOrdering#404L])
+                  +- FileScan parquet [unit#5L,station#6L,attempt#7L,passed#8] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_unit_test], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<unit:bigint,station:bigint,attempt:bigint,passed:boolean>
+

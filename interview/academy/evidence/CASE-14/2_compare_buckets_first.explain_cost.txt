@@ -1,0 +1,81 @@
+== Optimized Logical Plan ==
+Project [coalesce(ref#0L, ref#535L) AS ref#544L, cents#1L AS ours#516L, cents#536L AS theirs#517L], Statistics(sizeInBytes=42.3 PiB)
++- Filter NOT (cents#1L <=> cents#536L), Statistics(sizeInBytes=52.8 PiB)
+   +- Join FullOuter, (ref#0L = ref#535L), Statistics(sizeInBytes=52.8 PiB)
+      :- Join LeftSemi, (pmod(xxhash64(ref#0L, 42), 20000) = b#524L), Statistics(sizeInBytes=232.7 MiB)
+      :  :- Project [ref#0L, cents#1L], Statistics(sizeInBytes=232.7 MiB)
+      :  :  +- Relation [ref#0L,cents#1L,note#2] parquet, Statistics(sizeInBytes=426.6 MiB)
+      :  +- Project [coalesce(b#498L, b#502L) AS b#524L], Statistics(sizeInBytes=172.3 MiB)
+      :     +- Filter ((NOT (n#499L <=> n#503L) OR NOT (s#500L <=> s#504L)) OR NOT (x#501L <=> x#505L)), Statistics(sizeInBytes=775.4 MiB)
+      :        +- Join FullOuter, (b#498L = b#502L), Statistics(sizeInBytes=775.4 MiB)
+      :           :- Aggregate [_groupingexpression#545L], [_groupingexpression#545L AS b#498L, count(1) AS n#499L, sum(cents#533L) AS s#500L, bit_xor(xxhash64(ref#532L, cents#533L, 42)) AS x#501L], Statistics(sizeInBytes=387.8 MiB)
+      :           :  +- Project [ref#532L, cents#533L, pmod(xxhash64(ref#532L, 42), 20000) AS _groupingexpression#545L], Statistics(sizeInBytes=310.2 MiB)
+      :           :     +- Relation [ref#532L,cents#533L,note#534] parquet, Statistics(sizeInBytes=426.6 MiB)
+      :           +- Aggregate [_groupingexpression#546L], [_groupingexpression#546L AS b#502L, count(1) AS n#503L, sum(cents#4L) AS s#504L, bit_xor(xxhash64(ref#3L, cents#4L, 42)) AS x#505L], Statistics(sizeInBytes=387.6 MiB)
+      :              +- Project [ref#3L, cents#4L, pmod(xxhash64(ref#3L, 42), 20000) AS _groupingexpression#546L], Statistics(sizeInBytes=310.1 MiB)
+      :                 +- Relation [ref#3L,cents#4L,note#5] parquet, Statistics(sizeInBytes=426.4 MiB)
+      +- Join LeftSemi, (pmod(xxhash64(ref#535L, 42), 20000) = b#531L), Statistics(sizeInBytes=232.6 MiB)
+         :- Project [ref#535L, cents#536L], Statistics(sizeInBytes=232.6 MiB)
+         :  +- Relation [ref#535L,cents#536L,note#537] parquet, Statistics(sizeInBytes=426.4 MiB)
+         +- Project [coalesce(b#507L, b#511L) AS b#531L], Statistics(sizeInBytes=172.3 MiB)
+            +- Filter ((NOT (n#508L <=> n#512L) OR NOT (s#509L <=> s#513L)) OR NOT (x#510L <=> x#514L)), Statistics(sizeInBytes=775.4 MiB)
+               +- Join FullOuter, (b#507L = b#511L), Statistics(sizeInBytes=775.4 MiB)
+                  :- Aggregate [_groupingexpression#547L], [_groupingexpression#547L AS b#507L, count(1) AS n#508L, sum(cents#539L) AS s#509L, bit_xor(xxhash64(ref#538L, cents#539L, 42)) AS x#510L], Statistics(sizeInBytes=387.8 MiB)
+                  :  +- Project [ref#538L, cents#539L, pmod(xxhash64(ref#538L, 42), 20000) AS _groupingexpression#547L], Statistics(sizeInBytes=310.2 MiB)
+                  :     +- Relation [ref#538L,cents#539L,note#540] parquet, Statistics(sizeInBytes=426.6 MiB)
+                  +- Aggregate [_groupingexpression#548L], [_groupingexpression#548L AS b#511L, count(1) AS n#512L, sum(cents#542L) AS s#513L, bit_xor(xxhash64(ref#541L, cents#542L, 42)) AS x#514L], Statistics(sizeInBytes=387.6 MiB)
+                     +- Project [ref#541L, cents#542L, pmod(xxhash64(ref#541L, 42), 20000) AS _groupingexpression#548L], Statistics(sizeInBytes=310.1 MiB)
+                        +- Relation [ref#541L,cents#542L,note#543] parquet, Statistics(sizeInBytes=426.4 MiB)
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- Project [coalesce(ref#0L, ref#535L) AS ref#544L, cents#1L AS ours#516L, cents#536L AS theirs#517L]
+   +- Filter NOT (cents#1L <=> cents#536L)
+      +- SortMergeJoin [ref#0L], [ref#535L], FullOuter
+         :- Sort [ref#0L ASC NULLS FIRST], false, 0
+         :  +- Exchange hashpartitioning(ref#0L, 8), ENSURE_REQUIREMENTS, [plan_id=4407]
+         :     +- SortMergeJoin [pmod(xxhash64(ref#0L, 42), 20000)], [b#524L], LeftSemi
+         :        :- Sort [pmod(xxhash64(ref#0L, 42), 20000) ASC NULLS FIRST], false, 0
+         :        :  +- Exchange hashpartitioning(pmod(xxhash64(ref#0L, 42), 20000), 8), ENSURE_REQUIREMENTS, [plan_id=4382]
+         :        :     +- FileScan parquet [ref#0L,cents#1L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_ours], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<ref:bigint,cents:bigint>
+         :        +- Sort [b#524L ASC NULLS FIRST], false, 0
+         :           +- Exchange hashpartitioning(b#524L, 8), ENSURE_REQUIREMENTS, [plan_id=4383]
+         :              +- Project [coalesce(b#498L, b#502L) AS b#524L]
+         :                 +- Filter ((NOT (n#499L <=> n#503L) OR NOT (s#500L <=> s#504L)) OR NOT (x#501L <=> x#505L))
+         :                    +- SortMergeJoin [b#498L], [b#502L], FullOuter
+         :                       :- Sort [b#498L ASC NULLS FIRST], false, 0
+         :                       :  +- HashAggregate(keys=[_groupingexpression#545L], functions=[count(1), sum(cents#533L), bit_xor(xxhash64(ref#532L, cents#533L, 42))], output=[b#498L, n#499L, s#500L, x#501L])
+         :                       :     +- Exchange hashpartitioning(_groupingexpression#545L, 8), ENSURE_REQUIREMENTS, [plan_id=4369]
+         :                       :        +- HashAggregate(keys=[_groupingexpression#545L], functions=[partial_count(1), partial_sum(cents#533L), partial_bit_xor(xxhash64(ref#532L, cents#533L, 42))], output=[_groupingexpression#545L, count#552L, sum#553L, bit_xor#554L])
+         :                       :           +- Project [ref#532L, cents#533L, pmod(xxhash64(ref#532L, 42), 20000) AS _groupingexpression#545L]
+         :                       :              +- FileScan parquet [ref#532L,cents#533L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_ours], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<ref:bigint,cents:bigint>
+         :                       +- Sort [b#502L ASC NULLS FIRST], false, 0
+         :                          +- HashAggregate(keys=[_groupingexpression#546L], functions=[count(1), sum(cents#4L), bit_xor(xxhash64(ref#3L, cents#4L, 42))], output=[b#502L, n#503L, s#504L, x#505L])
+         :                             +- Exchange hashpartitioning(_groupingexpression#546L, 8), ENSURE_REQUIREMENTS, [plan_id=4371]
+         :                                +- HashAggregate(keys=[_groupingexpression#546L], functions=[partial_count(1), partial_sum(cents#4L), partial_bit_xor(xxhash64(ref#3L, cents#4L, 42))], output=[_groupingexpression#546L, count#558L, sum#559L, bit_xor#560L])
+         :                                   +- Project [ref#3L, cents#4L, pmod(xxhash64(ref#3L, 42), 20000) AS _groupingexpression#546L]
+         :                                      +- FileScan parquet [ref#3L,cents#4L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_theirs], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<ref:bigint,cents:bigint>
+         +- Sort [ref#535L ASC NULLS FIRST], false, 0
+            +- Exchange hashpartitioning(ref#535L, 8), ENSURE_REQUIREMENTS, [plan_id=4408]
+               +- SortMergeJoin [pmod(xxhash64(ref#535L, 42), 20000)], [b#531L], LeftSemi
+                  :- Sort [pmod(xxhash64(ref#535L, 42), 20000) ASC NULLS FIRST], false, 0
+                  :  +- Exchange hashpartitioning(pmod(xxhash64(ref#535L, 42), 20000), 8), ENSURE_REQUIREMENTS, [plan_id=4400]
+                  :     +- FileScan parquet [ref#535L,cents#536L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_theirs], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<ref:bigint,cents:bigint>
+                  +- Sort [b#531L ASC NULLS FIRST], false, 0
+                     +- Exchange hashpartitioning(b#531L, 8), ENSURE_REQUIREMENTS, [plan_id=4401]
+                        +- Project [coalesce(b#507L, b#511L) AS b#531L]
+                           +- Filter ((NOT (n#508L <=> n#512L) OR NOT (s#509L <=> s#513L)) OR NOT (x#510L <=> x#514L))
+                              +- SortMergeJoin [b#507L], [b#511L], FullOuter
+                                 :- Sort [b#507L ASC NULLS FIRST], false, 0
+                                 :  +- HashAggregate(keys=[_groupingexpression#547L], functions=[count(1), sum(cents#539L), bit_xor(xxhash64(ref#538L, cents#539L, 42))], output=[b#507L, n#508L, s#509L, x#510L])
+                                 :     +- Exchange hashpartitioning(_groupingexpression#547L, 8), ENSURE_REQUIREMENTS, [plan_id=4387]
+                                 :        +- HashAggregate(keys=[_groupingexpression#547L], functions=[partial_count(1), partial_sum(cents#539L), partial_bit_xor(xxhash64(ref#538L, cents#539L, 42))], output=[_groupingexpression#547L, count#564L, sum#565L, bit_xor#566L])
+                                 :           +- Project [ref#538L, cents#539L, pmod(xxhash64(ref#538L, 42), 20000) AS _groupingexpression#547L]
+                                 :              +- FileScan parquet [ref#538L,cents#539L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_ours], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<ref:bigint,cents:bigint>
+                                 +- Sort [b#511L ASC NULLS FIRST], false, 0
+                                    +- HashAggregate(keys=[_groupingexpression#548L], functions=[count(1), sum(cents#542L), bit_xor(xxhash64(ref#541L, cents#542L, 42))], output=[b#511L, n#512L, s#513L, x#514L])
+                                       +- Exchange hashpartitioning(_groupingexpression#548L, 8), ENSURE_REQUIREMENTS, [plan_id=4389]
+                                          +- HashAggregate(keys=[_groupingexpression#548L], functions=[partial_count(1), partial_sum(cents#542L), partial_bit_xor(xxhash64(ref#541L, cents#542L, 42))], output=[_groupingexpression#548L, count#570L, sum#571L, bit_xor#572L])
+                                             +- Project [ref#541L, cents#542L, pmod(xxhash64(ref#541L, 42), 20000) AS _groupingexpression#548L]
+                                                +- FileScan parquet [ref#541L,cents#542L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_theirs], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<ref:bigint,cents:bigint>
+

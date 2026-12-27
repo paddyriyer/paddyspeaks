@@ -1,0 +1,269 @@
+== Physical Plan ==
+AdaptiveSparkPlan (44)
++- Project (43)
+   +- Filter (42)
+      +- SortMergeJoin FullOuter (41)
+         :- Sort (20)
+         :  +- Exchange (19)
+         :     +- BroadcastHashJoin LeftSemi BuildRight (18)
+         :        :- Scan parquet  (1)
+         :        +- BroadcastExchange (17)
+         :           +- Project (16)
+         :              +- Filter (15)
+         :                 +- SortMergeJoin FullOuter (14)
+         :                    :- Sort (7)
+         :                    :  +- HashAggregate (6)
+         :                    :     +- Exchange (5)
+         :                    :        +- HashAggregate (4)
+         :                    :           +- Project (3)
+         :                    :              +- Scan parquet  (2)
+         :                    +- Sort (13)
+         :                       +- HashAggregate (12)
+         :                          +- Exchange (11)
+         :                             +- HashAggregate (10)
+         :                                +- Project (9)
+         :                                   +- Scan parquet  (8)
+         +- Sort (40)
+            +- Exchange (39)
+               +- BroadcastHashJoin LeftSemi BuildRight (38)
+                  :- Scan parquet  (21)
+                  +- BroadcastExchange (37)
+                     +- Project (36)
+                        +- Filter (35)
+                           +- SortMergeJoin FullOuter (34)
+                              :- Sort (27)
+                              :  +- HashAggregate (26)
+                              :     +- Exchange (25)
+                              :        +- HashAggregate (24)
+                              :           +- Project (23)
+                              :              +- Scan parquet  (22)
+                              +- Sort (33)
+                                 +- HashAggregate (32)
+                                    +- Exchange (31)
+                                       +- HashAggregate (30)
+                                          +- Project (29)
+                                             +- Scan parquet  (28)
+
+
+(1) Scan parquet 
+Output [2]: [ref#0L, cents#1L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_ours]
+ReadSchema: struct<ref:bigint,cents:bigint>
+
+(2) Scan parquet 
+Output [2]: [ref#906L, cents#907L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_ours]
+ReadSchema: struct<ref:bigint,cents:bigint>
+
+(3) Project
+Output [3]: [ref#906L, cents#907L, pmod(xxhash64(ref#906L, 42), 20000) AS _groupingexpression#933L]
+Input [2]: [ref#906L, cents#907L]
+
+(4) HashAggregate
+Input [3]: [ref#906L, cents#907L, _groupingexpression#933L]
+Keys [1]: [_groupingexpression#933L]
+Functions [3]: [partial_count(1), partial_sum(cents#907L), partial_bit_xor(xxhash64(ref#906L, cents#907L, 42))]
+Aggregate Attributes [3]: [count#937L, sum#938L, bit_xor#939L]
+Results [4]: [_groupingexpression#933L, count#940L, sum#941L, bit_xor#942L]
+
+(5) Exchange
+Input [4]: [_groupingexpression#933L, count#940L, sum#941L, bit_xor#942L]
+Arguments: hashpartitioning(_groupingexpression#933L, 8), ENSURE_REQUIREMENTS, [plan_id=6937]
+
+(6) HashAggregate
+Input [4]: [_groupingexpression#933L, count#940L, sum#941L, bit_xor#942L]
+Keys [1]: [_groupingexpression#933L]
+Functions [3]: [count(1), sum(cents#907L), bit_xor(xxhash64(ref#906L, cents#907L, 42))]
+Aggregate Attributes [3]: [count(1)#918L, sum(cents#907L)#919L, bit_xor(xxhash64(ref#906L, cents#907L, 42))#920L]
+Results [4]: [_groupingexpression#933L AS b#888L, count(1)#918L AS n#889L, sum(cents#907L)#919L AS s#890L, bit_xor(xxhash64(ref#906L, cents#907L, 42))#920L AS x#891L]
+
+(7) Sort
+Input [4]: [b#888L, n#889L, s#890L, x#891L]
+Arguments: [b#888L ASC NULLS FIRST], false, 0
+
+(8) Scan parquet 
+Output [2]: [ref#3L, cents#4L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_theirs]
+ReadSchema: struct<ref:bigint,cents:bigint>
+
+(9) Project
+Output [3]: [ref#3L, cents#4L, pmod(xxhash64(ref#3L, 42), 20000) AS _groupingexpression#934L]
+Input [2]: [ref#3L, cents#4L]
+
+(10) HashAggregate
+Input [3]: [ref#3L, cents#4L, _groupingexpression#934L]
+Keys [1]: [_groupingexpression#934L]
+Functions [3]: [partial_count(1), partial_sum(cents#4L), partial_bit_xor(xxhash64(ref#3L, cents#4L, 42))]
+Aggregate Attributes [3]: [count#943L, sum#944L, bit_xor#945L]
+Results [4]: [_groupingexpression#934L, count#946L, sum#947L, bit_xor#948L]
+
+(11) Exchange
+Input [4]: [_groupingexpression#934L, count#946L, sum#947L, bit_xor#948L]
+Arguments: hashpartitioning(_groupingexpression#934L, 8), ENSURE_REQUIREMENTS, [plan_id=6939]
+
+(12) HashAggregate
+Input [4]: [_groupingexpression#934L, count#946L, sum#947L, bit_xor#948L]
+Keys [1]: [_groupingexpression#934L]
+Functions [3]: [count(1), sum(cents#4L), bit_xor(xxhash64(ref#3L, cents#4L, 42))]
+Aggregate Attributes [3]: [count(1)#921L, sum(cents#4L)#922L, bit_xor(xxhash64(ref#3L, cents#4L, 42))#923L]
+Results [4]: [_groupingexpression#934L AS b#892L, count(1)#921L AS n#893L, sum(cents#4L)#922L AS s#894L, bit_xor(xxhash64(ref#3L, cents#4L, 42))#923L AS x#895L]
+
+(13) Sort
+Input [4]: [b#892L, n#893L, s#894L, x#895L]
+Arguments: [b#892L ASC NULLS FIRST], false, 0
+
+(14) SortMergeJoin
+Left keys [1]: [b#888L]
+Right keys [1]: [b#892L]
+Join type: FullOuter
+Join condition: None
+
+(15) Filter
+Input [8]: [b#888L, n#889L, s#890L, x#891L, b#892L, n#893L, s#894L, x#895L]
+Condition : (((NOT (n#889L <=> n#893L) OR NOT (s#890L <=> s#894L)) OR NOT (x#891L <=> x#895L)) AND isnotnull(coalesce(b#888L, b#892L)))
+
+(16) Project
+Output [1]: [coalesce(b#888L, b#892L) AS b#930L]
+Input [8]: [b#888L, n#889L, s#890L, x#891L, b#892L, n#893L, s#894L, x#895L]
+
+(17) BroadcastExchange
+Input [1]: [b#930L]
+Arguments: HashedRelationBroadcastMode(List(input[0, bigint, true]),false), [plan_id=6949]
+
+(18) BroadcastHashJoin
+Left keys [1]: [pmod(xxhash64(ref#0L, 42), 20000)]
+Right keys [1]: [b#930L]
+Join type: LeftSemi
+Join condition: None
+
+(19) Exchange
+Input [2]: [ref#0L, cents#1L]
+Arguments: hashpartitioning(ref#0L, 8), ENSURE_REQUIREMENTS, [plan_id=6967]
+
+(20) Sort
+Input [2]: [ref#0L, cents#1L]
+Arguments: [ref#0L ASC NULLS FIRST], false, 0
+
+(21) Scan parquet 
+Output [2]: [ref#909L, cents#910L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_theirs]
+ReadSchema: struct<ref:bigint,cents:bigint>
+
+(22) Scan parquet 
+Output [2]: [ref#912L, cents#913L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_ours]
+ReadSchema: struct<ref:bigint,cents:bigint>
+
+(23) Project
+Output [3]: [ref#912L, cents#913L, pmod(xxhash64(ref#912L, 42), 20000) AS _groupingexpression#935L]
+Input [2]: [ref#912L, cents#913L]
+
+(24) HashAggregate
+Input [3]: [ref#912L, cents#913L, _groupingexpression#935L]
+Keys [1]: [_groupingexpression#935L]
+Functions [3]: [partial_count(1), partial_sum(cents#913L), partial_bit_xor(xxhash64(ref#912L, cents#913L, 42))]
+Aggregate Attributes [3]: [count#949L, sum#950L, bit_xor#951L]
+Results [4]: [_groupingexpression#935L, count#952L, sum#953L, bit_xor#954L]
+
+(25) Exchange
+Input [4]: [_groupingexpression#935L, count#952L, sum#953L, bit_xor#954L]
+Arguments: hashpartitioning(_groupingexpression#935L, 8), ENSURE_REQUIREMENTS, [plan_id=6951]
+
+(26) HashAggregate
+Input [4]: [_groupingexpression#935L, count#952L, sum#953L, bit_xor#954L]
+Keys [1]: [_groupingexpression#935L]
+Functions [3]: [count(1), sum(cents#913L), bit_xor(xxhash64(ref#912L, cents#913L, 42))]
+Aggregate Attributes [3]: [count(1)#924L, sum(cents#913L)#925L, bit_xor(xxhash64(ref#912L, cents#913L, 42))#926L]
+Results [4]: [_groupingexpression#935L AS b#896L, count(1)#924L AS n#897L, sum(cents#913L)#925L AS s#898L, bit_xor(xxhash64(ref#912L, cents#913L, 42))#926L AS x#899L]
+
+(27) Sort
+Input [4]: [b#896L, n#897L, s#898L, x#899L]
+Arguments: [b#896L ASC NULLS FIRST], false, 0
+
+(28) Scan parquet 
+Output [2]: [ref#915L, cents#916L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_theirs]
+ReadSchema: struct<ref:bigint,cents:bigint>
+
+(29) Project
+Output [3]: [ref#915L, cents#916L, pmod(xxhash64(ref#915L, 42), 20000) AS _groupingexpression#936L]
+Input [2]: [ref#915L, cents#916L]
+
+(30) HashAggregate
+Input [3]: [ref#915L, cents#916L, _groupingexpression#936L]
+Keys [1]: [_groupingexpression#936L]
+Functions [3]: [partial_count(1), partial_sum(cents#916L), partial_bit_xor(xxhash64(ref#915L, cents#916L, 42))]
+Aggregate Attributes [3]: [count#955L, sum#956L, bit_xor#957L]
+Results [4]: [_groupingexpression#936L, count#958L, sum#959L, bit_xor#960L]
+
+(31) Exchange
+Input [4]: [_groupingexpression#936L, count#958L, sum#959L, bit_xor#960L]
+Arguments: hashpartitioning(_groupingexpression#936L, 8), ENSURE_REQUIREMENTS, [plan_id=6953]
+
+(32) HashAggregate
+Input [4]: [_groupingexpression#936L, count#958L, sum#959L, bit_xor#960L]
+Keys [1]: [_groupingexpression#936L]
+Functions [3]: [count(1), sum(cents#916L), bit_xor(xxhash64(ref#915L, cents#916L, 42))]
+Aggregate Attributes [3]: [count(1)#927L, sum(cents#916L)#928L, bit_xor(xxhash64(ref#915L, cents#916L, 42))#929L]
+Results [4]: [_groupingexpression#936L AS b#900L, count(1)#927L AS n#901L, sum(cents#916L)#928L AS s#902L, bit_xor(xxhash64(ref#915L, cents#916L, 42))#929L AS x#903L]
+
+(33) Sort
+Input [4]: [b#900L, n#901L, s#902L, x#903L]
+Arguments: [b#900L ASC NULLS FIRST], false, 0
+
+(34) SortMergeJoin
+Left keys [1]: [b#896L]
+Right keys [1]: [b#900L]
+Join type: FullOuter
+Join condition: None
+
+(35) Filter
+Input [8]: [b#896L, n#897L, s#898L, x#899L, b#900L, n#901L, s#902L, x#903L]
+Condition : (((NOT (n#897L <=> n#901L) OR NOT (s#898L <=> s#902L)) OR NOT (x#899L <=> x#903L)) AND isnotnull(coalesce(b#896L, b#900L)))
+
+(36) Project
+Output [1]: [coalesce(b#896L, b#900L) AS b#931L]
+Input [8]: [b#896L, n#897L, s#898L, x#899L, b#900L, n#901L, s#902L, x#903L]
+
+(37) BroadcastExchange
+Input [1]: [b#931L]
+Arguments: HashedRelationBroadcastMode(List(input[0, bigint, true]),false), [plan_id=6963]
+
+(38) BroadcastHashJoin
+Left keys [1]: [pmod(xxhash64(ref#909L, 42), 20000)]
+Right keys [1]: [b#931L]
+Join type: LeftSemi
+Join condition: None
+
+(39) Exchange
+Input [2]: [ref#909L, cents#910L]
+Arguments: hashpartitioning(ref#909L, 8), ENSURE_REQUIREMENTS, [plan_id=6968]
+
+(40) Sort
+Input [2]: [ref#909L, cents#910L]
+Arguments: [ref#909L ASC NULLS FIRST], false, 0
+
+(41) SortMergeJoin
+Left keys [1]: [ref#0L]
+Right keys [1]: [ref#909L]
+Join type: FullOuter
+Join condition: None
+
+(42) Filter
+Input [4]: [ref#0L, cents#1L, ref#909L, cents#910L]
+Condition : NOT (cents#1L <=> cents#910L)
+
+(43) Project
+Output [3]: [coalesce(ref#0L, ref#909L) AS ref#932L, cents#1L AS ours#904L, cents#910L AS theirs#905L]
+Input [4]: [ref#0L, cents#1L, ref#909L, cents#910L]
+
+(44) AdaptiveSparkPlan
+Output [3]: [ref#932L, ours#904L, theirs#905L]
+Arguments: isFinalPlan=false
+

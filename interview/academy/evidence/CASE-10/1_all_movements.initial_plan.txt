@@ -1,0 +1,62 @@
+== Physical Plan ==
+AdaptiveSparkPlan (9)
++- HashAggregate (8)
+   +- Exchange (7)
+      +- HashAggregate (6)
+         +- HashAggregate (5)
+            +- Exchange (4)
+               +- HashAggregate (3)
+                  +- Project (2)
+                     +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [3]: [item#4L, qty#5L, month#6]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_stock_move]
+ReadSchema: struct<item:bigint,qty:bigint>
+
+(2) Project
+Output [2]: [item#4L, qty#5L]
+Input [3]: [item#4L, qty#5L, month#6]
+
+(3) HashAggregate
+Input [2]: [item#4L, qty#5L]
+Keys [1]: [item#4L]
+Functions [1]: [partial_sum(qty#5L)]
+Aggregate Attributes [1]: [sum#138L]
+Results [2]: [item#4L, sum#139L]
+
+(4) Exchange
+Input [2]: [item#4L, sum#139L]
+Arguments: hashpartitioning(item#4L, 8), ENSURE_REQUIREMENTS, [plan_id=574]
+
+(5) HashAggregate
+Input [2]: [item#4L, sum#139L]
+Keys [1]: [item#4L]
+Functions [1]: [sum(qty#5L)]
+Aggregate Attributes [1]: [sum(qty#5L)#127L]
+Results [2]: [sum(qty#5L)#127L AS qty#123L, (sum(qty#5L)#127L <= 0) AS _common_expr_9#131]
+
+(6) HashAggregate
+Input [2]: [qty#123L, _common_expr_9#131]
+Keys: []
+Functions [3]: [partial_count(1), partial_sum(qty#123L), partial_count(if (NOT _common_expr_9#131) null else _common_expr_9#131)]
+Aggregate Attributes [3]: [count#132L, sum#133L, count#134L]
+Results [3]: [count#135L, sum#136L, count#137L]
+
+(7) Exchange
+Input [3]: [count#135L, sum#136L, count#137L]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=578]
+
+(8) HashAggregate
+Input [3]: [count#135L, sum#136L, count#137L]
+Keys: []
+Functions [3]: [count(1), sum(qty#123L), count(if (NOT _common_expr_9#131) null else _common_expr_9#131)]
+Aggregate Attributes [3]: [count(1)#128L, sum(qty#123L)#129L, count(if (NOT _common_expr_9#131) null else _common_expr_9#131)#130L]
+Results [3]: [count(1)#128L AS items#124L, sum(qty#123L)#129L AS units#125L, count(if (NOT _common_expr_9#131) null else _common_expr_9#131)#130L AS empty#126L]
+
+(9) AdaptiveSparkPlan
+Output [3]: [items#124L, units#125L, empty#126L]
+Arguments: isFinalPlan=false
+

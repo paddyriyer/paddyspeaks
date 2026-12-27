@@ -1,0 +1,61 @@
+== Physical Plan ==
+AdaptiveSparkPlan (10)
++- HashAggregate (9)
+   +- Exchange (8)
+      +- HashAggregate (7)
+         +- Project (6)
+            +- Filter (5)
+               +- Window (4)
+                  +- Sort (3)
+                     +- Exchange (2)
+                        +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [4]: [opp#12L, day#13L, stage#14L, amount#15L]
+Batched: true
+Location: InMemoryFileIndex [file:/.../case_opp_daily]
+ReadSchema: struct<opp:bigint,day:bigint,stage:bigint,amount:bigint>
+
+(2) Exchange
+Input [4]: [opp#12L, day#13L, stage#14L, amount#15L]
+Arguments: hashpartitioning(opp#12L, 8), ENSURE_REQUIREMENTS, [plan_id=806]
+
+(3) Sort
+Input [4]: [opp#12L, day#13L, stage#14L, amount#15L]
+Arguments: [opp#12L ASC NULLS FIRST, day#13L ASC NULLS FIRST], false, 0
+
+(4) Window
+Input [4]: [opp#12L, day#13L, stage#14L, amount#15L]
+Arguments: [lag(stage#14L, -1, null) windowspecdefinition(opp#12L, day#13L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS prev#72L], [opp#12L], [day#13L ASC NULLS FIRST]
+
+(5) Filter
+Input [5]: [opp#12L, day#13L, stage#14L, amount#15L, prev#72L]
+Condition : ((isnotnull(prev#72L) AND isnotnull(stage#14L)) AND NOT (prev#72L = stage#14L))
+
+(6) Project
+Output [3]: [stage#14L, amount#15L, prev#72L]
+Input [5]: [opp#12L, day#13L, stage#14L, amount#15L, prev#72L]
+
+(7) HashAggregate
+Input [3]: [stage#14L, amount#15L, prev#72L]
+Keys [2]: [prev#72L, stage#14L]
+Functions [2]: [partial_count(1), partial_sum(amount#15L)]
+Aggregate Attributes [2]: [count#77L, sum#78L]
+Results [4]: [prev#72L, stage#14L, count#79L, sum#80L]
+
+(8) Exchange
+Input [4]: [prev#72L, stage#14L, count#79L, sum#80L]
+Arguments: hashpartitioning(prev#72L, stage#14L, 8), ENSURE_REQUIREMENTS, [plan_id=813]
+
+(9) HashAggregate
+Input [4]: [prev#72L, stage#14L, count#79L, sum#80L]
+Keys [2]: [prev#72L, stage#14L]
+Functions [2]: [count(1), sum(amount#15L)]
+Aggregate Attributes [2]: [count(1)#75L, sum(amount#15L)#76L]
+Results [4]: [prev#72L, stage#14L, count(1)#75L AS n#73L, sum(amount#15L)#76L AS amount#74L]
+
+(10) AdaptiveSparkPlan
+Output [4]: [prev#72L, stage#14L, n#73L, amount#74L]
+Arguments: isFinalPlan=false
+

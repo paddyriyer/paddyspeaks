@@ -1,0 +1,42 @@
+== Parsed Logical Plan ==
+'Project ['count(1) AS pairs#81, 'sum('a.cents) AS cents#82]
++- 'Join Inner, ((('a.supplier = 'b.supplier) AND ('a.bill_id < 'b.bill_id)) AND (('abs(('a.day - 'b.day)) <= 30) AND ('abs(('a.cents - 'b.cents)) <= 1)))
+   :- 'SubqueryAlias a
+   :  +- 'UnresolvedRelation [bill], [], false
+   +- 'SubqueryAlias b
+      +- 'UnresolvedRelation [bill], [], false
+
+== Analyzed Logical Plan ==
+pairs: bigint, cents: bigint
+Aggregate [count(1) AS pairs#81L, sum(cents#7L) AS cents#82L]
++- Join Inner, (((supplier#6L = supplier#84L) AND (bill_id#5L < bill_id#83L)) AND ((abs((day#8L - day#86L)) <= cast(30 as bigint)) AND (abs((cents#7L - cents#85L)) <= cast(1 as bigint))))
+   :- SubqueryAlias a
+   :  +- SubqueryAlias bill
+   :     +- View (`bill`, [bill_id#5L, supplier#6L, cents#7L, day#8L])
+   :        +- Relation [bill_id#5L,supplier#6L,cents#7L,day#8L] parquet
+   +- SubqueryAlias b
+      +- SubqueryAlias bill
+         +- View (`bill`, [bill_id#83L, supplier#84L, cents#85L, day#86L])
+            +- Relation [bill_id#83L,supplier#84L,cents#85L,day#86L] parquet
+
+== Optimized Logical Plan ==
+Aggregate [count(1) AS pairs#81L, sum(cents#7L) AS cents#82L]
++- Project [cents#7L]
+   +- Join Inner, ((((supplier#6L = supplier#84L) AND (bill_id#5L < bill_id#83L)) AND (abs((day#8L - day#86L)) <= 30)) AND (abs((cents#7L - cents#85L)) <= 1))
+      :- Filter (((isnotnull(supplier#6L) AND isnotnull(bill_id#5L)) AND isnotnull(day#8L)) AND isnotnull(cents#7L))
+      :  +- Relation [bill_id#5L,supplier#6L,cents#7L,day#8L] parquet
+      +- Filter (((isnotnull(supplier#84L) AND isnotnull(bill_id#83L)) AND isnotnull(day#86L)) AND isnotnull(cents#85L))
+         +- Relation [bill_id#83L,supplier#84L,cents#85L,day#86L] parquet
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[], functions=[count(1), sum(cents#7L)], output=[pairs#81L, cents#82L])
+   +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=667]
+      +- HashAggregate(keys=[], functions=[partial_count(1), partial_sum(cents#7L)], output=[count#91L, sum#92L])
+         +- Project [cents#7L]
+            +- BroadcastHashJoin [supplier#6L], [supplier#84L], Inner, BuildRight, (((bill_id#5L < bill_id#83L) AND (abs((day#8L - day#86L)) <= 30)) AND (abs((cents#7L - cents#85L)) <= 1)), false, false
+               :- Filter (((isnotnull(supplier#6L) AND isnotnull(bill_id#5L)) AND isnotnull(day#8L)) AND isnotnull(cents#7L))
+               :  +- FileScan parquet [bill_id#5L,supplier#6L,cents#7L,day#8L] Batched: true, DataFilters: [isnotnull(supplier#6L), isnotnull(bill_id#5L), isnotnull(day#8L), isnotnull(cents#7L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_bill], PartitionFilters: [], PushedFilters: [IsNotNull(supplier), IsNotNull(bill_id), IsNotNull(day), IsNotNull(cents)], ReadSchema: struct<bill_id:bigint,supplier:bigint,cents:bigint,day:bigint>
+               +- BroadcastExchange HashedRelationBroadcastMode(List(input[1, bigint, false]),false), [plan_id=662]
+                  +- Filter (((isnotnull(supplier#84L) AND isnotnull(bill_id#83L)) AND isnotnull(day#86L)) AND isnotnull(cents#85L))
+                     +- FileScan parquet [bill_id#83L,supplier#84L,cents#85L,day#86L] Batched: true, DataFilters: [isnotnull(supplier#84L), isnotnull(bill_id#83L), isnotnull(day#86L), isnotnull(cents#85L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/.../case_bill], PartitionFilters: [], PushedFilters: [IsNotNull(supplier), IsNotNull(bill_id), IsNotNull(day), IsNotNull(cents)], ReadSchema: struct<bill_id:bigint,supplier:bigint,cents:bigint,day:bigint>
