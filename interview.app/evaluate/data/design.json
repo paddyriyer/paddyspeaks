@@ -7672,6 +7672,54 @@
       ],
       "answer": 0,
       "explanation": "DYNAMIC TABLEs with explicit column selection prevent SELECT * contracts from breaking when upstream schemas change. Separating new columns into a distinct view allows gradual adoption by consumers. Backfilling with MERGE and tracking NULL percentages in dbt tests provides observability without requiring immediate redeploy. This balances safety (not breaking existing queries) with pragmatism (allowing schema evolution)."
+    },
+    {
+      "id": "ds-new-188",
+      "type": "single",
+      "topic": "data vault",
+      "difficulty": "medium",
+      "added_date": "2026-12-28",
+      "prompt": "You're designing a Data Vault 2.0 architecture to ingest data from 150+ source systems into Snowflake. Each source has inconsistent schemas and update frequencies (ranging from real-time to weekly batches). Which architectural pattern best handles this scenario while maintaining auditability and accommodating future source additions?",
+      "options": [
+        "Single staging layer that normalizes all sources into a star schema, then loads into hubs and links",
+        "Separate staging layers per source domain, raw vault with hubs/links/sats, business vault for star schemas, with sequence of load bookmarks per source",
+        "Direct loading into a single mega-hub table with satellite tables per source, using change data capture to track lineage",
+        "Data lake (Parquet) staging \u2192 dimensional modeling \u2192 Data Vault, using DBT to manage transformations"
+      ],
+      "answer": 1,
+      "explanation": "Data Vault 2.0 best practices recommend source-specific staging layers to preserve raw data integrity, then a standardized raw vault layer with hubs/links/sats that can scale to many sources. Business vault and sequence bookmarks enable auditability and incremental loads. Single staging (option 0) loses source history; mega-hub (option 2) violates normalization; skipping raw vault (option 3) reduces auditability."
+    },
+    {
+      "id": "ds-new-189",
+      "type": "single",
+      "topic": "reverse ETL",
+      "difficulty": "hard",
+      "added_date": "2026-12-28",
+      "prompt": "Your reverse ETL pipeline syncs customer propensity scores from Snowflake to 12 downstream SaaS tools (Salesforce, HubSpot, Braze, etc.) every 2 hours. Scores update frequently and must remain consistent across all tools. Last week, a Salesforce API rate-limit breach caused 40k records to sync partially. How should you redesign this to guarantee consistency and handle failures gracefully?",
+      "options": [
+        "Add exponential backoff and retry logic to each destination connector; use API request batching to avoid rate limits",
+        "Implement idempotent sync keys, transactional logging of sync state per destination, dead-letter queues for failed records, and use a scheduler that waits for all destinations to confirm before marking the run complete",
+        "Switch to event-driven reverse ETL using Kafka topics per destination, with schema registry validation and consumer groups",
+        "Cache scores in Redis and push only deltas to each destination using webhooks instead of polling"
+      ],
+      "answer": 1,
+      "explanation": "Idempotent keys and transactional sync logging ensure records can be retried without duplication. Dead-letter queues capture failures for investigation. Waiting for all destinations to confirm (all-or-nothing semantics) prevents inconsistency across tools. Option 0 ignores consistency; option 2 adds complexity without solving consistency; option 3 doesn't address partial failures."
+    },
+    {
+      "id": "ds-new-190",
+      "type": "single",
+      "topic": "Delta Lake",
+      "difficulty": "hard",
+      "added_date": "2026-12-28",
+      "prompt": "Your Delta Lake table (1TB, partitioned by date, 50M records/day) stores customer transactions. MERGE operations are slow (12+ minutes), and you're ingesting Kafka events that must be reflected in customer queries within 5 minutes. Auto-optimize and liquid clustering are already enabled. What is the most likely bottleneck, and how should you address it?",
+      "options": [
+        "The MERGE is scanning too many partition files; rewrite the table using Delta's Z-ORDER clustering on join keys and reduce partition granularity to hour instead of date",
+        "The MERGE condition is matching on a non-partitioned column, causing full table scans; add a second predicate on the partition column to prune partitions, then increase cluster size for the Spark job",
+        "Kafka lag is causing late arrivals after MERGE; switch to streaming inserts with foreachBatch and use change data feed for downstream reads",
+        "File skipping is disabled; enable Delta statistics and predicate pushdown by setting spark.databricks.delta.stats.skipping.enabled=true and recompute table stats"
+      ],
+      "answer": 1,
+      "explanation": "MERGE performance on large tables is usually limited by scan performance. Matching on a non-partitioned column forces full-table scans; adding a partition predicate enables partition pruning. Z-ORDER on join keys improves file skipping. Increasing cluster size speeds up the Spark executor. Option 0 misses the MERGE condition issue; option 2 doesn't address MERGE latency; option 3 is a minor tuning that won't overcome a full scan."
     }
   ]
 }

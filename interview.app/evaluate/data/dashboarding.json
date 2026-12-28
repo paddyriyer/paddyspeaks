@@ -2301,6 +2301,38 @@
       ],
       "answer": 0,
       "explanation": "Real-time OLAP serving layers like Druid or Materialize are specifically designed for concurrent analytical queries on streaming data with sub-second latency at scale. They maintain pre-aggregated rollups and can ingest from Kafka for near-real-time freshness while decoupling query load from the data warehouse. Materialized views add latency and cost (hourly refresh), DuckDB lacks distribution for 300+ users, and indexes alone won't achieve sub-second performance on 2B daily rows."
+    },
+    {
+      "id": "dash-new-089",
+      "type": "single",
+      "topic": "non-additive measures",
+      "difficulty": "hard",
+      "added_date": "2026-12-28",
+      "prompt": "You're building a dashboard that displays Customer Lifetime Value (CLV), Average Order Value (AOV), and Account Balance alongside additive measures like Total Orders and Total Revenue. A stakeholder wants to drill down from monthly CLV by region to daily CLV by individual customer. When you aggregate daily CLV figures back to monthly at the region level, the total doesn't match the original monthly CLV shown in the parent view. What is the root cause and how should you handle this in your dashboard design?",
+      "options": [
+        "CLV is a semi-additive measure that can only be summed across time dimensions, not space dimensions; use aggregate tables pre-computed at each hierarchy level rather than allowing dynamic drill-down",
+        "There's a data quality issue in the source system; implement a constraint that prevents drilling down non-additive measures and show a warning message instead",
+        "CLV should be recalculated at each aggregation level using the full customer transaction history; implement drill-through (not drill-down) with separate queries that recompute CLV from base transactions",
+        "The dashboard is using the wrong aggregation function; switch from SUM to AVERAGE and the numbers will reconcile perfectly"
+      ],
+      "answer": 2,
+      "explanation": "CLV is non-additive and cannot be reliably summed or drilled on hierarchies\u2014it must be recomputed from base transaction data at each aggregation level. Drill-through is the correct pattern here, as it executes independent queries that recalculate CLV from source transactions rather than summing pre-aggregated values. Options 0 and 1 incorrectly limit user exploration, and option 3 misunderstands aggregation semantics for non-additive measures."
+    },
+    {
+      "id": "dash-new-090",
+      "type": "single",
+      "topic": "dashboard test data and environments",
+      "difficulty": "medium",
+      "added_date": "2026-12-28",
+      "prompt": "Your organization's production Looker dashboard queries a live Snowflake warehouse and displays real-time conversion rates and revenue metrics used by the executive team. You want to implement automated regression tests to validate that dashboard charts render correctly and that metric calculations haven't drifted after model changes. However, running these tests against production data risks inconsistent results due to ongoing transactions. What is the best approach for your test environment strategy?",
+      "options": [
+        "Create a static snapshot of production data taken at a specific point in time; refresh this test dataset weekly and run all automated tests against it to ensure deterministic results",
+        "Query production directly with a read-only service account; add a 24-hour delay to test queries so transactions settle, ensuring consistency without duplicating data",
+        "Implement a mini production environment that replicates the warehouse schema and ETL pipeline at smaller scale; populate it daily with a subset of historical data, and use it for regression testing while keeping production untouched",
+        "Disable all automated tests for dashboards and rely solely on manual QA review before metric changes go live, as automated testing cannot handle real-time data"
+      ],
+      "answer": 2,
+      "explanation": "A mini production environment (option 2) balances isolation, determinism, and cost by replicating schema and ETL logic at smaller scale while keeping production unaffected. Static snapshots (option 0) become stale and don't catch ETL logic changes, production delays (option 1) are fragile and slow, and option 3 abandons testing entirely. This approach is standard at high-scale companies."
     }
   ]
 }

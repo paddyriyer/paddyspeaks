@@ -17178,6 +17178,70 @@
       ],
       "answer": 3,
       "explanation": "The root issue is that NULL gross_amount should exclude the row entirely from revenue reporting, not be coerced to 0. Option 3 correctly filters WHERE gross_amount IS NOT NULL first, preventing NULL gross_amount from being treated as 0 in arithmetic. Options 1 and 2 still permit NULL gross_amount rows through (WHERE COALESCE(gross_amount, 0) > 0 is false only if the result is \u22640, not if gross_amount was NULL). Option 4 naming is misleading but semantically correct\u2014however, option 3 is clearer and the standard BigQuery pattern."
+    },
+    {
+      "id": "sql-new-272",
+      "type": "single",
+      "topic": "Recursive CTEs",
+      "difficulty": "medium",
+      "added_date": "2026-12-28",
+      "prompt": "You have a `departments` table with columns `dept_id INT, dept_name VARCHAR, parent_dept_id INT`. You need to find all descendants of department 5 (including itself) and calculate the depth level of each department in the hierarchy. Which recursive CTE approach correctly handles this?\n\nConsider:\n- Anchor: SELECT dept_id, dept_name, parent_dept_id, 0 as depth FROM departments WHERE dept_id = 5\n- Recursive: SELECT d.dept_id, d.dept_name, d.parent_dept_id, r.depth + 1 FROM departments d JOIN recursive_cte r ON d.parent_dept_id = r.dept_id\n\nWhat is the issue with this approach?",
+      "options": [
+        "The recursive query joins on parent_dept_id = dept_id, which finds parents instead of children; it should be d.parent_dept_id = r.dept_id to traverse upward, or change to find children by joining d.parent_dept_id = r.dept_id",
+        "The depth calculation should start at 1, not 0, to match organizational standards",
+        "The anchor clause should include a WHERE parent_dept_id IS NULL to get the root node",
+        "Recursive CTEs cannot handle self-referential hierarchies in SQL; you must use a temporary table instead"
+      ],
+      "answer": 0,
+      "explanation": "The join condition d.parent_dept_id = r.dept_id is correct for finding parent departments (traversing upward from dept_id=5), but to find descendants/children, you need to reverse it to d.parent_dept_id = r.dept_id or change the anchor/join logic to traverse downward. The current query walks up the tree, not down. This is a common recursive CTE mistake where the join direction determines hierarchy traversal."
+    },
+    {
+      "id": "sql-new-273",
+      "type": "single",
+      "topic": "Snowflake-specific",
+      "difficulty": "hard",
+      "added_date": "2026-12-28",
+      "prompt": "In Snowflake, you're writing a query that uses CLUSTERING KEYS on a large `transactions` table (clustered by `customer_id, transaction_date`). Your query filters by `customer_id` but NOT `transaction_date`, and scans ~2M rows. You then apply a window function: `ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY transaction_date DESC)` to rank transactions per customer. Which statement is true about Snowflake's execution?",
+      "options": [
+        "The clustering key on transaction_date is wasted since you don't filter by it, and Snowflake will perform a full table scan without benefit from the clustering key",
+        "Snowflake will still leverage the transaction_date clustering when executing the window function's ORDER BY clause, improving performance by pre-sorting data within partitions",
+        "The clustering key is only effective for WHERE clause predicates; window function ORDER BY clauses never benefit from clustering, so you should remove transaction_date from the clustering key",
+        "Snowflake automatically creates a secondary clustering key for the ORDER BY clause in window functions, negating the need for explicit clustering"
+      ],
+      "answer": 1,
+      "explanation": "Snowflake's clustering keys benefit both WHERE predicates AND window function operations. Even without filtering by transaction_date, the clustering on (customer_id, transaction_date) helps the window function since data is pre-sorted by transaction_date within customer_id partitions. This reduces the work needed to compute ORDER BY in the PARTITION BY. Clustering improves pruning and ordering efficiency throughout query execution."
+    },
+    {
+      "id": "sql-new-274",
+      "type": "single",
+      "topic": "Partitioning",
+      "difficulty": "medium",
+      "added_date": "2026-12-28",
+      "prompt": "You have a Snowflake table `order_events` with 500M rows, partitioned by `order_date` (DATE, 3 years of daily data). A common query filters by `customer_id` and `order_date`, but 70% of queries only specify `customer_id` without `order_date`. You're considering adding a secondary clustering key on `customer_id`. What is the most accurate outcome?",
+      "options": [
+        "Adding customer_id as a clustering key will help pruning for 70% of queries, but Snowflake partitioning by date is wasted; you should re-partition by customer_id instead",
+        "Clustering on customer_id will improve 70% of queries by enabling partition pruning, while queries with both filters will get benefits from both the partition and clustering key; this is the optimal strategy",
+        "Date partitioning + customer_id clustering is redundant in Snowflake; you must choose one. Keep date partitioning since most data warehouses use time-series partitioning",
+        "Snowflake does not support secondary clustering on partitioned tables; you must use dynamic partitioning instead"
+      ],
+      "answer": 1,
+      "explanation": "Snowflake supports both PARTITION BY and CLUSTER BY on the same table. Date partitioning is valuable for time-based retention and costs, while customer_id clustering improves lookups for the 70% of queries filtering by customer only. Queries using both predicates benefit from both strategies\u2014partitioning eliminates whole date ranges, and clustering finds customer records within surviving partitions efficiently."
+    },
+    {
+      "id": "sql-new-275",
+      "type": "single",
+      "topic": "Recursive CTEs",
+      "difficulty": "hard",
+      "added_date": "2026-12-28",
+      "prompt": "You have a `graph_edges` table with columns `source VARCHAR, target VARCHAR, weight FLOAT`. You need to find all paths from node 'A' to node 'Z' and their total weights using a recursive CTE. Your current query uses:\n\n```sql\nWITH RECURSIVE paths AS (\n  SELECT source, target, weight, 1 as depth FROM graph_edges WHERE source = 'A'\n  UNION ALL\n  SELECT p.source, e.target, p.weight + e.weight, p.depth + 1\n  FROM paths p\n  JOIN graph_edges e ON p.target = e.source\n  WHERE p.depth < 10\n)\nSELECT * FROM paths WHERE target = 'Z';\n```\n\nWhat is the critical issue with this approach?",
+      "options": [
+        "The query will correctly find all paths but may be inefficient; adding an index on graph_edges.source would solve this",
+        "The query allows infinite loops if the graph has cycles (e.g., A\u2192B\u2192A); without tracking visited nodes, it will produce duplicate paths and potentially hit the depth limit without finding all valid paths",
+        "Recursive CTEs in SQL cannot perform arithmetic operations like p.weight + e.weight; you must use a stored procedure instead",
+        "The depth limit of 10 is too low for most graphs; increasing it to 100 will solve the cycle problem"
+      ],
+      "answer": 1,
+      "explanation": "Without cycle detection (tracking visited nodes in the path), the recursive CTE will revisit nodes infinitely if cycles exist, causing duplicate/redundant path enumeration and exhausting the depth limit. The correct solution requires either (1) adding a node list/set to track visited nodes in the path, or (2) using CYCLE detection syntax in databases that support it (e.g., Postgres 14+, some others). Simply increasing depth won't fix cycles\u2014it masks the problem."
     }
   ]
 }

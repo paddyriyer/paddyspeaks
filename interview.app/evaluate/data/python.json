@@ -10600,6 +10600,54 @@
       ],
       "answer": 0,
       "explanation": "Option 0 correctly uses `glob('**/*.csv')` with rglob semantics and `f.stat().st_mtime` to get modification time, then filters for files modified within 86400 seconds (24 hours). Option 1 mixes pathlib with os.path.getmtime, which is redundant. Option 2 uses non-existent `mtime()` method on Path objects. Option 3 uses shallow glob ('*.csv' without recursion) and has incorrect time logic (< instead of >)."
+    },
+    {
+      "id": "py-new-271",
+      "type": "single",
+      "topic": "type hints",
+      "difficulty": "medium",
+      "added_date": "2026-12-28",
+      "prompt": "You're building a data processing library where a function needs to accept either a list of integers or a single integer, and return a list of their squares. You want to use type hints to enforce this contract. Which approach correctly documents the expected types while maintaining flexibility?",
+      "options": [
+        "def square_values(values: int | list[int]) -> list[int]: ...",
+        "def square_values(values: Union[int, List[int]]) -> List[int]: ...",
+        "def square_values(values: int | list[int]) -> list[int]: ... # requires Python 3.10+",
+        "All of the above are equally valid depending on Python version and import preferences"
+      ],
+      "answer": 3,
+      "explanation": "Options A and C are identical in modern Python 3.10+ syntax using the union operator (|). Option B uses the older Union syntax from typing module, requiring imports. All three are valid depending on the Python version target and style preference. The best answer acknowledges that multiple approaches coexist and the choice depends on minimum Python version and team standards."
+    },
+    {
+      "id": "py-new-272",
+      "type": "single",
+      "topic": "structural pattern matching",
+      "difficulty": "hard",
+      "added_date": "2026-12-28",
+      "prompt": "Your data pipeline receives events with different shapes: either {\"type\": \"click\", \"user_id\": int, \"timestamp\": str} or {\"type\": \"view\", \"page_id\": int, \"duration\": float}. You need to route these to different processors using pattern matching. What's the most robust implementation using match-case?",
+      "options": [
+        "match event: case {\"type\": \"click\", **rest}: process_click(rest) case {\"type\": \"view\", **rest}: process_view(rest)",
+        "match event: case {\"type\": \"click\", \"user_id\": uid, \"timestamp\": ts}: process_click(uid, ts) case {\"type\": \"view\", \"page_id\": pid, \"duration\": dur}: process_view(pid, dur)",
+        "match event: case {\"type\": t} if t == \"click\": process_click(event) case {\"type\": t} if t == \"view\": process_view(event)",
+        "match event.get(\"type\"): case \"click\": process_click(event) case \"view\": process_view(event)"
+      ],
+      "answer": 1,
+      "explanation": "Option B combines structural pattern matching with explicit field extraction, providing both type safety and clear intent. It captures exact fields, fails fast on schema violations, and doesn't require guards. Option A uses **rest but loses type information; Option C relies on guards making matching less structural; Option D abandons pattern matching entirely, defeating the purpose in modern Python 3.10+."
+    },
+    {
+      "id": "py-new-273",
+      "type": "single",
+      "topic": "polars",
+      "difficulty": "hard",
+      "added_date": "2026-12-28",
+      "prompt": "You have a Polars DataFrame with 10 million rows containing (user_id, event_date, revenue). You need to compute cumulative revenue per user ordered by date, but only for users with total revenue > $1000. You want to avoid materializing intermediate dataframes. What's the most efficient approach?",
+      "options": [
+        "df.filter(pl.col('user_id').is_in(df.groupby('user_id').agg(pl.col('revenue').sum().alias('total')).filter(pl.col('total') > 1000)['user_id'])).with_columns(pl.col('revenue').cum_sum().over('user_id').sort_by(['user_id', 'event_date']).alias('cumulative_revenue'))",
+        "df.groupby('user_id').agg(pl.col('revenue').sum().alias('total')).filter(pl.col('total') > 1000).join(df, on='user_id').with_columns(pl.col('revenue').sort_by('event_date').cum_sum().over('user_id').alias('cumulative_revenue'))",
+        "df.with_columns(pl.col('revenue').cum_sum().over('user_id').sort_by(['user_id', 'event_date']).alias('cumulative_revenue')).groupby('user_id').filter(pl.col('revenue').sum() > 1000)",
+        "df.sort('event_date').with_columns(pl.col('revenue').cum_sum().over('user_id').alias('cumulative_revenue')).groupby('user_id').filter(pl.col('revenue').sum() > 1000)"
+      ],
+      "answer": 1,
+      "explanation": "Option B is most efficient: it filters qualifying users first (reducing dataset size before join), then joins back to original data, maintaining proper sort order for cumulative operations. Option A materializes intermediate results and uses inefficient is_in filtering. Options C and D compute cumulative sums on the full dataset before filtering, wasting computation. Option B's order\u2014aggregate \u2192 filter \u2192 join \u2192 compute cumulative\u2014minimizes data movement."
     }
   ]
 }
