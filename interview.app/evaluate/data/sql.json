@@ -17242,6 +17242,70 @@
       ],
       "answer": 1,
       "explanation": "Without cycle detection (tracking visited nodes in the path), the recursive CTE will revisit nodes infinitely if cycles exist, causing duplicate/redundant path enumeration and exhausting the depth limit. The correct solution requires either (1) adding a node list/set to track visited nodes in the path, or (2) using CYCLE detection syntax in databases that support it (e.g., Postgres 14+, some others). Simply increasing depth won't fix cycles\u2014it masks the problem."
+    },
+    {
+      "id": "sql-new-276",
+      "type": "single",
+      "topic": "recursive CTEs",
+      "difficulty": "hard",
+      "added_date": "2026-12-28",
+      "prompt": "You have a `file_system` table with columns (file_id INT, parent_id INT, name STRING). You need to find all descendants of file_id=5, including the full path from root to each file. Which approach correctly uses a recursive CTE to construct the full paths?",
+      "options": [
+        "WITH RECURSIVE paths AS (SELECT file_id, parent_id, name, CAST(name AS STRING) as full_path FROM file_system WHERE parent_id = 5 UNION ALL SELECT f.file_id, f.parent_id, f.name, CONCAT(p.full_path, '/', f.name) FROM file_system f JOIN paths p ON f.parent_id = p.file_id) SELECT * FROM paths;",
+        "WITH RECURSIVE paths AS (SELECT file_id, parent_id, name, CAST(name AS STRING) as full_path FROM file_system WHERE file_id = 5 UNION ALL SELECT f.file_id, f.parent_id, f.name, CONCAT(p.full_path, '/', f.name) FROM file_system f JOIN paths p ON f.parent_id = p.file_id) SELECT * FROM paths;",
+        "WITH RECURSIVE paths AS (SELECT file_id, parent_id, name, 1 as depth FROM file_system WHERE parent_id IS NULL UNION ALL SELECT f.file_id, f.parent_id, f.name, p.depth + 1 FROM file_system f JOIN paths p ON f.parent_id = p.file_id WHERE p.file_id = 5) SELECT * FROM paths;",
+        "SELECT f1.file_id, f1.name, f2.name as parent_name, f3.name as grandparent_name FROM file_system f1 LEFT JOIN file_system f2 ON f1.parent_id = f2.file_id LEFT JOIN file_system f3 ON f2.parent_id = f3.file_id WHERE f1.parent_id = 5;"
+      ],
+      "answer": 1,
+      "explanation": "The recursive CTE must start with the anchor query selecting the root file (file_id = 5), then recursively join to find all children where their parent_id matches the current file_id from the previous iteration. Option 1 incorrectly starts with parent_id = 5. Option 3 starts from the filesystem root, not file 5. Option 4 uses only self-joins, which won't traverse the full tree."
+    },
+    {
+      "id": "sql-new-277",
+      "type": "single",
+      "topic": "date arithmetic",
+      "difficulty": "medium",
+      "added_date": "2026-12-28",
+      "prompt": "In Snowflake, you have a `contracts` table with `start_date` and `end_date` columns (both DATE type). You need to find contracts where the duration is between 90 and 180 days (inclusive), accounting for leap years correctly. Which query is correct?",
+      "options": [
+        "SELECT contract_id FROM contracts WHERE DATEDIFF(day, start_date, end_date) BETWEEN 90 AND 180;",
+        "SELECT contract_id FROM contracts WHERE DATEDIFF(day, start_date, end_date) + 1 BETWEEN 90 AND 180;",
+        "SELECT contract_id FROM contracts WHERE (end_date - start_date) BETWEEN 90 AND 180;",
+        "SELECT contract_id FROM contracts WHERE DATEDIFF(month, start_date, end_date) * 30 BETWEEN 90 AND 180;"
+      ],
+      "answer": 1,
+      "explanation": "DATEDIFF(day, start_date, end_date) counts the number of complete days between dates (exclusive of the end date). To include both the start and end dates in the duration count, you must add 1. Option 0 miscounts by one day. Option 2's syntax is invalid in Snowflake. Option 3 uses an approximation that breaks down across months and leap years."
+    },
+    {
+      "id": "sql-new-278",
+      "type": "single",
+      "topic": "lateral joins",
+      "difficulty": "hard",
+      "added_date": "2026-12-28",
+      "prompt": "You have a `customers` table with `customer_id` and `location`, and a `stores` table with `store_id` and `coordinates` (geography type). You need to find the 3 nearest stores for each customer. Which query correctly uses a LATERAL JOIN in BigQuery?",
+      "options": [
+        "SELECT c.customer_id, s.store_id, ST_DISTANCE(c.location, s.coordinates) as distance FROM customers c CROSS JOIN LATERAL (SELECT store_id FROM stores ORDER BY ST_DISTANCE(c.location, s.coordinates) LIMIT 3) s;",
+        "SELECT c.customer_id, s.store_id, ST_DISTANCE(c.location, s.coordinates) as distance FROM customers c, LATERAL (SELECT store_id, ST_DISTANCE(c.location, coordinates) as dist FROM stores ORDER BY dist LIMIT 3) s;",
+        "SELECT c.customer_id, s.store_id, ST_DISTANCE(c.location, s.coordinates) as distance FROM customers c INNER JOIN LATERAL (SELECT store_id, coordinates FROM stores ORDER BY ST_DISTANCE(c.location, coordinates) LIMIT 3) s USING(customer_id);",
+        "SELECT c.customer_id, s.store_id, ST_DISTANCE(c.location, s.coordinates) as distance FROM customers c JOIN LATERAL (SELECT store_id FROM stores ORDER BY ST_DISTANCE(c.location, coordinates) LIMIT 3) s ON TRUE;"
+      ],
+      "answer": 3,
+      "explanation": "In BigQuery, LATERAL subqueries must use a JOIN syntax with ON TRUE as the join condition to avoid a syntax error. Option 0 uses CROSS JOIN which is incorrect syntax in this context. Option 1 has invalid comma syntax. Option 2 uses USING clause which requires a matching column name. Option 3 correctly references the outer table's location column in the ORDER BY clause and joins with ON TRUE."
+    },
+    {
+      "id": "sql-new-279",
+      "type": "single",
+      "topic": "recursive CTEs",
+      "difficulty": "medium",
+      "added_date": "2026-12-28",
+      "prompt": "You have a `numbers` table with a single column `n` containing integers 1-100. You need to generate all powers of 2 up to 1024 using a recursive CTE. Which query is correct?",
+      "options": [
+        "WITH RECURSIVE powers_of_2 AS (SELECT 2 as power UNION ALL SELECT power * 2 FROM powers_of_2 WHERE power < 1024) SELECT power FROM powers_of_2;",
+        "WITH RECURSIVE powers_of_2 AS (SELECT 1 as power UNION ALL SELECT power * 2 FROM powers_of_2 WHERE power * 2 <= 1024) SELECT power FROM powers_of_2;",
+        "WITH RECURSIVE powers_of_2(power) AS (SELECT 2 UNION ALL SELECT power * 2 FROM powers_of_2 WHERE power < 512) SELECT power FROM powers_of_2;",
+        "SELECT POWER(2, ROW_NUMBER() OVER (ORDER BY n)) as power FROM numbers WHERE POWER(2, ROW_NUMBER() OVER (ORDER BY n)) <= 1024;"
+      ],
+      "answer": 1,
+      "explanation": "The correct recursive CTE starts with power = 1 (since 2^0 = 1), then recursively multiplies by 2 while checking that power * 2 <= 1024 (to include 1024 in results). Option 0 starts at 2 and excludes 1. Option 2 starts at 2 and stops too early at 512. Option 3 is not a recursive CTE and uses invalid window function syntax (ROW_NUMBER without a partition)."
     }
   ]
 }

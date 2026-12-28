@@ -2333,6 +2333,38 @@
       ],
       "answer": 2,
       "explanation": "A mini production environment (option 2) balances isolation, determinism, and cost by replicating schema and ETL logic at smaller scale while keeping production unaffected. Static snapshots (option 0) become stale and don't catch ETL logic changes, production delays (option 1) are fragile and slow, and option 3 abandons testing entirely. This approach is standard at high-scale companies."
+    },
+    {
+      "id": "dash-new-091",
+      "type": "single",
+      "topic": "join fan-out in BI models",
+      "difficulty": "hard",
+      "added_date": "2026-12-28",
+      "prompt": "You're building a dashboard for a SaaS company showing revenue, customer count, and average contract value (ACV). Your dimensional model has: Fact_Contracts (100M rows, one row per contract), Dim_Customer (500K rows), Dim_Account (50K rows), and Dim_Product (5K rows). Users report that Revenue is 23% higher than expected. When you audit, you discover the issue is a one-to-many join. Which scenario most likely caused the fan-out?",
+      "options": [
+        "Fact_Contracts joined to Dim_Product on product_id, where some products appear in multiple rows due to versioning",
+        "Fact_Contracts joined to Dim_Account, where one Account has multiple parent Organizations in Dim_Account (causing duplicate rows)",
+        "Fact_Contracts joined to Dim_Customer on customer_id, where Dim_Customer was updated and now contains historical records not filtered by effective_date",
+        "Fact_Contracts joined to itself on contract_id to calculate renewal count, creating cross joins"
+      ],
+      "answer": 2,
+      "explanation": "Join fan-out in BI models occurs when a dimension table has multiple rows per key because historical or unfiltered data creates a many-to-one join from fact to dimension. Option C is correct because if Dim_Customer contains unfiltered historical rows (e.g., old addresses, phone numbers), joining on customer_id alone will multiply fact rows by the number of customer records. Options A and B describe logic errors but not typical fan-out patterns. Option D misses the join intent entirely. Proper slowly-changing-dimension (SCD) filtering prevents this."
+    },
+    {
+      "id": "dash-new-092",
+      "type": "single",
+      "topic": "non-additive measures",
+      "difficulty": "medium",
+      "added_date": "2026-12-28",
+      "prompt": "Your executive dashboard displays four KPIs: Total GMV (Gross Merchandise Value), Active Users, Approval Rate, and Average Order Value (AOV). Users want to drill down from monthly to daily granularity and then back to monthly to compare. Which measure will produce incorrect results if summed across dates without special aggregation logic?",
+      "options": [
+        "Total GMV, because revenue depends on currency conversion rates that vary daily",
+        "Approval Rate, because it is a ratio that cannot be simply summed across time periods",
+        "Active Users, because duplicate user IDs across days require deduplication",
+        "Average Order Value, because order sizes have changed due to promotional pricing over time"
+      ],
+      "answer": 1,
+      "explanation": "Non-additive measures cannot be summed across any dimension (time, geography, etc.) without producing meaningless results. Approval Rate is a ratio (approvals/total_transactions); summing daily approval rates gives an invalid number. Option A is misleading\u2014GMV is additive if tracked in a consistent currency. Option C describes a semi-additive measure (Active Users are non-additive only across the time dimension, requiring distinct count), but Approval Rate is strictly non-additive. Option D conflates price changes with aggregation logic. Approval Rate must be recalculated as sum(approvals)/sum(total_transactions) at any grain."
     }
   ]
 }

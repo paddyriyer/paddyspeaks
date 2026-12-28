@@ -10648,6 +10648,54 @@
       ],
       "answer": 1,
       "explanation": "Option B is most efficient: it filters qualifying users first (reducing dataset size before join), then joins back to original data, maintaining proper sort order for cumulative operations. Option A materializes intermediate results and uses inefficient is_in filtering. Options C and D compute cumulative sums on the full dataset before filtering, wasting computation. Option B's order\u2014aggregate \u2192 filter \u2192 join \u2192 compute cumulative\u2014minimizes data movement."
+    },
+    {
+      "id": "py-new-274",
+      "type": "single",
+      "topic": "structural pattern matching",
+      "difficulty": "medium",
+      "added_date": "2026-12-28",
+      "prompt": "You're processing log entries from a data pipeline. Each log is a tuple of (level, source, message). You need to handle different log types: ERROR with source='db' should trigger alerts, WARNING with any source should log to file, and all other cases should be ignored. Which approach using match/case is most efficient and readable?\n\nGiven:\n```python\nlogs = [\n  ('ERROR', 'db', 'Connection timeout'),\n  ('WARNING', 'api', 'Rate limit approaching'),\n  ('INFO', 'worker', 'Task completed')\n]\n```",
+      "options": [
+        "Using `match (level, source):` with guard clauses: `case ('ERROR', 'db'): alert()` and `case ('WARNING', _) if source: log_file()`",
+        "Using nested if-elif statements checking level first, then source, avoiding pattern matching entirely",
+        "Using `match (level, source):` with guard clauses: `case ('ERROR', 'db'): alert()` and `case ('WARNING', _): log_file()`",
+        "Using `match level:` followed by inner `match source:` for all combinations of level and source"
+      ],
+      "answer": 2,
+      "explanation": "Option 2 is correct because it uses structural pattern matching with the wildcard `_` for WARNING matching any source, and no unnecessary guard clause. It's both efficient and readable. Option 0 has a redundant `if source` condition. Option 1 avoids pattern matching unnecessarily. Option 3 creates excessive nesting for what should be a single pattern match operation."
+    },
+    {
+      "id": "py-new-275",
+      "type": "single",
+      "topic": "itertools",
+      "difficulty": "hard",
+      "added_date": "2026-12-28",
+      "prompt": "You're building a data deduplication pipeline that processes events with timestamps. You need to group consecutive events with the same event_type, then apply a reducer function to each group. The events are pre-sorted by timestamp. You have:\n\n```python\nfrom itertools import groupby\nevents = [('click', 1000), ('click', 1001), ('view', 2000), ('click', 2100), ('click', 2101)]\n```\n\nWhich approach correctly uses itertools to minimize memory usage for large datasets?",
+      "options": [
+        "grouped = groupby(events, key=lambda x: x[0]); [reducer(list(g)) for k, g in grouped]",
+        "from itertools.chain import chain; list(chain.from_iterable([reducer(g) for k, g in groupby(events, key=lambda x: x[0])]))",
+        "grouped = groupby(events, key=lambda x: x[0]); result = [reducer(g) for k, g in grouped]",
+        "from itertools import chain; [[reducer(x) for x in g] for k, g in groupby(events, key=lambda x: x[0])]"
+      ],
+      "answer": 2,
+      "explanation": "Option 2 is correct because it passes the iterator directly to reducer() without materializing it to a list first, maintaining memory efficiency. Option 0 converts to list prematurely. Options 1 and 3 introduce unnecessary chain operations and list comprehensions that increase memory overhead. For large datasets, passing iterators to reducer preserves lazy evaluation."
+    },
+    {
+      "id": "py-new-276",
+      "type": "single",
+      "topic": "pathlib",
+      "difficulty": "medium",
+      "added_date": "2026-12-28",
+      "prompt": "You're building a data validation service that must recursively find and validate all CSV files in a data warehouse directory structure, excluding temporary directories and hidden files. The warehouse structure is `/data/raw/{dataset}/{table}/*.csv`. What's the most Pythonic approach using pathlib?\n\nRequirements:\n- Exclude directories starting with `.` or `_temp`\n- Only process files with `.csv` extension\n- Handle absolute paths correctly",
+      "options": [
+        "from pathlib import Path; Path('/data/raw').glob('**/*.csv') filters all files; then manually check exclude patterns",
+        "from pathlib import Path; [f for f in Path('/data/raw').rglob('*.csv') if not any(part.startswith(('.', '_temp')) for part in f.parts)]",
+        "from pathlib import Path; Path('/data/raw').glob('**/*.csv') with custom filter function for each result",
+        "import os; for root, dirs, files in os.walk('/data/raw'): [f for f in files if f.endswith('.csv')]"
+      ],
+      "answer": 1,
+      "explanation": "Option 1 is correct because it uses `rglob()` for recursive globbing, checks both `.` and `_temp` prefixes in path parts, and returns only valid paths in a Pythonic list comprehension. Option 0 requires manual filtering after globbing. Option 2 creates unnecessary custom filter functions. Option 3 uses os.walk which is less Pythonic and doesn't easily filter by path components."
     }
   ]
 }

@@ -7720,6 +7720,54 @@
       ],
       "answer": 1,
       "explanation": "MERGE performance on large tables is usually limited by scan performance. Matching on a non-partitioned column forces full-table scans; adding a partition predicate enables partition pruning. Z-ORDER on join keys improves file skipping. Increasing cluster size speeds up the Spark executor. Option 0 misses the MERGE condition issue; option 2 doesn't address MERGE latency; option 3 is a minor tuning that won't overcome a full scan."
+    },
+    {
+      "id": "ds-new-191",
+      "type": "single",
+      "topic": "exactly-once semantics",
+      "difficulty": "hard",
+      "added_date": "2026-12-28",
+      "prompt": "You're designing a stream processing pipeline that consumes from Kafka and writes to Delta Lake using Spark Structured Streaming. The pipeline must guarantee exactly-once semantics across failures. Your current implementation uses a checkpoint directory on S3 and idempotent writes keyed by message_id. However, during a cluster restart, you notice duplicate records appearing in the Delta table between the last checkpoint and the crash point. What is the most likely root cause?",
+      "options": [
+        "The checkpoint directory was deleted before the cluster restarted, causing Spark to replay all offsets from the beginning",
+        "Kafka broker retention was set too low, causing offset metadata to be purged before Spark could commit",
+        "The Delta Lake table lacks a primary key constraint, allowing duplicates even with idempotent logic in the write path",
+        "S3 eventual consistency caused the checkpoint metadata write to not be visible when the cluster resumed, so Spark replayed the last micro-batch"
+      ],
+      "answer": 3,
+      "explanation": "S3's eventual consistency model means checkpoint metadata writes are not immediately durable. If the cluster restarts before the metadata is fully propagated, Spark cannot read the latest checkpoint state and replays the last batch. Using S3 for checkpoints requires careful handling of consistency; using DynamoDB-based checkpoints or cloud-native object storage with strong consistency (GCS, Azure Blob Storage) is preferred for exactly-once guarantees."
+    },
+    {
+      "id": "ds-new-192",
+      "type": "single",
+      "topic": "schema evolution",
+      "difficulty": "medium",
+      "added_date": "2026-12-28",
+      "prompt": "Your data platform ingests events from 20 producer services into an Iceberg table via a schema registry (Confluent Schema Registry). One producer team adds a new required field 'transaction_id' to their event schema. You want to ensure backward compatibility so that in-flight Kafka messages without this field don't cause pipeline failures. Which approach best balances compatibility and data quality?",
+      "options": [
+        "Set transaction_id as a required field in the Iceberg table schema immediately; handle nulls downstream with coalesce(transaction_id, 'UNKNOWN')",
+        "Use Schema Registry's FORWARD compatibility mode; add transaction_id as optional in Iceberg first, then update schema registry to make it required after all producers upgrade",
+        "Define transaction_id as optional in both Schema Registry and Iceberg; create a data quality rule that flags records where transaction_id IS NULL for manual investigation",
+        "Reject all messages missing transaction_id at the Kafka consumer level before writing to Iceberg, forcing all producers to update immediately"
+      ],
+      "answer": 2,
+      "explanation": "FORWARD compatibility in Schema Registry allows new schemas to be read by old consumers. By making the field optional initially in both layers, you allow old producers and in-flight messages to continue working. After all producers have upgraded, you can promote it to required. This staged approach prevents breaking existing pipelines while maintaining data consistency and enabling gradual rollout."
+    },
+    {
+      "id": "ds-new-193",
+      "type": "single",
+      "topic": "cost optimization",
+      "difficulty": "medium",
+      "added_date": "2026-12-28",
+      "prompt": "Your organization's Snowflake warehouse processes 50TB of raw data daily across three storage tiers: hot (last 7 days, accessed 100+ times/day), warm (8-90 days, accessed 5-20 times/day), and cold (90+ days, accessed <5 times/week). Currently all data is stored in a single STANDARD table. You have a budget constraint and need to cut storage costs by 40%. Which Snowflake feature combination would best achieve this without significantly impacting query performance?",
+      "options": [
+        "Use Snowflake's native table clustering on the date column; manually archive data older than 90 days to Parquet files on S3 and use external tables for queries",
+        "Migrate hot data to a DYNAMIC table, warm data to a materialized view, and cold data to Iceberg with TIME_TRAVEL disabled",
+        "Enable automatic Snowflake data tiering to TRANSIENT tables; configure Snowflake's retention policies to drop snapshots older than 7 days for cost reduction",
+        "Create separate STANDARD tables partitioned by date range (hot/warm/cold); enable query result caching for warm data; compress cold data using Snowflake's internal compression and store with TRANSIENT snapshot retention"
+      ],
+      "answer": 3,
+      "explanation": "Partitioning by date tier allows different retention policies per tier (7-day snapshots for hot, longer for warm, minimal for cold), reducing Time Travel costs. TRANSIENT tables eliminate fail-safe overhead for cold data. Query result caching for warm data reduces compute costs. This avoids external storage complexity while leveraging Snowflake's native cost levers, achieving significant savings without performance degradation."
     }
   ]
 }
