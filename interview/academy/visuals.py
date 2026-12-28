@@ -898,6 +898,19 @@ def de11(m):
     return p
 
 
+def de26(m):
+    o = {r[0]: r for r in recorded("DE-26", "order")}; plain, soft = o["delete from … where id = 1"][4], o["a row with status deleted, ts = 30"][4]
+    p = Pic(860, 330, "A plain delete has no event time, so a late event can undo it")
+    p.text(20, 28, "Merge-on-read, ordering field ts", "grey", 14, bold=True)
+    for y, (mid, h, end, e) in ((44, ("delete, no ts", "orange", f"shows: {plain}", "red")), (130, ("row: deleted, ts 30", "green", f"shows: {soft}", "green"))):
+        p.box(20, y, 160, 52, "paid, ts 20\nin the base file", "grey"); p.arrow(180, y + 26, 216, y + 26, "blue"); p.box(220, y, 180, 52, mid, h)
+        p.arrow(400, y + 26, 436, y + 26, "blue"); p.box(440, y, 160, 52, "placed, ts 10\narrives late", "blue"); p.arrow(600, y + 26, 636, y + 26, e); p.box(640, y, 200, 52, end, e)
+    p.line(20, 208, 840, 208)
+    p.text(20, 236, "Four defaults to check", "grey", 14, bold=True)
+    for i, (t, h) in enumerate((("insert\nignores the key", "red"), ("key is unique\nper partition", "orange"), ("no ordering field:\nlast arrival wins", "orange"), ("one writer: the second\nrolls back the first", "red"))): p.box(20 + i * 206, 252, 200, 54, t, h)
+    return p
+
+
 def de12(m):
     d = recorded("DE-12", "layouts")
     p = Pic(860, 330, "Compaction makes fewer files; only clustering makes narrow ones")

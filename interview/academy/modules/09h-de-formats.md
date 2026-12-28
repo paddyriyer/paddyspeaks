@@ -5,7 +5,7 @@ area: Distributed data engineering
 minutes: 50
 visual: de11
 labs: spark/lakehouse.py, spark/lake_tables.py
-evidence: EXECUTED on Delta Lake 4.5.0 (Spark 4.3) and Apache Iceberg 1.12.0 (Spark 4.1), local disk. Hudi, Snowflake and BigQuery from their documentation
+evidence: EXECUTED on Delta Lake 4.5.0 (Spark 4.3) and Apache Iceberg 1.12.0 (Spark 4.1), local disk. Hudi 1.2.1 EXECUTED in DE-26. Snowflake and BigQuery from their documentation
 summary: Rewrite the whole file, or add less than one kilobyte. Every difference between the formats starts from this choice and from where the file list lives.
 ---
 ## Candidate
@@ -74,7 +74,7 @@ Backups and downstream copies are separate again.
 |---|---|
 | Which engines must *write*? | Iceberg if there are several from different vendors; check each for real write support |
 | Mostly Spark or Databricks? | Delta has the deepest integration there |
-| Constant upserts by key, minute by minute? | Hudi was built for it; also test merge-on-read in the other two |
+| Constant upserts by key, minute by minute? | Hudi was built for it, but check its defaults first (DE-26). Also test merge-on-read in the other two |
 | Who runs compaction and cleanup? | If the answer is nobody, use a managed service |
 
 ### 60–90 second answer

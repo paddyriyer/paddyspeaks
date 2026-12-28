@@ -467,7 +467,7 @@
    "spark/lake_tables.py"
   ],
   "candidate": "<p>A lakehouse table <code>account(id, region, balance)</code> is partitioned by region. Rows 1 and 2 are in <code>EU</code>, in the same file. Row 3 is in <code>US</code>.</p><p>Two jobs overlap. The slow one reads the table, works for five seconds and commits. The quick one starts later and commits first.</p><p>What happens to the slow job in each case?</p><ol><li>Both append rows</li><li>Both update row 1</li><li>The slow job updates row 1, the quick one row 2</li><li>The slow job updates row 1, the quick one row 3</li><li>Both run <code>insert into account select …, sum(balance) from account</code></li></ol>",
-  "nfollow": 6,
+  "nfollow": 7,
   "deck": "decks/sql-16.pptx"
  },
  {
@@ -1193,7 +1193,7 @@
   "area": "Distributed data engineering",
   "minutes": 50,
   "summary": "Rewrite the whole file, or add less than one kilobyte. Every difference between the formats starts from this choice and from where the file list lives.",
-  "evidence": "EXECUTED on Delta Lake 4.5.0 (Spark 4.3) and Apache Iceberg 1.12.0 (Spark 4.1), local disk. Hudi, Snowflake and BigQuery from their documentation",
+  "evidence": "EXECUTED on Delta Lake 4.5.0 (Spark 4.3) and Apache Iceberg 1.12.0 (Spark 4.1), local disk. Hudi 1.2.1 EXECUTED in DE-26. Snowflake and BigQuery from their documentation",
   "labs": [
    "spark/lakehouse.py",
    "spark/lake_tables.py"
@@ -1201,6 +1201,20 @@
   "candidate": "<p>A table has one Parquet file with a million rows. Someone asks for one person's data to be deleted:</p><pre><code class=\"lang-sql\">delete from orders where id = 500000</code></pre><ol><li>What's written to disk? Give me the two possible answers.</li><li>Is the person's data gone afterwards?</li><li>The team wants to choose between Delta Lake, Iceberg and Hudi. What do you ask them?</li></ol>",
   "nfollow": 6,
   "deck": "decks/de-11.pptx"
+ },
+ {
+  "id": "DE-26",
+  "title": "Apache Hudi: a table format with a key",
+  "area": "Distributed data engineering",
+  "minutes": 55,
+  "summary": "Hudi knows which row is which, so it can upsert, and order late events. Four defaults decide whether that works: insert, index, ordering and concurrency.",
+  "evidence": "EXECUTED on Apache Hudi 1.2.1 (Spark 4.1), local disk, two writers in one process. Other versions and engines may differ",
+  "labs": [
+   "spark/hudi_lab.py"
+  ],
+  "candidate": "<p>Order changes arrive every few minutes, some of them late. The team created this Hudi table and says: \"It has a primary key, so we don't need to deduplicate.\"</p><pre><code class=\"lang-sql\">create table orders (id int, status string, ts int, region string) using hudi\npartitioned by (region)\ntblproperties (type = 'mor', primaryKey = 'id', orderingFields = 'ts')</code></pre><ol><li>Two jobs run <code>insert into orders values (1, …)</code>. How many rows have id 1?</li><li><code>paid</code> (ts 20) is stored. Then <code>placed</code> (ts 10) arrives late. What does the table show?</li><li>Order 1 is deleted between the two events. What does the table show now?</li><li>A second job starts while the first is still writing to another region. What happens to the first?</li></ol>",
+  "nfollow": 6,
+  "deck": "decks/de-26.pptx"
  },
  {
   "id": "DE-12",

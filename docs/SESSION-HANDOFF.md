@@ -18,8 +18,8 @@ clones fresh each time). CLAUDE.md points here._
   measured Spark 4.3 evidence. Batch 2 adds five eight-phase integrated cases (SaaS, advertising, banking, fraud,
   streaming media) and five adaptive mock interviews. Batch 3 adds 15 topic decks (five SQL, five Python, five data
   engineering), each with an executed lab. Batch 4 adds 15 more, with real Delta Lake, Iceberg and Kafka labs. Batch 5 completes dimensional modeling (DM-02 to DM-16). Batch 6 completes data engineering (DE-01 to DE-25), with PostgreSQL, Airflow and FAISS labs, and reaches the flashcard target. Batch 7 completes SQL and Python (25 decks each), with a comparison of four SQL engines. Batch 8 completes the integrated cases (CASE-01 to 25) and mock interviews (MOCK-01 to 25). Batch 9 adds 12 self-checking notebooks with solutions and 10 printable worksheets. The owner's full target is far larger (75 topic decks, 25 cases, 25 mocks, 750
-  cards, 50 labs); the table in the doc says what is done. **Next:** open items are
-  Apache Hudi and runs on real warehouses (needs accounts).
+  cards, 50 labs); the table in the doc says what is done. DE-26 adds Apache Hudi, run on 1.2.1. **Next:** the open
+  item is runs on real warehouses (needs accounts).
 
 - **NEWEST (2026-12-11): Résumé — Paddy's Meta (2024–) wording.** `scripts/resume/content.py` now carries
   Paddy's own six Meta bullets verbatim (incl. the new "Lead AI-augmented delivery" bullet: power user of an

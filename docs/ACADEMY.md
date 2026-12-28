@@ -43,6 +43,8 @@ prefix sets the order. Then run the build and look at the page and the deck.
 - Measure before you write. Spark 4.3 truncates a mistyped UDF result where older settings gave NULL; the lab caught it.
 - **Table formats:** `spark/lakehouse.py` runs Delta on Spark 4.3 and Iceberg on Spark 4.1, in a second environment, because Iceberg has
   no runtime for 4.3 yet. Run `lake_tables.py` afterwards. `{{cell:ID:table:row:column}}` quotes one recorded value.
+- **Hudi:** `spark/hudi_lab.py` (DE-26) runs in the same second environment. If Maven Central answers 429, download the bundle once, compare its sha1 and set `HUDI_JAR`.
+  Renaming a column and CDC queries failed there. The CDC failure was a Jackson version clash with Spark 4.1.4; the rename wasn't explained. The pages claim nothing about either.
 - **A check on an empty list passes.** The first Kafka ordering check had read nothing. `drain()` now fails if it reads nothing.
 - **Test the advice, too.** "Merge on a key" was in the SQL-16 text until the lab showed that Iceberg wrote the key twice.
 - **Modeling modules** (`01*-dm-*.md`) also have `### The model` (one row is, key), `**Lineage:**` and `## Complications`. Their labs are `sql/3x_dm_*` and `sql/4x_dm_*`:
@@ -66,7 +68,7 @@ prefix sets the order. Then run the build and look at the page and the deck.
 - **The first spill lab did not spill where expected.** Filtering `row_number() = 1` lets Spark drop rows before
   the shuffle (`WindowGroupLimit`). The lab now uses `lag()`, which needs every row.
 
-## Curriculum status (2026-12-27)
+## Curriculum status (2026-12-28)
 
 Nine batches are done; the academy is not finished. A module counts only when it has everything listed above.
 
@@ -75,7 +77,7 @@ Nine batches are done; the academy is not finished. A module counts only when it
 | Dimensional modeling modules | 15 | 16 | DM-01 omnichannel retail, 02 grain, 03 three kinds of fact, 04 factless, 05 conformed, 06 dates and flags, 07 change types, 08 keys, 09 late data, 10 bridges, 11 hierarchies, 12 measures, 13 Data Vault, 14 bitemporal, 15 semantic model, 16 star, snowflake or wide |
 | SQL topic decks | 25 | 25 | SQL-01 tuning, 02 NULLs, 03 joins and fan-out, 04 windows, 05 latest record, 06 CTEs, 07 rollup, 08 sessions, 09 funnels and cohorts, 10 as-of joins, 11 Type 2, 12 moving filters, 13 partitions, 14 join algorithms, 15 estimates, 16 concurrent commits, 17 materialized views, 18 MERGE, 19 incremental, 20 recursion, 21 JSON, 22 sets, 23 other engines, 24 reconciliation, 25 timed interview |
 | Python and PySpark topic decks | 25 | 25 | PY-01 GIL, 02 mutability, 03 structures, 04 generators, 05 transformations, 06 parsing, 07 ordering, 08 identity, 09 time and money, 10 files, 11 retries, 12 contracts, 13 settings and secrets, 14 modular design, 15 testing, 16 profiling, 17 asyncio, 18 checkpoints, 19 pandas, Polars, Arrow, 20 schema changes, 21 pagination, 22 databases, 23 UDFs, 24 operations, 25 pipeline interview |
-| Data engineering topic decks | 25 | 25 | DE-01 skipping, 02 plans, 03 stages, 04 shuffle, 05 joins, 06 skew, 07 partitions, 08 caching, 09 memory, 10 Parquet, 11 table formats, 12 clustering, 13 layers, 14 CDC, 15 Kafka, 16 watermarks, 17 exactly once, 18 orchestration, 19 quality, 20 incidents, 21 cost, 22 privacy, 23 vector search, 24 capacity, 25 system design |
+| Data engineering topic decks | 25 | 26 | DE-01 skipping, 02 plans, 03 stages, 04 shuffle, 05 joins, 06 skew, 07 partitions, 08 caching, 09 memory, 10 Parquet, 11 table formats, 12 clustering, 13 layers, 14 CDC, 15 Kafka, 16 watermarks, 17 exactly once, 18 orchestration, 19 quality, 20 incidents, 21 cost, 22 privacy, 23 vector search, 24 capacity, 25 system design, 26 Apache Hudi |
 | Spark investigations | 5, then more | 5 | SP-01 to SP-05 |
 | Dashboard and BI | | 1 | BI-01 executive dashboard validation |
 | Integrated business cases | 25 | 25 | CASE-01 to CASE-25: every domain on the brief's list |
@@ -85,6 +87,6 @@ Nine batches are done; the academy is not finished. A module counts only when it
 | Flashcards | 750 | 1,151 | `cards.json` |
 | Labs | 50 | 177 | 57 Python, 64 SQL files, 2 layout benchmarks, 1 comparison of four engines, 46 Spark, 2 Kafka, 3 PostgreSQL, 1 Airflow, 1 FAISS (each case adds one Python, SQL and Spark lab) |
 
-Not started: Apache Hudi, warehouse-specific runs
+Not started: warehouse-specific runs
 (Snowflake, BigQuery, Databricks, Trino). No cluster or warehouse account was available, so statements about those
 engines come from their documentation and are not labelled Executed.

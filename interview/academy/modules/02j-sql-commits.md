@@ -97,6 +97,9 @@ A failed job has done all of its work before it learns that it lost. Many small 
 6. Q: Readers during all this?
    A: They read one snapshot and never see half a commit. A long query is safe as long as cleanup doesn't delete the old files. So the retention must be longer than the longest query.
 
+7. Q: And Hudi?
+   A: Its default is different: it expects one writer. In our test a second job rolled back the first, even in another partition. In optimistic mode, with a lock provider, updates behave as here, but two appends can conflict because both fill the same small file. The runs are in DE-26.
+
 ## Cards
 - Q: [Definition] What are the three steps of an optimistic commit? | A: Read a snapshot, write new files, then try to become the next version. The loser checks for conflicts.
 - Q: [Mechanism] Two jobs update different rows. Why can one fail? | A: The rows are in the same data file, and an update replaces the whole file.
