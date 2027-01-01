@@ -10744,6 +10744,86 @@
       ],
       "answer": 2,
       "explanation": "With @dataclass(frozen=True), you can still execute code in __post_init__ before the object becomes truly frozen\u2014validation logic runs before freezing completes. The frozen=True parameter automatically makes the dataclass hashable (immutable objects are hashable) and prevents accidental mutations. Option 1 is incorrect because validation can run in __post_init__ before freezing takes effect. Option 3 is the correct reasoning."
+    },
+    {
+      "id": "py-new-280",
+      "type": "single",
+      "topic": "GIL",
+      "difficulty": "medium",
+      "added_date": "2027-01-01",
+      "prompt": "You're building a data processing service that ingests JSON records from Kafka and performs CPU-intensive transformations using NumPy. The team is considering using threading vs multiprocessing. Which statement accurately describes the GIL's impact on your design choice?",
+      "options": [
+        "Threading will be faster because threads share memory and avoid pickling overhead, so use threading for CPU-bound NumPy work.",
+        "Multiprocessing is necessary because NumPy operations release the GIL, but threading won't parallelize Python bytecode execution on multiple cores.",
+        "The GIL prevents threads from running in parallel on CPU-bound tasks, but NumPy operations release the GIL\u2014however, thread synchronization overhead often makes multiprocessing preferable for sustained CPU-intensive work.",
+        "Neither threading nor multiprocessing will help; you must use async/await with NumPy's async bindings to bypass the GIL entirely."
+      ],
+      "answer": 2,
+      "explanation": "While NumPy operations do release the GIL, allowing some parallelism with threads, the overhead of thread synchronization and context switching often makes multiprocessing more efficient for sustained CPU-intensive work on multiple cores. Threading is beneficial for I/O-bound operations where threads can yield the GIL during blocking calls, but for continuous CPU work, process isolation is typically superior."
+    },
+    {
+      "id": "py-new-281",
+      "type": "single",
+      "topic": "GIL",
+      "difficulty": "hard",
+      "added_date": "2027-01-01",
+      "prompt": "Your data pipeline uses a thread pool with 8 workers to parallelize I/O-bound API calls. You notice that after upgrading to Python 3.13, the throughput improved by 40% without code changes. What feature introduced in Python 3.13 explains this improvement?",
+      "options": [
+        "Python 3.13 removed the GIL entirely, allowing threads to execute bytecode in true parallel.",
+        "Python 3.13 introduced fine-grained locking, allowing threads to release and reacquire the GIL at smaller granularity, reducing contention even for mixed I/O and CPU workloads.",
+        "Python 3.13 added native async/await compilation to threads automatically.",
+        "Python 3.13 disabled garbage collection by default, eliminating GC pause times that were blocking threads."
+      ],
+      "answer": 1,
+      "explanation": "Python 3.13 introduced fine-grained locking (PEP 703 experimental), which replaces the global GIL with per-object locks, enabling threads to hold the interpreter lock at finer granularity. This reduces lock contention in multithreaded workloads, improving throughput for mixed I/O and CPU scenarios without code changes."
+    },
+    {
+      "id": "py-new-282",
+      "type": "single",
+      "topic": "structural pattern matching",
+      "difficulty": "medium",
+      "added_date": "2027-01-01",
+      "prompt": "You're building a data validation pipeline that processes Kafka events with varying schemas. You receive messages as dictionaries with a 'type' field and optional nested 'metadata'. Which pattern matching approach best validates and transforms these messages with minimal boilerplate?",
+      "options": [
+        "Use if-elif chains with isinstance() checks on every dictionary key to ensure type safety and schema validation.",
+        "Use match-case with structural patterns to destructure the dictionary and validate schema in a single expression, handling different event types with guard clauses.",
+        "Use a large if-elif chain with .get() calls because match-case doesn't support dictionary destructuring in Python.",
+        "Use try-except blocks to catch KeyError exceptions when accessing dictionary fields, treating exceptions as validation failures."
+      ],
+      "answer": 1,
+      "explanation": "Python 3.10+ structural pattern matching excels at destructuring and validating nested data structures like dictionaries. Using match-case with patterns like `case {'type': 'order', 'metadata': {'user_id': uid, ...}}:` validates schema and extracts values simultaneously, reducing boilerplate compared to if-elif chains and providing clearer, more maintainable code."
+    },
+    {
+      "id": "py-new-283",
+      "type": "single",
+      "topic": "structural pattern matching",
+      "difficulty": "hard",
+      "added_date": "2027-01-01",
+      "prompt": "Your data pipeline processes API responses with deeply nested JSON. You need to extract a user_id from paths like response['data']['user']['id'] OR response['result']['account']['uid'], handling missing fields gracefully. What's the most elegant solution using pattern matching?",
+      "options": [
+        "Use a series of match-case blocks, one for each possible path, with a default case returning None for missing fields.",
+        "Use match-case with OR patterns and guard clauses to match multiple structures, extracting the ID with fallback matching.",
+        "Use getattr() chains with None coalescing because pattern matching doesn't support multiple nested paths.",
+        "Use a helper function with repeated .get() calls since pattern matching can't efficiently handle variable-depth nesting."
+      ],
+      "answer": 1,
+      "explanation": "Python's match-case supports OR patterns (`case pattern1 | pattern2`) and guard clauses, allowing elegant matching of multiple nested structures in a single expression. For example: `case {'data': {'user': {'id': uid}}} | {'result': {'account': {'uid': uid}}}:` with a default case returns None, providing concise, readable handling of multiple JSON shapes without repeating logic."
+    },
+    {
+      "id": "py-new-284",
+      "type": "single",
+      "topic": "pathlib",
+      "difficulty": "medium",
+      "added_date": "2027-01-01",
+      "prompt": "Your data pipeline reads CSV files from nested directories with varying structures, e.g., data/2024/01/15/sales.csv and data/2024/Q1/sales.csv. You need to recursively find all CSV files and handle missing parent directories gracefully. Which pathlib approach is most robust?",
+      "options": [
+        "Use Path.glob('**/*.csv').iterdir() in a loop because glob() returns an iterator that must be iterated manually.",
+        "Use Path.rglob('*.csv') to recursively find all CSVs, then filter with .exists() before processing each file.",
+        "Use os.walk() with os.path.join() because pathlib doesn't support recursive globbing on heterogeneous directory structures.",
+        "Use Path.glob('**/*.csv') to find files, then chain .parent.mkdir(parents=True, exist_ok=True) for robustness, though missing parents shouldn't affect reading."
+      ],
+      "answer": 1,
+      "explanation": "Path.rglob('*.csv') is the most elegant pathlib solution for recursive globbing across nested directories with varying structures. Checking .exists() before processing ensures robustness against race conditions or missing files, while pathlib handles path separators and operations cross-platform without os.path boilerplate."
     }
   ]
 }
