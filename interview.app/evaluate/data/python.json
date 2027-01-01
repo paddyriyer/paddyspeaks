@@ -10824,6 +10824,86 @@
       ],
       "answer": 1,
       "explanation": "Path.rglob('*.csv') is the most elegant pathlib solution for recursive globbing across nested directories with varying structures. Checking .exists() before processing ensures robustness against race conditions or missing files, while pathlib handles path separators and operations cross-platform without os.path boilerplate."
+    },
+    {
+      "id": "py-new-285",
+      "type": "single",
+      "topic": "polars",
+      "difficulty": "medium",
+      "added_date": "2027-01-01",
+      "prompt": "You're processing a 500GB Parquet dataset with Polars and need to compute the average salary grouped by department, but only for employees hired in the last 3 years. The dataset has 100M+ rows. Which approach is most efficient?",
+      "options": [
+        "Use pl.scan_parquet() with a lazy chain: filter \u2192 groupby \u2192 mean \u2192 collect()",
+        "Use pl.read_parquet() to load all data, then apply transformations eagerly",
+        "Use pandas.read_parquet() for better memory management with large datasets",
+        "Use pl.read_parquet() with streaming=True to process chunks sequentially"
+      ],
+      "answer": 0,
+      "explanation": "pl.scan_parquet() creates a lazy query plan that Polars optimizes before execution, minimizing memory usage and I/O. The lazy evaluation defers computation until collect(), allowing Polars to push down filters and aggregations efficiently. Eager evaluation with read_parquet() loads all data into memory, defeating the purpose of working with large datasets."
+    },
+    {
+      "id": "py-new-286",
+      "type": "single",
+      "topic": "polars",
+      "difficulty": "hard",
+      "added_date": "2027-01-01",
+      "prompt": "In a Polars ETL pipeline, you need to join two lazy DataFrames (left has 10M rows, right has 50M rows), then apply a window function for ranking. However, you notice the execution plan shows a cartesian product instead of an inner join. What's the most likely cause?",
+      "options": [
+        "The join keys have different data types (e.g., Int32 vs Int64)",
+        "Polars doesn't support window functions on joined lazy frames",
+        "The join keys contain null values that aren't being handled consistently",
+        "The query optimizer requires explicit casting before lazy joins"
+      ],
+      "answer": 0,
+      "explanation": "Polars performs implicit type coercion during joins, but mismatched key types can sometimes cause the optimizer to fail and fall back to cartesian products. Casting join keys to identical types ensures the optimizer recognizes them as proper join conditions. Null handling and window functions on lazy frames work correctly in modern Polars versions."
+    },
+    {
+      "id": "py-new-287",
+      "type": "single",
+      "topic": "pathlib",
+      "difficulty": "easy",
+      "added_date": "2027-01-01",
+      "prompt": "You need to process all .parquet files in a directory structure where data is organized as `/data/year/month/day/*.parquet`. Which pathlib approach correctly collects all Parquet files recursively with minimal code?",
+      "options": [
+        "Path('/data').rglob('*.parquet')",
+        "Path('/data').glob('*/*.parquet')",
+        "Path('/data').glob('**/*.parquet')",
+        "list(Path('/data').iterdir()) filtered with endswith()"
+      ],
+      "answer": 0,
+      "explanation": "rglob() is the recursive glob method in pathlib, equivalent to glob('**/*pattern'). It's the most concise and readable way to recursively find files matching a pattern at any depth. Option 2 only searches two levels deep, and option 3 is verbose; option 4 requires manual recursion and filtering."
+    },
+    {
+      "id": "py-new-288",
+      "type": "single",
+      "topic": "pathlib",
+      "difficulty": "medium",
+      "added_date": "2027-01-01",
+      "prompt": "In a data pipeline, you need to read configs from either `~/.config/myapp/config.json` or `/etc/myapp/config.json`, preferring the user config if it exists. How should you handle the home directory expansion with pathlib?",
+      "options": [
+        "Path('~/.config/myapp/config.json').expand_user()",
+        "Path(os.path.expanduser('~/.config/myapp/config.json'))",
+        "Path.home() / '.config' / 'myapp' / 'config.json'",
+        "Both A and C are equally correct, but C is more cross-platform"
+      ],
+      "answer": 3,
+      "explanation": "Both expand_user() and Path.home() / relative_path work correctly. However, option C using Path.home() is more idiomatic and clearer in intent. Option B mixes os module with pathlib, which is discouraged. The answer highlights that while both A and C work, C demonstrates better modern pathlib practices and is more readable."
+    },
+    {
+      "id": "py-new-289",
+      "type": "single",
+      "topic": "walrus operator",
+      "difficulty": "medium",
+      "added_date": "2027-01-01",
+      "prompt": "You're building a data validation pipeline where expensive validation checks (regex matching on 1M strings) should only run once and be reused. Which implementation using the walrus operator is most efficient and clean?",
+      "options": [
+        "if (validated := df.filter(pl.col('email').str.contains('^[\\\\w.-]+@[\\\\w.-]+$'))).height > 0: process(validated)",
+        "validated = df.filter(...); if validated.height > 0: process(validated)",
+        "if len(result := [x for x in strings if (match := regex.match(x))]) > 0: use(result, match)",
+        "for item in data: if (check := expensive_validation(item)) is not None: cache[item] = check"
+      ],
+      "answer": 0,
+      "explanation": "The walrus operator in option A elegantly assigns the filtered result while using it in the condition, avoiding redundant computation and eliminating intermediate variable declaration. Option B requires explicit assignment before the check. Option C unnecessarily captures the regex match object in the list comprehension. Option D is a valid use but less relevant to the pipeline scenario described."
     }
   ]
 }

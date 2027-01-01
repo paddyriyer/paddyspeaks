@@ -17354,6 +17354,86 @@
       ],
       "answer": 1,
       "explanation": "The FILTER(WHERE condition) clause is a SQL standard feature (supported in Snowflake, PostgreSQL 12+, and BigQuery) that applies a WHERE condition directly within an aggregate function without filtering the entire result set. This avoids subquery JOINs and allows multiple conditional aggregations in a single pass: `SUM(revenue), COUNT(*) FILTER(WHERE event_type='purchase')`. Option A conflates FILTER with CASE (different constructs), Option C misuses window functions, and Option D applies FILTER at the wrong level."
+    },
+    {
+      "id": "sql-new-283",
+      "type": "single",
+      "topic": "date arithmetic",
+      "difficulty": "medium",
+      "added_date": "2027-01-01",
+      "prompt": "You have a `payment_schedules` table with columns (payment_id, scheduled_date DATE, interval_days INT). You need to generate the next 12 payment dates for each record, where each subsequent date is offset by interval_days. Which approach is most efficient in BigQuery?",
+      "options": [
+        "Use GENERATE_DATE_ARRAY(scheduled_date, DATE_ADD(scheduled_date, INTERVAL interval_days*12 DAY), INTERVAL interval_days DAY) with CROSS JOIN to explode dates",
+        "Use a recursive CTE with DATE_ADD in the recursive step, limited to 12 iterations",
+        "Use GENERATE_ARRAY(0,11) to create offsets, then apply DATE_ADD(scheduled_date, INTERVAL offset*interval_days DAY) for each row",
+        "Use window functions with ROW_NUMBER() and a self-join on the same table 12 times"
+      ],
+      "answer": 2,
+      "explanation": "Option 2 (GENERATE_ARRAY with offset multiplication) is most efficient because it avoids recursive CTEs which are slower in BigQuery, and it leverages array generation which is optimized for scaling. This pattern is cleaner than CROSS JOINs and avoids the performance overhead of multiple self-joins."
+    },
+    {
+      "id": "sql-new-284",
+      "type": "single",
+      "topic": "DISTINCT ON",
+      "difficulty": "hard",
+      "added_date": "2027-01-01",
+      "prompt": "In PostgreSQL, you have a `user_session_logs` table (user_id, session_id, event_timestamp, event_type, raw_data JSONB). You need the most recent unique event_type per user_id, but only if that event occurred within the last 7 days. You also need to preserve the raw_data. What is the correct query structure?",
+      "options": [
+        "SELECT DISTINCT ON (user_id, event_type) user_id, event_type, event_timestamp, raw_data FROM user_session_logs WHERE event_timestamp > NOW() - INTERVAL '7 days' ORDER BY user_id, event_type, event_timestamp DESC",
+        "SELECT DISTINCT ON (user_id) user_id, event_type, event_timestamp, raw_data FROM user_session_logs WHERE event_timestamp > NOW() - INTERVAL '7 days' ORDER BY user_id, event_timestamp DESC",
+        "SELECT user_id, event_type, event_timestamp, raw_data FROM user_session_logs WHERE event_timestamp > NOW() - INTERVAL '7 days' GROUP BY user_id, event_type HAVING event_timestamp = MAX(event_timestamp)",
+        "WITH ranked AS (SELECT user_id, event_type, event_timestamp, raw_data, ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY event_timestamp DESC) as rn FROM user_session_logs WHERE event_timestamp > NOW() - INTERVAL '7 days') SELECT * FROM ranked WHERE rn = 1"
+      ],
+      "answer": 0,
+      "explanation": "DISTINCT ON in PostgreSQL requires ordering by the DISTINCT ON columns first, then by the sort order (timestamp DESC). Option 0 correctly specifies both user_id and event_type in DISTINCT ON to get the most recent event for each user-event combination, and the ORDER BY clause ensures event_timestamp DESC is applied after the DISTINCT ON columns."
+    },
+    {
+      "id": "sql-new-285",
+      "type": "single",
+      "topic": "transaction isolation",
+      "difficulty": "hard",
+      "added_date": "2027-01-01",
+      "prompt": "You're implementing a data pipeline in PostgreSQL where concurrent batch jobs insert records into an `inventory_updates` table and read from it in the same transaction. You observe phantom reads where a job misses rows inserted by another concurrent job. What isolation level should you set, and why?",
+      "options": [
+        "READ UNCOMMITTED, because it allows seeing uncommitted changes and eliminates phantom read concerns entirely",
+        "SERIALIZABLE, because it provides the highest isolation and prevents phantom reads by acquiring range locks on the data being queried",
+        "READ COMMITTED (PostgreSQL default), because phantom reads only occur at higher isolation levels and are expected behavior",
+        "REPEATABLE READ, because PostgreSQL's implementation uses MVCC to prevent phantom reads within the same transaction snapshot"
+      ],
+      "answer": 1,
+      "explanation": "SERIALIZABLE is the correct answer because it prevents phantom reads by acquiring range locks. While PostgreSQL's REPEATABLE READ uses MVCC effectively, it can still allow phantom reads in certain scenarios. SERIALIZABLE guarantees that if a query at the start of a transaction would see different rows than at the end, the transaction aborts, ensuring consistency."
+    },
+    {
+      "id": "sql-new-286",
+      "type": "single",
+      "topic": "date arithmetic",
+      "difficulty": "medium",
+      "added_date": "2027-01-01",
+      "prompt": "In Snowflake, you have a `contract_periods` table (contract_id, start_date DATE, end_date DATE, renewal_months INT). You need to calculate the date when a contract's auto-renewal would occur if not cancelled. The renewal happens renewal_months after the contract end_date. However, you must handle leap years correctly. Which function combination is most reliable?",
+      "options": [
+        "ADD_MONTHS(end_date, renewal_months) \u2014 Snowflake automatically handles leap years",
+        "DATEADD(MONTH, renewal_months, end_date) \u2014 explicitly adds months with calendar awareness",
+        "end_date + INTERVAL renewal_months MONTH \u2014 using interval arithmetic",
+        "DATE_TRUNC('MONTH', end_date) + (renewal_months * 30) \u2014 converts months to approximate days"
+      ],
+      "answer": 0,
+      "explanation": "ADD_MONTHS() in Snowflake is specifically designed for month-based arithmetic and handles leap years and month-end dates correctly (e.g., Jan 31 + 1 month = Feb 28/29). DATEADD and INTERVAL also work but ADD_MONTHS is the idiomatic choice for this use case and clearest in intent."
+    },
+    {
+      "id": "sql-new-287",
+      "type": "single",
+      "topic": "transaction isolation",
+      "difficulty": "medium",
+      "added_date": "2027-01-01",
+      "prompt": "You're building an ETL process in Databricks (using Delta Lake) where you need to ensure that a READ of aggregated metrics from a table always reflects either all updates from a batch job or none of them (no partial reads). Delta Lake uses ACID transactions by default. However, you want to explicitly control this behavior for a critical read operation. What should you configure?",
+      "options": [
+        "Set the session isolation level to SERIALIZABLE before reading; Delta will enforce MVCC snapshots",
+        "Use the Delta table version at the transaction start with VERSION AS OF clause to ensure point-in-time consistency",
+        "Enable the deltaLog.isolation.level = SERIALIZABLE configuration in the Spark session",
+        "Wrap the read in a transaction block with LOCK TABLE; Delta will hold exclusive locks until commit"
+      ],
+      "answer": 1,
+      "explanation": "Delta Lake provides ACID guarantees natively, and the VERSION AS OF clause allows you to read from a specific table snapshot, ensuring atomic reads that reflect complete batch updates. Option 1 is the Delta-native approach to ensure transactional consistency without needing explicit isolation level configuration, which isn't a standard Delta feature."
     }
   ]
 }

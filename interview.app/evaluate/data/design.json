@@ -7768,6 +7768,86 @@
       ],
       "answer": 3,
       "explanation": "Partitioning by date tier allows different retention policies per tier (7-day snapshots for hot, longer for warm, minimal for cold), reducing Time Travel costs. TRANSIENT tables eliminate fail-safe overhead for cold data. Query result caching for warm data reduces compute costs. This avoids external storage complexity while leveraging Snowflake's native cost levers, achieving significant savings without performance degradation."
+    },
+    {
+      "id": "ds-new-194",
+      "type": "single",
+      "topic": "streaming vs batch",
+      "difficulty": "medium",
+      "added_date": "2027-01-01",
+      "prompt": "You're designing a data pipeline for inventory synchronization across 500+ retail stores. Store inventory updates arrive sporadically\u2014some stores update every 5 minutes, others every 2 hours. The central warehouse needs near-real-time accuracy for stock decisions but can tolerate 10-15 minute delays. Which architecture best balances operational complexity and business requirements?",
+      "options": [
+        "Pure batch processing: collect updates every 30 minutes, process once daily via a scheduled Spark job",
+        "Pure streaming: ingest all updates to Kafka, process with Flink/Spark Streaming into a state store, serve via gRPC",
+        "Hybrid: Kafka ingestion with micro-batching (5-minute windows) into Iceberg, dual-layer serving (hot cache + batch warehouse)",
+        "Event sourcing: replay all inventory events every hour to rebuild current state in PostgreSQL"
+      ],
+      "answer": 2,
+      "explanation": "The hybrid approach matches the business requirement (10-15 min tolerance) while reducing infrastructure overhead versus pure streaming. Micro-batching avoids processing every individual update, micro-partitioning in Iceberg enables efficient incremental queries, and dual-layer serving (cache for hot queries, warehouse for analytics) handles the variability in update frequency."
+    },
+    {
+      "id": "ds-new-195",
+      "type": "single",
+      "topic": "idempotency",
+      "difficulty": "hard",
+      "added_date": "2027-01-01",
+      "prompt": "Your Spark Streaming job consumes Kafka messages and writes to an Iceberg table using append-mode. Kafka guarantees at-least-once delivery, and your job experiences occasional micro-recoveries (40-50ms checkpoints). You've implemented deduplication via a Bloom filter on message ID before writes. Under high load, duplicate records still appear in the Iceberg table. What is the root cause?",
+      "options": [
+        "Bloom filters have false negatives; use a SHA-256 hash set instead with Redis backing",
+        "Checkpoints don't guarantee exactly-once semantics for writes; use Iceberg transactions with a uniqueness constraint or merge into a deduplication table first",
+        "Kafka consumer lag causes old offsets to be re-processed; add offset reset policy to 'earliest'",
+        "Spark Streaming's shuffle operation doesn't preserve deduplication guarantees between batches; disable shuffle and use repartitionByRange"
+      ],
+      "answer": 1,
+      "explanation": "Spark Streaming checkpoints guarantee at-least-once processing, not exactly-once writes. A Bloom filter deduplicates within a batch but not across micro-batches after recovery. The solution is Iceberg's transaction API with a uniqueness constraint or a separate deduplication table merged before the main append. Pure in-memory deduplication cannot survive process restarts."
+    },
+    {
+      "id": "ds-new-196",
+      "type": "single",
+      "topic": "data observability",
+      "difficulty": "medium",
+      "added_date": "2027-01-01",
+      "prompt": "You're implementing data observability for a Snowflake warehouse with 800+ tables across 15 schemas. Your team reports that table freshness SLOs are missed 2-3 times weekly, but root cause investigation requires manually querying query logs and table metadata. You need to implement early warning detection. Which approach provides the best signal-to-noise ratio with minimal overhead?",
+      "options": [
+        "Deploy Soda Core quality checks on all 800 tables with row count thresholds; alert on 5% variance",
+        "Query Snowflake's QUERY_HISTORY and TABLE_STORAGE_METRICS every 5 minutes, compute expected refresh cadence via FFT time-series analysis, alert when actual cadence deviates >2 standard deviations",
+        "Instrument dbt models with meta tags for freshness SLOs, parse Snowflake query lineage, correlate task_run_time with table update patterns, alert on delays",
+        "Install a Snowflake UDF that logs every write operation; aggregate logs hourly and compare against historical baseline using z-score anomaly detection"
+      ],
+      "answer": 2,
+      "explanation": "dbt-based SLO tracking leverages existing pipelines (low overhead), meta tags provide intent without extra compute, and lineage correlation identifies which upstream tasks impact downstream freshness. Option B over-engineers with time-series analysis; Option A generates false positives on variance; Option D adds compute overhead on every write."
+    },
+    {
+      "id": "ds-new-197",
+      "type": "single",
+      "topic": "streaming vs batch",
+      "difficulty": "hard",
+      "added_date": "2027-01-01",
+      "prompt": "You're designing a recommendation engine that must personalize product suggestions within 50ms of a user page view. The engine requires aggregations over the last 7 days of user behavior (500GB in Parquet). Recomputing aggregations every hour via batch takes 35 minutes. What is the optimal hybrid streaming+batch strategy?",
+      "options": [
+        "Pure streaming: ingest all 7-day history to Kafka topics, maintain streaming aggregations in a local RocksDB state store, serve from state store with 50ms p99 latency",
+        "Batch-only: pre-compute hourly aggregations, persist to Redis with TTL; skip streaming to reduce complexity",
+        "Lambda: batch-compute full 7-day aggregates every 4 hours (stored in Iceberg), streaming layer computes 1-hour deltas via Kafka + Flink, merge on-read in serving layer",
+        "Event sourcing: replay all user events to reconstruct state on-demand, cache results in DynamoDB with 2-hour TTL"
+      ],
+      "answer": 2,
+      "explanation": "The Lambda architecture separates concerns: batch computes stable 7-day aggregations (35-min cost amortized over 4 hours), streaming handles recent deltas (low latency), and the serving layer merges both. This avoids re-streaming all historical data (Option A's bottleneck), ensures freshness (Option B's 1-hour stale risk), and avoids expensive on-demand replays (Option D)."
+    },
+    {
+      "id": "ds-new-198",
+      "type": "single",
+      "topic": "idempotency",
+      "difficulty": "medium",
+      "added_date": "2027-01-01",
+      "prompt": "Your revenue pipeline writes daily sales transactions to Delta Lake using a partition-append strategy. Each transaction has a unique order_id. After a network failure, your pipeline retried the same batch and inserted 12K duplicate transactions. The deletion cleanup ran, but your data lake also has downstream tables in dbt that depend on this data, and you discover the dbt test suite never ran to detect the duplicates. How should you prevent this scenario architecturally?",
+      "options": [
+        "Add a PRIMARY KEY constraint on order_id in Delta Lake; relies on Delta's constraint enforcement to block duplicates",
+        "Idempotent write: merge incoming batch against existing transactions by order_id before appending to Delta; implement dbt tests with dbt_utils.surrogate_key for uniqueness validation",
+        "Implement row-level versioning: add a version column, allow duplicates, but filter to max(version) on read",
+        "Use Iceberg's DELETE operation: always delete-then-insert rather than upsert to ensure exactly-once semantics"
+      ],
+      "answer": 1,
+      "explanation": "A merge-before-append ensures idempotency at the write layer (same batch twice yields same result), and dbt uniqueness tests catch schema violations early. Option A's PRIMARY KEY works but doesn't prevent writes\u2014Delta raises an error but leaves the table in a bad state. Option C complicates queries; Option D is slower without benefit over merge."
     }
   ]
 }

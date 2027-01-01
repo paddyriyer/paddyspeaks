@@ -2429,6 +2429,70 @@
       ],
       "answer": 1,
       "explanation": "Multi-level materialized views (minute, hour, day) allow the OLAP engine to answer queries at the pre-computed granularity closest to the user's request, ensuring <500ms latency. Single fact table denormalization causes unbounded table growth and query slowdown; streaming SQL adds latency and complexity for pre-computed aggregates; time-series databases like InfluxDB are optimized for metrics but don't handle multi-dimensional drill-downs as efficiently as a star schema with pre-aggregated views."
+    },
+    {
+      "id": "dash-new-097",
+      "type": "single",
+      "topic": "join fan-out in BI models",
+      "difficulty": "medium",
+      "added_date": "2027-01-01",
+      "prompt": "You're building a Looker model that joins `orders` (1M rows) to `order_items` (5M rows) to `product_tags` (many-to-many, 15M rows total). A dashboard displays 'Total Revenue by Product Tag'. When you run the query, the result shows revenue that is 3x higher than expected. What is the most likely cause?",
+      "options": [
+        "The join is creating a fan-out due to the many-to-many relationship between order_items and product_tags, causing revenue rows to multiply",
+        "Looker's caching layer is incorrectly aggregating across multiple query executions",
+        "The product_tags table has duplicate rows that weren't deduplicated during ETL",
+        "The orders table contains test orders that inflate the revenue metric"
+      ],
+      "answer": 0,
+      "explanation": "Join fan-out occurs when joining a fact table through multiple dimensions with many-to-many relationships. Each order_item can match multiple product_tags, multiplying the grain of the data and causing revenue to be counted multiple times. This is solved using symmetric aggregates or restructuring the join logic."
+    },
+    {
+      "id": "dash-new-098",
+      "type": "single",
+      "topic": "Looker symmetric aggregates",
+      "difficulty": "hard",
+      "added_date": "2027-01-01",
+      "prompt": "In Looker, you define a derived table with symmetric aggregates on `revenue`, `transaction_count`, and `product_id` (many-to-many cardinality). Your dashboard shows 'Revenue by Product and Region'. When you add a product filter, the transaction_count decreases but revenue stays the same. What configuration issue does this indicate?",
+      "options": [
+        "The symmetric aggregate is incorrectly configured\u2014only revenue should be in the symmetric_aggregates block, not transaction_count",
+        "The product filter is being applied at the view level instead of the derived table level, causing inconsistent filtering semantics",
+        "Looker's query cache is stale and needs to be cleared",
+        "The region dimension is not included in the symmetric aggregates definition"
+      ],
+      "answer": 0,
+      "explanation": "Symmetric aggregates in Looker are used to handle many-to-many joins by pre-aggregating metrics before joining. Only measures with many-to-many cardinality issues should be in symmetric_aggregates; dimensions and measures without fan-out should not be included. When transaction_count is incorrectly added, it may not filter correctly with the product dimension."
+    },
+    {
+      "id": "dash-new-099",
+      "type": "single",
+      "topic": "date-range and time-zone handling",
+      "difficulty": "medium",
+      "added_date": "2027-01-01",
+      "prompt": "A dashboard metric 'Signups (Last 24 Hours)' is used by teams in San Francisco (UTC-7), London (UTC+0), and Tokyo (UTC+9). The metric is defined as `WHERE created_at >= NOW() - INTERVAL 1 DAY`. Teams report wildly different numbers at 2 PM their local time. What is the root cause?",
+      "options": [
+        "The NOW() function uses the database server's time-zone, not the user's local time-zone, causing different date ranges to be queried per user location",
+        "The dashboard cache is not time-aware and reuses stale results across different time-zones",
+        "The created_at column is stored as a string instead of a timestamp, preventing accurate date arithmetic",
+        "Looker's symmetric aggregates are overriding the date filter logic"
+      ],
+      "answer": 0,
+      "explanation": "NOW() returns the database server's time-zone, not the user's local time-zone. For consistent 'last 24 hours' semantics across time-zones, the query should use `CONVERT_TIMEZONE()` or normalize to UTC, then filter based on the user's local time-zone context passed at query time."
+    },
+    {
+      "id": "dash-new-100",
+      "type": "single",
+      "topic": "date-range and time-zone handling",
+      "difficulty": "hard",
+      "added_date": "2027-01-01",
+      "prompt": "You're optimizing a Snowflake dashboard that aggregates daily user activity across 15 time-zones. The query runs a full table scan on a 2B-row events table every 5 minutes. The dashboard displays 'Active Users (Past 7 Days)' with a time-zone filter. Which optimization strategy would provide the most impact?",
+      "options": [
+        "Partition the events table by DATE(CONVERT_TIMEZONE('UTC', 'America/New_York', event_timestamp)) and use partition pruning in the query",
+        "Create a materialized view pre-aggregated by DATE(event_timestamp AT TIME ZONE 'UTC') and refresh it every 5 minutes with incremental logic",
+        "Add a time-zone conversion function in the SELECT clause to compute results on-the-fly without pre-aggregation",
+        "Cache the entire 2B-row result set in Redis with a 5-minute TTL"
+      ],
+      "answer": 1,
+      "explanation": "Materializing aggregates by UTC date (the canonical time-zone) avoids repeated full-table scans and time-zone conversions at query time. Incremental refresh on new/modified rows is efficient. Option 0 requires partition pruning logic that still scans large partitions. Option 2 forces computation per query. Option 3 caches too much raw data."
     }
   ]
 }
